@@ -50,11 +50,17 @@ window.entries = [
 ]
 window.render()
 now = datetime.now(UTC)
-for provider, values in (("claude", (42, 68)), ("codex", (18, 54))):
-    window.usage.snapshots[provider] = Snapshot(now, [
-        QuotaLimit("five_hour", ("5 hours" if args.language == "en" else "5시간"), values[0], now + timedelta(hours=3, minutes=21), 18000),
-        QuotaLimit("seven_day", ("7 days" if args.language == "en" else "7일"), values[1], now + timedelta(days=2, hours=4), 604800),
-    ])
+window.usage.snapshots["claude"] = Snapshot(now, [
+    QuotaLimit("five_hour", ("5 hours" if args.language == "en" else "5시간"), 42, now + timedelta(hours=3, minutes=21), 18000),
+    QuotaLimit("seven_day", ("7 days" if args.language == "en" else "7일"), 68, now + timedelta(days=2, hours=4), 604800),
+    QuotaLimit("seven_day_sonnet", ("7 days Sonnet" if args.language == "en" else "7일 Sonnet"), 54, now + timedelta(days=2, hours=4), 604800),
+    QuotaLimit("extra_usage", ("Extra usage" if args.language == "en" else "추가 사용량"), 25, now + timedelta(days=12), None, detail="$12.40 / $50.00"),
+])
+window.usage.snapshots["codex"] = Snapshot(now, [
+    QuotaLimit("five_hour", ("5 hours" if args.language == "en" else "5시간"), 18, now + timedelta(hours=3, minutes=21), 18000),
+    QuotaLimit("seven_day", ("7 days" if args.language == "en" else "7일"), 54, now + timedelta(days=2, hours=4), 604800),
+    QuotaLimit("credits", ("Credits" if args.language == "en" else "크레딧"), 0, None, None, badge_text="250", detail="250 credits"),
+])
 window.usage.snapshots["grok"] = Snapshot(now, [
     QuotaLimit("account", ("Combined weekly limit" if args.language == "en" else "통합 주간 한도"), 35, now + timedelta(hours=23, minutes=45), 604800),
 ])
@@ -121,6 +127,72 @@ window.grab().save(str(output / ("file-launcher" + ("-en" if args.language == "e
 window.tabs.setCurrentIndex(2)
 app.processEvents()
 window.grab().save(str(output / ("hotkey-settings" + ("-en" if args.language == "en" else "") + ".png")))
+window.resize(860, 760)
+window.usage.set_preferences(replace(window.prefs, graph_style="pace"))
+window.usage.render()
+for card in window.usage.cards.values():
+    card[0].setText("Example data · No real account" if args.language == "en" else "예시 데이터 · 실제 계정과 무관")
+window.tabs.setCurrentIndex(0)
+app.processEvents()
+window.grab().save(str(output / ("pace-graph" + ("-en" if args.language == "en" else "") + ".png")))
+window.resize(860, 760)
+window.tabs.setCurrentIndex(5)
+app.processEvents()
+window.grab().save(str(output / ("data-settings" + ("-en" if args.language == "en" else "") + ".png")))
+from usagedesk.diagnostics import (  # noqa: E402
+    DiagnosticReport,
+    DiagnosticStep,
+    ProviderDiagnosticResult,
+)
+
+synthetic_diag = DiagnosticReport(
+    timestamp=now,
+    app_version="0.1.0a27",
+    os_version="Windows 11 x64 (synthetic)",
+    python_version="3.13",
+    architecture="AMD64",
+    locale="en_US" if args.language == "en" else "ko_KR",
+    refresh_mode="smart",
+    refresh_interval=60,
+    display_mode="remaining",
+    previous_session_outcome="clean",
+    log_disk_usage_bytes=12288,
+    recent_log_lines="[INFO] Session started (synthetic example)",
+    providers=[
+        ProviderDiagnosticResult(
+            provider="claude",
+            connected=True,
+            success=True,
+            steps=[
+                DiagnosticStep("Credentials", True, notes="OAuth token valid (expires in 4h 12m)"),
+                DiagnosticStep("Usage API", True, response_time_ms=142.0, notes="HTTP 200 OK · 4 limits"),
+            ],
+        ),
+        ProviderDiagnosticResult(
+            provider="codex",
+            connected=True,
+            success=True,
+            steps=[
+                DiagnosticStep("Credentials", True, notes="OAuth token valid (expires in 6h 05m)"),
+                DiagnosticStep("Usage API", True, response_time_ms=168.0, notes="HTTP 200 OK · 3 limits"),
+            ],
+        ),
+        ProviderDiagnosticResult(
+            provider="grok",
+            connected=True,
+            success=True,
+            steps=[
+                DiagnosticStep("CLI Auth", True, notes="Grok CLI linked"),
+                DiagnosticStep("Usage API", True, response_time_ms=195.0, notes="HTTP 200 OK · 1 limit"),
+            ],
+        ),
+    ],
+)
+window.diagnostics_page._on_done(synthetic_diag)
+window.resize(860, 680)
+window.tabs.setCurrentIndex(6)
+app.processEvents()
+window.grab().save(str(output / ("diagnostics" + ("-en" if args.language == "en" else "") + ".png")))
 link_dialog = EntryDialog(window)
 link_dialog.kind.setCurrentIndex(link_dialog.kind.findData('web'))
 link_dialog.name.setText('Project website' if args.language == 'en' else '프로젝트 웹사이트')
@@ -156,4 +228,4 @@ window.usage.shutdown()
 window.usage.pool.waitForDone()
 window.bar.hide()
 window.hide()
-print("Rendered 11 README screenshots with isolated synthetic data.")
+print("Rendered 14 README screenshots with isolated synthetic data.")

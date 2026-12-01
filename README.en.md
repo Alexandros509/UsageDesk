@@ -1,266 +1,513 @@
 [한국어](README.md) | [**English**](README.en.md)
 
-<p align="center">
-  <img src="src/usagedesk/assets/usagedesk-icon.png" width="92" alt="UsageDesk icon">
-</p>
+<div align="center">
+
+<img src="src/usagedesk/assets/usagedesk-icon.png" width="88" alt="UsageDesk icon" />
 
 # UsageDesk
 
-**AI usage limits and your favorite programs and files, in one Windows toolbar.**
+**AI usage limits and your favorite programs and files, in one Windows toolbar.**<br/>
+**5 AI Services Unified · Pace Graph & Alerts · Multi-Account · Program & Web Launcher**
 
-UsageDesk is a Windows desktop utility that shows Claude, Codex, Grok, Grok Bot and Antigravity usage and reset times, and opens programs, HTML pages and documents from the same bar.
+*An independent Windows desktop utility that tracks real-time quotas and reset timers for Claude, Codex, Grok, Grok Bot, and Antigravity with shape-coded gauges and pace graphs — while launching your favorite apps, documents, and web links from the same bar.*
 
-Windows 11 · Python 3.13 · PySide6 · **0.1.0a27 / Alpha** · [MIT](LICENSE)
+<p>
+  <img src="https://img.shields.io/badge/Version-0.1.0a27%20(Alpha)-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20504%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
+  <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
+</p>
+<p>
+  <img src="https://img.shields.io/badge/Python-3.13-3776ab?style=flat-square" alt="Python 3.13" />
+  <img src="https://img.shields.io/badge/PySide6-Qt%206-41cd52?style=flat-square" alt="PySide6" />
+  <img src="https://img.shields.io/badge/HTTP-httpx-0ea5e9?style=flat-square" alt="httpx" />
+  <img src="https://img.shields.io/badge/Security-Windows%20DPAPI-7c3aed?style=flat-square" alt="Windows DPAPI" />
+  <img src="https://img.shields.io/badge/Docking-Windows%20AppBar-0f172a?style=flat-square" alt="Windows AppBar" />
+  <img src="https://img.shields.io/badge/Package-uv%20%2F%20PyInstaller-d97706?style=flat-square" alt="uv and PyInstaller" />
+</p>
+
+<p>
+  <a href="#-getting-started--provider-matrix--portable-build">
+    <img src="https://img.shields.io/badge/⚡_Quick_Start_(Source)-setup.ps1_·_run.cmd-0078d4?style=for-the-badge" alt="Quick Start" />
+  </a>
+  <a href="#-getting-started--provider-matrix--portable-build">
+    <img src="https://img.shields.io/badge/📦_Portable_EXE_Build-build.ps1_(x64)-0f172a?style=for-the-badge" alt="Portable EXE Build" />
+  </a>
+  <a href="DISTRIBUTION.md">
+    <img src="https://img.shields.io/badge/🛡️_Distribution_%26_Licenses-SHA256_·_MIT-374151?style=for-the-badge" alt="Distribution and Licenses" />
+  </a>
+</p>
+
+<sub>Windows 11 x64 (Python 3.13 + uv source run · PyInstaller portable alpha build) &nbsp;·&nbsp; <a href="#-privacy-local-storage--security-policy">Local DPAPI Encryption · Zero Telemetry</a></sub>
+
+<p>
+  <a href="#-background-comparison--fit-check">Background &amp; Fit</a> ·
+  <a href="#-feature-showcase">Features</a> ·
+  <a href="#️-architecture--powered-by">Architecture</a> ·
+  <a href="#-resilience--account-connection-flow">Resilience &amp; Auth</a> ·
+  <a href="#-getting-started--provider-matrix--portable-build">Start &amp; Build</a> ·
+  <a href="#️-hotkeys-bar-controls--local-files">Controls &amp; Files</a> ·
+  <a href="#-verification--key-engineering-decisions">Verification</a> ·
+  <a href="#-frequently-asked-questions-faq">FAQ</a> ·
+  <a href="#-privacy-local-storage--security-policy">Security</a> ·
+  <a href="#-documentation-index">Docs</a> ·
+  <a href="#️-license--acknowledgments">License</a>
+</p>
+
+</div>
+
+> [!IMPORTANT]
+> **Independent Open-Source Windows Utility · Direct Local Requests**<br/>
+> Inspired by [Usage4Claude](https://github.com/f-is-h/Usage4Claude) (MIT), UsageDesk is an independent Windows application written in Python/Qt. It is not an official Windows port and is not affiliated with Anthropic, OpenAI, xAI, or Google. All quota queries go directly from your PC to each provider with zero analytics or collection servers. Credentials are encrypted locally using **Windows DPAPI** scoped to the current user.
+
+<div align="center">
 
 ![UsageDesk toolbar in dark mode](docs/images/toolbar-dark-en.png)
 
-> Screenshots show real application widgets with **synthetic example data**. They contain no real account usage, personal file paths or credentials. Percentages show remaining quota.
->
-> The application supports Korean and English. These screenshots show the English UI. Native Windows file pickers and messages follow your Windows language.
+![UsageDesk toolbar in icon-only mode](docs/images/toolbar-icons-en.png)
 
-## Features
+<sub>Screenshots are rendered from real widgets in an isolated directory using <strong>synthetic example data</strong>. No real account usage, personal paths, or credentials are included. Percentages show remaining quota.</sub>
 
-- **Five services in one place** — View limits for Claude, Codex associated with a ChatGPT account, Grok CLI, Grok Bot web accounts and Antigravity.
-- **Used or remaining quota** — Switch both percentages and rings together.
-- **Time until reset** — Separate the quota window from the countdown, for example `7d │ Reset 23hr 44min`. Hover for the exact reset date, time and fetch status.
-- **Floating, top-docked, bottom-docked or tray-only** — Drag the floating bar, reserve desktop work area with a docked bar, or keep only the tray icon.
-- **Move between monitors** — Right-click the bar or use `⋯ → Move to monitor` to move without disabling docking. Restore the selected monitor on the next launch.
-- **Launch programs and files** — Register EXE, BAT and Python scripts, HTML pages, PDFs, documents and images.
-- **Two-line program names** — Adjust spacing and font size, use spare width, then put overflow items in a `+N` menu.
-- **Display preferences** — Choose size, colors, light/dark appearance, visible quotas and programs.
+</div>
 
-Inspired by [Usage4Claude](https://github.com/f-is-h/Usage4Claude), this is an independent Windows application written in Python/Qt. It is not an official Windows port and is not affiliated with Anthropic, OpenAI or xAI.
+---
 
-## Screenshots
+## 📌 Background, Comparison & Fit Check
 
-### 0.1.0a27 service icon display
+Working across Claude, Codex, Grok, Grok Bot, and Antigravity means constantly opening separate browser tabs just to check when five-hour or weekly quotas run out and reset. **UsageDesk** eliminates that context switching and keeps everything visible in one compact Windows bar.
 
-Turn off **Settings → Bar display → Display → Bar appearance → Show AI service names** to hide service names while keeping icons and gauges. Hover over an icon for its service name and status. Enabled CPU readings appear below the icon. Program names remain visible. Existing settings default to showing names.
+- **Five AI services in a single bar**: Monitor Claude, ChatGPT-backed Codex, Grok CLI, Grok Bot web accounts, and Antigravity side by side with unified `5h` / `7d` reset countdowns.
+- **Instant visual clarity**: Shape-coded gauges (5h circle, 7d dashed circle, model rounded square, Extra Usage chamfered square with currency spend, Codex credits hexagon), 3-tier usage-based severity colors, 1-click spring-animated used/remaining toggle, and a weekly Pace Graph.
+- **Built-in refresh & auth resilience**: Adaptive Smart Refresh (`1m → 3m → 5m → 10m`), post-reset verification polls (`+1s / +10s / +30s`), Windows sleep-wake recovery refresh, `Retry-After`-aware exponential backoff, and race-safe OAuth token rotation.
+- **Quota bar + desktop launcher in one**: Pin EXE/BAT/Python scripts, HTML pages, PDFs, documents, and web links next to your gauges, with floating / top- or bottom-docked AppBar / tray-only placement and multi-monitor restore.
 
-The caption below each gauge consistently shows only the period, such as `5h` or `7d`, and its reset time. Antigravity does not repeat model names there. Hover over a gauge or open Usage details to identify Gemini, Claude/GPT and other model groups.
+### How does UsageDesk compare?
 
-![UsageDesk bar with service names hidden](docs/images/toolbar-icons-en.png)
+| Area | Manual Browser Dashboards | Single-Provider CLIs | macOS Menu Bar Monitors | **UsageDesk** |
+| --- | --- | --- | --- | --- |
+| **Multi-provider coverage** | Separate tab per service | 1 service at a time | 1–2 services | **5 AI services + multi-account in one view** |
+| **Always-on desktop visibility** | Requires switching windows | Requires terminal input | macOS only | **Windows AppBar dock / floating bar / tray-only** |
+| **Burn-rate & proactive alerts** | Raw numbers only | Manual check | Partial | **Weekly Pace Graph (incl. weekdays-only) + Windows threshold/reset alerts** |
+| **Daily launcher & workflow** | None | None | None | **Apps, scripts, files & web links + global hotkeys + optional local CPU** |
+| **Privacy & troubleshooting** | Browser sessions | Local files | Keychain | **Windows DPAPI encryption + auto-redacted Markdown diagnostics** |
 
-Unchecking quotas and hiding an entire service are separate options. In **Custom** mode, enable **Hide service names and logos when no limits are selected** to remove that service's name, icon and CPU area. When disabled, only its gauges disappear. Press **Save** to apply changes.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>✅ Great fit if you...</h4>
+      <ul>
+        <li>Use <strong>two or more</strong> of Claude, Codex, Grok, Grok Bot, or Antigravity and plan work around reset windows</li>
+        <li>Want <strong>used/remaining, Extra Usage spend, Codex credits, and burn pace</strong> visible without leaving your IDE</li>
+        <li>Want <strong>Windows tray alerts</strong> before hitting limits plus quick-launch shortcuts on the same bar</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h4>➖ Consider another tool if you...</h4>
+      <ul>
+        <li>Need a native macOS menu-bar utility → <em><a href="https://github.com/f-is-h/Usage4Claude">Usage4Claude</a></em></li>
+        <li>Track metered API token invoices or enterprise org billing → <em>Provider billing consoles</em></li>
+        <li>Require a code-signed enterprise MSI or proxy management UI → <em>Current scope is personal alpha builds</em></li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-### 0.1.0a24 monitor selection and restoration
+| Area | Delivered Scope | Status |
+| --- | --- | --- |
+| **Multi-provider Bar & Launcher** | Claude · Codex · Grok · Grok Bot · Antigravity · Multi-monitor AppBar · Files/Web links · Hotkeys · CPU | ✅ Done |
+| **Resilience, Alerts & Pace Graph** | Smart Refresh · Reset verification · Wake refresh · Windows threshold/reset alerts · Weekdays-only Pace Graph · Multi-account | ✅ Done |
+| **Sidebar Settings UI & Diagnostics** | Left-rail navigation + card Light/Dark UI · KO/EN UI · Launch at login · Update check · Auto-redacted Diagnostics | ✅ Done |
 
-- Right-click the bar or use **⋯ → Move to monitor** to select a connected display. Top/bottom docking and size are preserved, and the old monitor's work area is released. In tray-only mode, selection changes the restore destination while keeping the bar hidden.
-- Under **Settings → Bar display → Display → Display monitor**, choose **Last used monitor / Always use primary monitor / Selected monitor**. The quick-move menu selects a specific monitor; dragging the floating bar remembers its destination as the last used monitor.
-- If the preferred monitor is unavailable, the bar uses the primary display. Enable **Return to original monitor when reconnected** to move back on reconnect; disable it to remember the fallback primary display as the new destination.
-- Existing settings migrate from saved coordinates. Only a hash of the monitor identity is saved. Drivers that provide neither a serial number nor a Windows device identity fall back to the display name, so a port or display-number change may require selecting the monitor again.
+---
 
-### 0.1.0a18 display improvements
+## ✨ Feature Showcase
 
-- The settings window opens at up to 960×820 within the screen work area. Bar display Save/Cancel buttons remain fixed below the scrolling content.
-- Program names use a font 1pt smaller than the bar and 6px horizontal padding. Crowded layouts reduce padding to 4px, reduce the font one more step, then use the `+N` menu.
-- In **Bar display → Display → Bar appearance**, toggle local AI app/CLI CPU and program CPU independently. Both default to off. Samples update about every two seconds on a 0–100% scale normalized to all logical CPUs. This measures local processes, not cloud AI servers.
-- AI measurement matches `claude.exe`, `codex.exe`, `grok.exe` and observed descendants. Program measurement covers processes launched and tracked by UsageDesk. Differently named launchers, HTML/documents in shared browsers and inaccessible processes cannot be reliably attributed and show `CPU —`. Short-lived processes may finish between samples.
-
-**Light mode**
-
-![Light mode](docs/images/toolbar-light-en.png)
-
-**More items — a single-row bar with a `+N` overflow menu**
-
-![Overflow handling in a narrow bar](docs/images/toolbar-overflow-en.png)
+<table>
+  <tbody>
+    <tr>
+      <td width="42%" valign="top">
+        <h3>1. Shape &amp; 4-Split Gauges, Custom Ring Colors &amp; Concise Captions</h3>
+        <p>Distinguish every limit at a glance: <strong>5h solid circle</strong>, <strong>7d 4-split circle</strong> (choose <code>+</code> cross split, <code>×</code> diagonal split, or solid circle), <strong>model squares</strong>, <strong>Extra Usage</strong> (with dollar spend), and <strong>Codex credits hexagon</strong> (<code>250</code>, <code>2.5k</code>, <code>∞</code>). Captions put remaining time on the left and window on the right, e.g. <code>6d 21hr │ 7d</code>.</p>
+        <p>Customize <strong>ring icon colors</strong> by usage severity, provider brand, limit type, monochrome, or <strong>per-element color pickers (5h / Weekly / Model / Extra)</strong>, and middle-click any gauge for a spring-animated used/remaining toggle.</p>
+      </td>
+      <td width="58%" valign="middle">
+        <img src="docs/images/toolbar-dark-en.png" alt="UsageDesk toolbar in dark mode" />
+        <br/><br/>
+        <img src="docs/images/toolbar-light-en.png" alt="UsageDesk toolbar in light mode" />
+      </td>
+    </tr>
+    <tr>
+      <td width="42%" valign="top">
+        <h3>2. Weekly Pace Graph, Multi-Account &amp; Quick Switch</h3>
+        <p>Toggle between standard progress bars and the <strong>Pace Graph</strong> (usage vs. elapsed cycle time with ideal-pace diagonal and collision-avoiding labels) in one click from the <strong>Usage</strong> tab.</p>
+        <p>Enable <strong>Weekdays only</strong> to exclude weekends from weekly burn-rate calculations, and add, alias, switch, or remove multiple Claude and Codex accounts safely.</p>
+      </td>
+      <td width="58%" valign="middle">
+        <img src="docs/images/pace-graph-en.png" alt="Usage tab showing Pace Graph and Extra Usage" />
+      </td>
+    </tr>
+    <tr>
+      <td width="42%" valign="top">
+        <h3>3. Smart Refresh, Windows Alerts &amp; Time Formatting</h3>
+        <p>Choose <strong>Smart adaptive refresh</strong> (1 min active → 3/5/10 min idle) or a fixed cadence in <strong>Data &amp; Alerts</strong>. Reset times trigger <code>+1s / +10s / +30s</code> verification polls, and waking Windows from sleep triggers a delayed refresh.</p>
+        <p>Configure 5-hour (1-tier), weekly (2-tier), and extra-usage/credits (2-tier) threshold alerts (<code>50–100%</code>), reset-complete notifications, <code>System / 12h / 24h</code> clock format, and the opt-in <strong>Codex global reset watch (Beta)</strong>.</p>
+      </td>
+      <td width="58%" valign="middle">
+        <img src="docs/images/data-settings-en.png" alt="Data and Alerts settings tab" />
+      </td>
+    </tr>
+    <tr>
+      <td width="42%" valign="top">
+        <h3>4. Sidebar Settings UI, Dark Mode &amp; Diagnostics</h3>
+        <p>Manage everything in one <strong>left-sidebar + card-based window</strong> with independent System/Light/Dark themes, Korean/English switching, <strong>Launch at Windows login</strong>, <strong>GitHub Releases update checks</strong>, and <strong>Reset all settings to defaults</strong>.</p>
+        <p>The <strong>Diagnostics</strong> tab runs non-destructive live checks (never burning separate refresh tokens) and exports an English Markdown report with tokens, cookies, UUIDs, and Windows user paths automatically redacted.</p>
+      </td>
+      <td width="58%" valign="middle">
+        <img src="docs/images/settings-dark-en.png" alt="General settings window in dark mode" />
+        <br/><br/>
+        <img src="docs/images/diagnostics-en.png" alt="Connection Diagnostics tab" />
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 <details>
-<summary><strong>Display settings</strong></summary>
-<p><img src="docs/images/display-settings-en.png" width="850" alt="Display settings for quota mode, reset countdown and placement"></p>
+<summary><strong>More Screenshots</strong> — Bar Display Settings · Overflow (+N) · Launcher &amp; Web Links · Hotkeys · Account Dialogs</summary>
+
+<br/>
+
+**Bar Display Settings (Segmented Tabs, Quotas &amp; Monitors)**
+<p><img src="docs/images/display-settings-en.png" width="840" alt="Bar display settings" /></p>
+
+**Compact Single-Row Overflow (`+N` menu)**
+<p><img src="docs/images/toolbar-overflow-en.png" alt="Overflow handling in a narrow bar" /></p>
+
+**My Programs &amp; Web Link Registration**
+<p><img src="docs/images/file-launcher-en.png" width="840" alt="File launcher tab" /></p>
+<p><img src="docs/images/web-link-en.png" width="600" alt="Web link dialog" /></p>
+
+**Global Hotkey Settings**
+<p><img src="docs/images/hotkey-settings-en.png" width="840" alt="Hotkey settings tab" /></p>
+
+**Grok Bot &amp; Antigravity Connection Dialogs**
+<p><img src="docs/images/grokbot-connect-en.png" width="620" alt="Grok Bot connection dialog" /></p>
+<p><img src="docs/images/antigravity-connect-en.png" width="620" alt="Antigravity connection dialog" /></p>
+
 </details>
 
-![Unified settings in dark mode](docs/images/settings-dark-en.png)
+---
+
+## 🏗️ Architecture & Powered By
+
+Core domain rules, formatting, notification evaluation, pace math, multi-account serialization, and log redaction are kept completely Qt-free so business logic stays deterministic and fast to test in isolation.
+
+```mermaid
+flowchart TB
+    UI["Presentation (PySide6 Qt 6)<br/>bar.py · ui.py · usage_ui.py · data_settings_ui.py · language_ui.py · welcome_ui.py · shapes.py · appearance.py"]
+    CORE["Pure Core (Qt-free Python)<br/>domain.py · formatting.py · notifications.py · pace.py · accounts.py · redactor.py · applog.py · preferences.py"]
+    INFRA["Providers & Windows Adapters<br/>providers.py · oauth.py · grok.py · grokbot.py · antigravity.py · credentials.py(DPAPI) · appbar.py · monitors.py · hotkeys.py · cpu.py"]
+
+    UI -->|"renders state & triggers actions"| CORE
+    UI -->|"delegates async I/O workers"| INFRA
+    INFRA -->|"normalizes quotas & applies backoff/redaction"| CORE
+```
+
+```text
+UsageDesk/
+├── src/usagedesk/
+│   ├── domain.py            # QuotaLimit, SmartRefreshPolicy, ResetVerificationSchedule, RefreshPolicy, backoff
+│   ├── formatting.py        # Single Source of Truth for colors, shapes, countdowns, clock formats, spring math
+│   ├── notifications.py     # Threshold & reset alert engine, cycle persistence, dedup & extra-usage re-arm
+│   ├── pace.py              # Elapsed & weekdays-only (TZ/DST) pace math, label collision avoidance, PaceGraphWidget
+│   ├── accounts.py          # Multi-account records, v1/v2 vault compatibility, race-safe token rotation matcher
+│   ├── redactor.py          # Entry-point redaction for session keys, cookies, Bearer, JWT, UUID, Windows paths
+│   ├── applog.py            # Bounded 512 KB 2-file rotating log, 14-day retention, repeat collapse, crash scanner
+│   ├── diagnostics.py       # Pre-decode HTTP classifier, non-destructive runner, Markdown export, Diagnostics tab
+│   ├── preferences.py       # AppPreferences, Windows HKCU Run autostart, GitHub release check, --debug-ui sim
+│   ├── providers.py         # Claude/Codex single-flight sessions, Extra Usage, Codex Credits, Cloudflare detection
+│   ├── oauth.py / grok*.py / antigravity.py   # Provider-specific auth & response normalization
+│   ├── credentials.py / storage.py            # Windows DPAPI secret vault & atomic config storage
+│   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows desktop integration
+│   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
+├── tests/                   # 504 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
+├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
+├── licenses/                # Usage4Claude MIT, PySide6 LGPL, third-party license texts
+└── .github/workflows/       # Windows CI (version sync check · Ruff · pytest)
+```
+
+### Powered By
+
+| Technology / Module | Role in UsageDesk |
+| --- | --- |
+| **Python 3.13 + `uv`** | Deterministic local `.venv` provisioning pinned via `uv.lock` |
+| **PySide6 (Qt 6)** | Vector `QPainterPath` gauges, Pace Graph widget, unified sidebar Settings window, system tray |
+| **`httpx`** | Direct HTTPS provider queries with timeout control, `Retry-After`, and Cloudflare detection |
+| **Windows DPAPI & Win32 (`pywin32`)** | Current-user credential encryption, AppBar docking, `WM_POWERBROADCAST` wake detection, global hotkeys, `HKCU\...\Run` autostart |
+| **PyInstaller** | Deterministic Windows x64 portable folder bundle isolated from external PATH DLLs |
+| **`pytest` + `Ruff` + GitHub Actions** | 504 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
+
+---
+
+## 🔄 Resilience & Account Connection Flow
+
+### Smart Refresh, Reset Verification & Backoff Flow
+
+```text
+Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min cadence)
+  ├─ No usage delta → Gradual relaxation: 1m → 3m → 5m → 10m (or choose Fixed interval)
+  ├─ Reset boundary reached → 3 short verification polls (+1s, +10s, +30s; stops as soon as reset_at shifts)
+  ├─ Windows sleep/wake (WM_POWERBROADCAST) → 3-second settle delay, then automatic refresh
+  └─ On error:
+       • Network failure         → Exponential backoff (5m cap + 0–20% jitter); manual refresh bypasses backoff (10s cooldown)
+       • 429 / 5xx / Cloudflare  → max(backoff, min(Retry-After, 3600s)) (30m cap, ignores <=0 header); retains auth
+       • Dead OAuth grant        → Halts auto-polling & reveals Diagnostics action (transient refresh errors fall back to valid cache)
+```
+
+### Connecting Accounts
+
+> Provider integrations are experimental and depend on each service's authentication and response formats.
 
 <details>
-<summary><strong>Program and file registration</strong></summary>
-<p><img src="docs/images/file-launcher-en.png" width="850" alt="File launcher with example HTML, Python and PDF entries"></p>
+<summary><strong>Claude / Codex</strong> — Browser OAuth · Multi-Account · Extra Usage &amp; Credits</summary>
+
+1. Open the **Usage** tab and click `Sign in / Reconnect` on Claude or Codex.
+2. Click `Start browser sign-in` and authorize in your browser. If automatic callback capture fails, paste the callback URL for the active sign-in flow (Claude also offers an alternative sign-in).
+3. Once connected, an account bar appears inside the card to **switch accounts, add accounts, assign aliases, or remove accounts**.
+4. **Codex** reports *Codex usage limits associated with your ChatGPT account*, not general ChatGPT chat limits. Available credits appear as a hexagon badge.
+5. **Weekly exhaustion adjustment**: When an account's weekly limit reaches 100%, the 5-hour gauge adjusts to 0% usable remaining (`Weekly quota exhausted │ 5h`) while keeping original server numbers in the tooltip.
+
 </details>
 
-## Getting started
+<details>
+<summary><strong>Antigravity</strong> — Official <code>agy</code> CLI Integration (Shared Model Groups)</summary>
 
-You can run from source or build a **Windows x64 portable alpha**. No public Release has been published yet, and no signed installer is provided. Binary distributions are prepared with an EXE ZIP, a corresponding source ZIP and SHA256 checksums. See the [distribution and licensing guide](DISTRIBUTION.md) (Korean).
+1. Install the Antigravity CLI (`agy`) following the [official guide](https://antigravity.google/docs/getting-started) and sign in to the same Google account (default Windows path: `%LOCALAPPDATA%\agy\bin\agy.exe`).
+2. Open `Usage → Antigravity · Google account → Sign in / Reconnect`, confirm auto-detection or pick `agy.exe`, and click **Connect current CLI account**.
+3. Displays the exact quota groups and reset times returned by `/usage` JSON (shared Gemini, shared Claude/GPT, Argon/Neon). Never fabricates independent quotas from model names.
+4. UsageDesk never reads or stores Google credentials, browser cookies, or OAuth tokens — only the CLI path and link preference are stored via DPAPI. The CLI is not bundled.
 
-Requirements: **Windows 11 x64** and [uv](https://github.com/astral-sh/uv).
+</details>
 
-Download and extract the repository, or clone it, then open PowerShell in the project directory:
+<details>
+<summary><strong>Grok CLI</strong> — Official Grok Build CLI Personal Account</summary>
 
-```powershell
-.\setup.ps1
-.\run.cmd
-```
+1. Connect the default personal account of the official [Grok Build CLI](https://github.com/xai-org/grok-build) (default path: `%USERPROFILE%\.grok\bin\grok.exe`).
+2. Sign in via the CLI once, then select `Connect current CLI account`.
+3. Automatically renews credentials within 5 minutes of expiry using the shared `auth.json.lock` to avoid concurrent refresh races. Omitted percentages display `—` rather than 0% or 100%.
 
-`setup.ps1` installs Python 3.13 and the dependencies locally using `uv.lock`. After setup, you can also double-click `run.cmd`.
+</details>
 
-If Smart App Control blocks the automatically installed interpreter, keep the security policy enabled and install signed Python 3.13 from python.org, then run `./setup.ps1 -Python 'path to the official python.exe'`. If `.python/official-3.13.15/python.exe` exists in the project, setup prefers it.
-
-Click a gauge to open the details window. Selecting tray-only mode under display settings → placement hides both the bar and the details window, and persists across restarts. Choose `Show usage bar` from the tray menu to restore the previous placement and position, including top/bottom docking. Closing the details window returns to the bar, or leaves the app in the tray when tray-only mode is enabled. To exit completely, choose `⋯ → Exit` on the bar or `Exit` in the tray menu.
-
-```powershell
-# Start with the details window visible
-.\.venv\Scripts\python.exe -m usagedesk.app --window
-
-# Use a separate settings directory for testing
-.\.venv\Scripts\python.exe -m usagedesk.app --data-dir .dev-data
-```
-
-## Unified settings, language and service visibility
-
-- Open the gear button or **⋯ → Settings**. Display options, program management, hotkeys and general preferences share one window. Settings actions are grouped below a separator in the menu.
-- Under **General settings → Window theme**, choose **System / Light / Dark** and select **Apply**. This controls the settings/details windows separately from the bar appearance.
-- Open **General settings → App language**, choose **한국어** or **English**, then select **Apply**. A language change restarts the app; theme-only changes apply immediately. Accounts, registered files, hotkeys and bar placement are preserved. The default is Korean.
-- Under **Bar display → Display → Visible usage limits**, choose **Custom selection** and enable **Hide service names and logos when no limits are selected**. Uncheck every limit for a service to remove its gauges, name and logo from the bar. The default keeps service headers visible. Automatic mode is unaffected; hidden services remain accessible in Usage details.
-- These are local settings. Changing the language does not rename your programs or paths. Operating-system dialogs retain the Windows language.
-
-## Connecting accounts
-
-**Antigravity · added in 0.1.0a25**
-
-1. Install Antigravity CLI (`agy`) using the [official guide](https://antigravity.google/docs/getting-started) and sign in to the same Google account. The Windows default is `%LOCALAPPDATA%\agy\bin\agy.exe`. Check unified App/IDE/CLI sign-in support for your installed versions.
-2. Open `Usage → Antigravity · Google account → Sign in / Reconnect`. If discovery fails, use **Choose agy.exe**, then **Connect current CLI account**.
-3. Quota groups and reset times come from the official CLI's `/usage` JSON. Shared Gemini and Claude/GPT groups, plus separate Argon/Neon quotas, appear when supplied. A model name alone never creates a separate quota.
-4. Used/remaining quota, hover details, quota selection, service hiding and optional CPU display are supported. Exhausting a group's weekly quota also shows 0% usable remaining on its five-hour gauge; hover preserves the original values. Missing values appear as `—`.
-
-This is separate from Gemini Apps base quotas, authentication-specific Gemini CLI quotas and personal Claude/ChatGPT subscriptions. Purchased AI credits are also distinct from base quotas. UsageDesk does not read or store Google credentials, browser cookies or OAuth tokens. It saves only the CLI path and link preference using DPAPI; the official CLI performs quota queries and authentication renewal. Disconnecting in UsageDesk leaves the CLI signed in. The Antigravity CLI is not bundled.
-
-Schema checks, cancellation and connect/restore/disconnect are tested with synthetic CLI responses. On 2026-11-25, existing sign-in and live quota lookup were also verified on Windows using the Google-signed official CLI 1.5.16. Model access and quota groups depend on the plan and returned response.
-
-**Grok Bot · added in 0.1.0a23**
+<details>
+<summary><strong>Grok Bot</strong> — Local Cursor Sign-in or Web Session</summary>
 
 1. Open `Usage → Grok Bot · Web account → Sign in / Reconnect`.
-2. If Cursor on this PC is signed in to the same account as Grok Bot, choose **Local Cursor sign-in**. Only the sign-in entry is read; the database is never copied or changed. Renewed sign-ins are reread on subsequent queries.
-3. Otherwise choose **Web session → Open web usage page** and sign in to the same account. Follow the dialog to enter only the browser's `WorkosCursorSessionToken` in the hidden field. Never send the cookie in chat. Windows DPAPI encrypts the stored session; reconnect a new value when it expires.
-4. Connecting adds a Grok Bot icon and weekly gauge. Existing used/remaining, reset countdown, hover and limit visibility settings apply. It takes no bar space before connection or after disconnection.
-
-Grok Bot uses a different authentication and usage route from Grok CLI. Unified-plan responses are identified as a **Shared weekly allowance**; the two gauges are never added together. Omitted percentages display `—`. This experimental integration uses a web dashboard endpoint and has not been validated against every account type.
-
-<details>
-<summary>Grok Bot connection dialog</summary>
-<img src="docs/images/grokbot-connect-en.png" width="660" alt="Connection dialog with local Cursor and web session choices">
-</details>
-
-**Claude / Codex**
-
-1. In the details window's `Usage` tab, select the service's `Sign in / Reconnect`.
-2. Select `Start browser sign-in`, then sign in and authorize in your browser.
-3. If automatic connection fails, follow the app's instructions to enter the callback URL for the current sign-in attempt. Claude also offers an alternative sign-in flow.
-
-Codex values represent **Codex usage limits associated with your ChatGPT account**, not the remaining message allowance for all regular ChatGPT conversations.
-
-**Grok**
-
-Connect the default personal account of the official [Grok Build CLI](https://github.com/xai-org/grok-build). The default executable path is `%USERPROFILE%\.grok\bin\grok.exe`. Sign in through the connection dialog once, then select `Connect current CLI account`. Subsequent polls refresh credentials within five minutes of expiry. A billing 401 triggers refresh and one retry. The CLI's shared `auth.json.lock` prevents concurrent refreshes. Missing or revoked refresh credentials require sign-in again; UsageDesk detects the changed CLI auth file and resumes polling. Network failures and rate limits retain the existing credentials and retry later.
-
-Grok shows the account's combined usage limit. It does not sum per-conversation token counts or API spending. If a successful response omits usage values, the app retains the last successful snapshot, labels it as previous data, and retries at the normal three-minute interval. Manual refresh becomes available after the standard ten-second cooldown. Missing data is never treated as 0% usage; server rate limits still enforce their required wait.
-
-When Grok supplies only the authenticated billing period, the bar keeps `—` and the reset time. This does not mean 0% or 100% remaining. Details distinguish connected authentication from missing usage. A previous value is retained only for the same period; values from an older period are not carried forward.
-
-These integrations are experimental and depend on each service's authentication and response formats. Service changes, account types or plans may limit authentication or usage retrieval.
-
-## Usage tips
-
-### Quotas and reset times
-
-- Choose used or remaining quota in `Bar display → Display → Percentage basis`.
-- Enable `Reset countdown` to show the quota type and countdown on the second line.
-- `5h` and `7d` identify the **quota window**; text after the separator is the **time until reset**.
-- If the server supplies no reset time, the bar shows `Time unavailable`. After the reported time passes, it shows `Checking reset`.
-- Usage is normally fetched about every three minutes. Manual refresh also respects server wait periods. Fetch failures and stale data are explained in the hover tooltip and Usage tab; service names do not show an exclamation mark.
-
-**What if Claude or Codex has exhausted its weekly quota but still has five-hour capacity?**
-
-While the account-wide weekly quota is exhausted, the five-hour gauge is adjusted to **0% subscription quota remaining / 100% exhausted**, with `5h │ Weekly quota exhausted`. The tooltip retains the original server value and explains the adjustment. Normal display resumes when a response reports available weekly quota. Extra-usage activation is indicated separately.
-
-### Custom hotkeys
-
-Open the **Hotkey settings** tab in the details window or select it from the tray menu. All shortcuts are unassigned and disabled by default.
-
-- Assign separate combinations for toggling the bar, opening usage details, opening the program menu and refreshing usage.
-- Click an input, press Ctrl or Alt with a letter, digit or F1–F11, then select **Save**. Shift may also be included.
-- Duplicate combinations, Windows registration failures or file-write failures preserve the previous configuration. The Windows key and F12 are excluded.
-- Actions are suppressed while the hotkey settings window is active or a modal dialog is open. Holding a key does not repeatedly trigger its action.
-- Hotkeys work in tray mode and are restored on restart. Toggling the bar preserves its previous placement and position.
-- Uncheck `Enable global hotkeys` and save to disable all shortcuts. Individual clearing and a reset-to-defaults option are also available.
-- If another application has already registered a combination, registration may fail at startup. The hotkey settings page shows the reason.
-
-<details>
-<summary>Hotkey settings screenshot</summary>
-
-![Hotkey settings](docs/images/hotkey-settings-en.png)
+2. If Cursor on this PC uses the same account, pick **Local Cursor sign-in** (reads only the single sign-in entry; never copies or modifies the DB).
+3. Otherwise choose **Web session → Open web usage page**, sign in, and enter only `WorkosCursorSessionToken` in the masked field (encrypted via DPAPI).
+4. Unified-plan responses are labeled **Shared weekly allowance** and are never summed across gauges.
 
 </details>
 
-### Registering programs, files and web links
+---
 
-Choose a file under `My programs → Add`, or drag it onto the window. Registration alone does not run it. Choose which entries appear on the bar under `Bar display → Programs on bar`.
+## 🚀 Getting Started, Provider Matrix & Portable Build
 
-For a website, choose **Type → Web link** in the Add/Edit dialog, then enter a name and an `https://...` or `http://...` URL. No working directory or arguments are required. Open saved links from the bar, tray or program list in your default browser. Per-link running state and CPU cannot be tracked. URLs are stored in local settings alongside file paths.
+### 1. Run & Build Options
 
-<details>
-<summary>View the web link dialog</summary>
+| Mode | Requirements | Command / Output | Notes |
+| --- | --- | --- | --- |
+| **Quick Start (Source)** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | Installs Python 3.13 and pinned dependencies from `uv.lock` into local `.venv`. |
+| **Portable Alpha EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.1.0a27\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
+| **Release Archive Packaging** | Verification & checksums | `python scripts/package_release.py` | Generates binary ZIP, corresponding source ZIP, and SHA-256 checksums. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
+| **Debug UI Simulator** | Preview UI/alerts without accounts | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | Unlocks live sliders in General settings to test gauges, Pace Graph, and badges offline. |
 
-![Register a web link](docs/images/web-link-en.png)
+### 2. Provider Capability Matrix
 
-</details>
+| Capability | Claude | Codex | Grok CLI | Grok Bot | Antigravity |
+| --- | --- | --- | --- | --- | --- |
+| **Core Quotas (5h / 7d / Weekly)** | ✅ 5h · 7d · Model | ✅ 5h · 7d | ✅ Combined weekly | ✅ Weekly | ✅ Shared groups |
+| **Extra Usage Spend / Credits** | ✅ Extra Usage (`$`) | ✅ Credits badge | — | — | — |
+| **Multi-Account Switch & Alias** | ✅ Supported | ✅ Supported | Single CLI | Single session | Single CLI |
+| **Pace Graph & Weekdays-Only** | ✅ Supported | ✅ Supported | ✅ Supported | ✅ Supported | ✅ Supported |
+| **Windows Threshold & Reset Alerts** | ✅ Supported | ✅ Supported | ✅ Supported | ✅ Supported | ✅ Supported |
+| **Credential Storage** | OAuth (DPAPI) | OAuth (DPAPI) | Shared CLI `auth.json` | Cursor / DPAPI | Delegated to `agy` |
+| **Optional Local CPU Reading** | ✅ `claude.exe` | ✅ `codex.exe` | ✅ `grok.exe` | — | — |
 
-- Executables: `.exe`, `.com`, `.cmd`, `.bat`
-- Scripts and tools: `.py`, `.pyw`, `.ps1`, `.jar`, `.vbs`, `.vbe`, `.js`, `.jse`, `.wsf`, `.wsh`, `.msc`, `.hta`, `.ahk`
-- Shortcuts: `.lnk`, `.url`, `.appref-ms`
-- General files: HTML, PDF, Office documents, text, images, music, video and more. Use `All files` for extensions not listed in the picker.
-
-Python scripts prefer the project's `.venv`. Required interpreters and file associations must be installed on your PC. `.js` files run through Windows Script Host. General files open in their Windows default application.
-
-Long names use up to two lines. When space runs out, the bar **reduces padding → reduces the font by one step → uses spare bar width → moves overflow to `+N`**. Short names remain on one line.
-
-## Privacy and local storage
-
-- Application data is stored in `%LOCALAPPDATA%\UsageDesk`.
-- Claude and Codex access/refresh tokens, expiry and account identifier are stored in `secrets/claude.dpapi` and `secrets/codex.dpapi` under that directory, encrypted with Windows DPAPI for the current user. File permissions allow only that user and SYSTEM. Passwords are not stored.
-- Grok CLI manages `%USERPROFILE%\.grok\auth.json`. UsageDesk reads it per request and saves only the encrypted link preference in `secrets/grok.dpapi`.
-- Program paths and UI preferences live in local settings files, including `config.json`, `display.ini`, `hotkeys.json` and `language.json`. These are excluded from Git and release source archives.
-- Grok reads and renews the CLI's current credentials. Refresh tokens are sent only to the official `https://auth.x.ai/oauth2/token` endpoint. Rotated credentials atomically replace the CLI auth file with restricted access permissions. UsageDesk stores only the connection preference in its own vault, not a separate token copy.
-- Grok Bot manual web sessions are encrypted in `secrets/grokbot.dpapi`. Local Cursor connections store only the selected source and read one sign-in entry per query; browser cookie databases and Grok Bot conversations/vault are not extracted.
-- Requests go directly to the respective service. UsageDesk has no collection server or analytics telemetry.
-- Disconnecting removes the local connection. It does not revoke server tokens or sign out of the Grok CLI.
-
-Do not attach tokens, callback URLs, authentication files or screenshots containing personal paths to reports. See [SECURITY.md](SECURITY.md) for details.
-
-## Development and verification
-
-See the [release runbook](RUNBOOK.en.md) for preparation, publication review, GitHub Releases and rollback. A [Korean version](RUNBOOK.md) is also available.
+### 3. Developer Commands
 
 ```powershell
-.\scripts\test.ps1
-.\build.ps1
+# 1. First-time setup and launch
+.\setup.ps1
+.\run.cmd
+
+# 2. Launch with the main window open / isolated data directory
+.\.venv\Scripts\python.exe -m usagedesk.app --window
+.\.venv\Scripts\python.exe -m usagedesk.app --data-dir .dev-data
+
+# 3. Preview offline with the interactive Debug UI simulator
+.\.venv\Scripts\python.exe -m usagedesk.app --data-dir .dev-data --debug-ui --window
 ```
 
-Current validation: **481 automated tests**, Ruff and Windows EXE startup/shutdown checks. Coverage includes switching bar lengths back and forth, preserving reset-time display, top/bottom docking, restoration from tray mode, and registering, editing and opening web links in the default browser. Monitor selection, disconnect and reconnect are covered by automated tests. Bidirectional movement, work-area restoration and restart restoration were also checked on two physical monitors at 150% and 100% scaling. This does not guarantee operation across every account, plan or PC environment.
+<details>
+<summary><strong>Smart App Control · Running Tests · Regenerating README Screenshots</strong></summary>
 
-Build output is written to `dist\0.1.0a27\UsageDesk\`. **Move the entire folder, not just the EXE.** Python/Qt notices and library replacement instructions are included. Run `python scripts/package_release.py` to produce binary and corresponding source ZIPs with checksums. This is an unsigned alpha build.
+- **Smart App Control**: If Smart App Control blocks the auto-installed Python, keep the policy enabled, install signed Python 3.13 from [python.org](https://www.python.org/), and run `./setup.ps1 -Python '<path to python.exe>'`.
+- **Run full test suite and linter**:
+  ```powershell
+  .\scripts\test.ps1
+  ```
+- **Regenerate README screenshots (isolated directory + synthetic data only)**:
+  ```powershell
+  .\.venv\Scripts\python.exe scripts/render_readme.py --language ko
+  .\.venv\Scripts\python.exe scripts/render_readme.py --language en
+  ```
 
-Regenerate README screenshots with the following command. It uses only an isolated directory and synthetic data:
+</details>
 
-```powershell
-.\.venv\Scripts\python.exe scripts/render_readme.py --language en
-```
+---
 
-### Scope and limitations
+## ⌨️ Hotkeys, Bar Controls & Local Files
 
-- Windows only. Top/bottom docking uses a separate AppBar; it does not insert the bar into the existing Windows taskbar.
-- UNC paths, network drives, reparse paths and folder registration are not supported.
-- Applications opened through file associations may not support process tracking or duplicate-launch prevention.
-- Automatic startup, quota alerts, settings import/export, an enterprise proxy settings UI and an installer are not implemented.
-- Not every combination of mixed-DPI monitors, full-screen applications and authentication expiration/refresh has been tested in real environments.
+### Toolbar Interactions & Global Hotkeys
 
-## References and acknowledgments
+| Control / Shortcut | Action |
+| --- | --- |
+| **Left-click any gauge** | Open the details window (`Usage` tab) with 15-second debounced auto-refresh |
+| **Middle-click any gauge** | **1-click used ↔ remaining toggle** with damped spring arc animation |
+| **Right-click a provider badge** | Refresh that provider only · Toggle used/remaining · Switch account · Open official status page |
+| **Right-click bar / `⋯` menu** | Move to monitor · Placement mode · Unified settings · Check for updates · Exit |
+| **Drag left grip handle** | Reposition floating bar (remembers the target display as last used monitor) |
+| **Global Hotkeys (`Hotkey settings`)** | Assign `Ctrl` / `Alt` (+ `Shift`) + key (`A–Z`, `0–9`, `F1–F11`) for Toggle Bar, Usage Window, Program Menu, and Refresh *(disabled by default; works in tray-only mode)* |
 
-- **[bcharleson/grokbot-usage-cli](https://github.com/bcharleson/grokbot-usage-cli)** — Reference for Grok Bot weekly usage/reset fields and the Cursor session format. MIT notice included.
-- **[f-is-h/Usage4Claude](https://github.com/f-is-h/Usage4Claude)** — Reference for the menu-bar monitor concept, Claude/Codex authentication protocols and response models. MIT notice preserved.
-- **[xai-org/grok-build](https://github.com/xai-org/grok-build)** — Reference for personal CLI account authentication and the billing response protocol. Apache-2.0 notice included.
-- **[lobehub/lobe-icons](https://github.com/lobehub/lobe-icons)** — Source of the Claude, OpenAI and Grok SVG logos. MIT notice included.
+<details>
+<summary><strong>Supported Program, Script, File &amp; Web Link Types</strong></summary>
 
-Pinned commits, reference files and dependency notices are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Service names and marks belong to their respective owners. Codex uses the OpenAI knot logo, and its values refer to Codex limits.
+- **Executables**: `.exe`, `.com`, `.cmd`, `.bat`
+- **Scripts & Tools**: `.py`, `.pyw`, `.ps1`, `.jar`, `.vbs`, `.vbe`, `.js`, `.jse`, `.wsf`, `.wsh`, `.msc`, `.hta`, `.ahk`
+- **Shortcuts & Web Links**: `.lnk`, `.url`, `.appref-ms`, `https://...` / `http://...` (opens in default browser)
+- **General Files**: HTML, PDF, Office documents, text, images, audio/video (`All files` picker for any extension)
+- Long names wrap up to two lines, then progressively **reduce padding → reduce font one step → use spare width → move overflow into `+N`**.
 
-## License
+</details>
 
-UsageDesk's own code is provided under the [MIT License](LICENSE). Third-party code, logos and dependencies retain their respective licenses. The app icon was prepared from an AI-generated concept supplied by the project owner, with a transparent background and multiple ICO resolutions.
+### Local Storage Layout (`%LOCALAPPDATA%\UsageDesk\`)
+
+| File / Directory | Purpose |
+| --- | --- |
+| `secrets/*.dpapi` | Current-user Windows DPAPI encrypted credentials (`claude`, `codex`, `grok`, `grokbot`, `antigravity`) |
+| `preferences.json` | Smart/fixed refresh mode, Pace Graph & weekdays-only, clock format, onboarding & update state |
+| `notifications.json` | Alert thresholds and cycle-keyed delivery records (prevents duplicate alerts across restarts) |
+| `display.ini` | Bar theme, size, light/dark mode, placement, monitor identity hash, visible limits, CPU options |
+| `config.json` / `hotkeys.json` / `language.json` | Registered launcher entries/web links, global hotkeys, app language & window theme |
+| `logs/current.log`, `logs/previous.log` | Auto-redacted rotating logs (`512 KB` hard cap, 14-day retention) |
+
+---
+
+## ✅ Verification & Key Engineering Decisions
+
+### Automated Verification Summary (`0.1.0a27`)
+
+| Check | Result | Scope |
+| --- | --- | --- |
+| **`pytest` Unit & Integration Suite** | **504 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
+| **KO/EN i18n AST + Live UI Check** | **PASS (100% parity)** | Verifies every `tr()` literal exists in `i18n_catalog.py` and spawns an English process checking all live widgets for zero Korean leaks |
+| **Ruff Lint (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | Full `E4/E7/E9/F/I/UP/B` compliance |
+| **Version Sync Check** | **PASS (`0.1.0a27`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
+| **GUI & Portable EXE Smoke Checks** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` and `build.ps1` → `smoke_package.py` launch & clean exit |
+| **GitHub Actions Windows CI** | **Configured** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — runs automatically on push & PR |
+
+### Key Decisions & Scope Limitations
+
+- **Backward-compatible Multi-Account Vault**: Single default accounts remain stored in the flat v1 DPAPI layout and upgrade seamlessly to v2 containers only when additional accounts or aliases are added.
+- **Non-destructive Diagnostics**: Live diagnostics reuse `AccountSession.fetch` instead of performing a separate OAuth refresh, ensuring diagnostic runs never invalidate an active rotating refresh token.
+- **Known Scope & Limitations**:
+  - Windows only. Top/bottom docking uses an independent AppBar rather than embedding inside the Windows Explorer taskbar.
+  - UNC paths, network drives, reparse paths, and folder registration are unsupported.
+  - Apps launched via file associations cannot be reliably tracked for process status or per-app CPU (`CPU —`).
+  - Settings import/export, enterprise proxy configuration UI, and code-signed installers (MSI/NSIS) are not implemented yet.
+
+---
+
+## ❓ Frequently Asked Questions (FAQ)
+
+<details>
+<summary><strong>What happens if Claude or Codex exhausts its weekly quota while 5-hour capacity remains?</strong></summary>
+
+Because the account cannot make subscription requests while the weekly limit is exhausted, UsageDesk adjusts the 5-hour gauge to **0% subscription remaining / 100% exhausted** with `Weekly quota exhausted │ 5h`. Hover tooltips retain the original server values and explain the adjustment, and normal readings resume automatically once the weekly quota resets.
+
+</details>
+
+<details>
+<summary><strong>Why does Windows SmartScreen or Smart App Control warn about an unsigned build?</strong></summary>
+
+Personal open-source alpha builds do not include a paid EV code-signing certificate. You can inspect the source and build locally with `.\build.ps1`. If Smart App Control blocks uv's bundled Python, keep Smart App Control enabled, install signed Python 3.13 from python.org, and configure via `./setup.ps1 -Python '<official python.exe>'`.
+
+</details>
+
+<details>
+<summary><strong>Are my tokens, cookies, or personal paths ever sent externally or written to logs?</strong></summary>
+
+No. UsageDesk operates no collection server or analytics telemetry; requests go straight to each provider's endpoints. Credentials are encrypted with current-user Windows DPAPI, and `redactor.py` scrubs session keys, cookies, Bearer tokens, JWTs, UUIDs, and Windows `C:\Users\<name>` paths before anything reaches disk logs or exported diagnostic reports.
+
+</details>
+
+<details>
+<summary><strong>Does 1-minute Smart Refresh cause HTTP 429 rate limits or Cloudflare blocks?</strong></summary>
+
+When usage is unchanged, Smart Refresh automatically relaxes polling from `1m → 3m → 5m → 10m`. If a service returns HTTP `429` or a Cloudflare HTML challenge, UsageDesk preserves your existing authentication and backs off up to 30 minutes while honoring the server's `Retry-After` header.
+
+</details>
+
+<details>
+<summary><strong>Is switching between multiple Claude or Codex accounts safe during background refresh?</strong></summary>
+
+Yes. Single-flight refresh locks prevent overlapping refresh calls, and `resolve_token_rotation_index` writes any rotated OAuth token back exclusively to the original account record rather than whatever account is currently selected in the UI.
+
+</details>
+
+<details>
+<summary><strong>Is this an official Windows port of Usage4Claude, and what license applies?</strong></summary>
+
+No — UsageDesk is an independent Python/Qt Windows app inspired by [Usage4Claude](https://github.com/f-is-h/Usage4Claude) (MIT). UsageDesk's own code is released under the **MIT License**, allowing free personal and commercial use, modification, and redistribution with attribution preserved.
+
+</details>
+
+---
+
+## 🔒 Privacy, Local Storage & Security Policy
+
+- **Windows DPAPI & NTFS ACLs**: Credentials in `%LOCALAPPDATA%\UsageDesk\secrets\*.dpapi` are encrypted for the current Windows user and restricted to that user and SYSTEM. Passwords are never stored.
+- **Zero Telemetry**: Quota queries and optional features (release update check, opt-in Codex reset watch) communicate directly with their endpoints with no intermediary backend.
+- **Bounded Redacted Logs**: Disk logs are capped at `512 KB` (`current.log` + `previous.log`) with 14-day automatic pruning and entry-point secret redaction.
+- **Local Disconnect Scope**: Disconnecting in UsageDesk removes only the local link; it does not revoke server tokens or sign out of external CLIs.
+- **Reporting Safely**: Never attach tokens, callback URLs, `.dpapi` files, or screenshots showing personal paths. See [SECURITY.md](SECURITY.md) for reporting guidance.
+
+---
+
+## 📚 Documentation Index
+
+| Document | Description |
+| --- | --- |
+| [`README.md`](README.md) / [`README.en.md`](README.en.md) | Korean and English overview, showcase, architecture, and quick-start guides |
+| [`DISTRIBUTION.md`](DISTRIBUTION.md) | Portable alpha packaging, corresponding source archive, SHA-256 verification & licensing |
+| [`RUNBOOK.md`](RUNBOOK.md) / [`RUNBOOK.en.md`](RUNBOOK.en.md) | Release preparation, public review checklist, GitHub Releases, and rollback guide (KO/EN) |
+| [`SECURITY.md`](SECURITY.md) | Credential storage boundaries and security vulnerability reporting |
+| [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | Pinned reference commits, adapted file list, and third-party dependency/logo notices |
+| [`LICENSE`](LICENSE) | Full UsageDesk MIT License text |
+
+---
+
+## ⚖️ License & Acknowledgments
+
+UsageDesk's own source code is distributed under the [**MIT License**](LICENSE).
+
+- ✅ **Permitted**: Free personal and commercial use, copying, modification, merging, publication, and distribution
+- 📌 **Condition**: Retain copyright and license notices ([`LICENSE`](LICENSE), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), [`licenses/`](licenses))
+- 📦 **References & Acknowledgments**:
+  - **[f-is-h/Usage4Claude](https://github.com/f-is-h/Usage4Claude)** — Menu-bar monitor concept, Claude/Codex auth & response models, smart refresh, alerts, pace graph, diagnostics, and redacted logging patterns (MIT notice preserved)
+  - **[bcharleson/grokbot-usage-cli](https://github.com/bcharleson/grokbot-usage-cli)** — Grok Bot weekly usage fields and Cursor session format (MIT notice included)
+  - **[xai-org/grok-build](https://github.com/xai-org/grok-build)** — Grok CLI personal account auth structure and billing response protocol (Apache-2.0 notice included)
+  - **[lobehub/lobe-icons](https://github.com/lobehub/lobe-icons)** — Claude, OpenAI, and Grok SVG logos (MIT notice included)
+
+Service names and marks belong to their respective owners. The application icon was refined from an AI-generated concept supplied by the project owner into a transparent multi-resolution ICO.

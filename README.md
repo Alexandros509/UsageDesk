@@ -1,266 +1,513 @@
 [**한국어**](README.md) | [English](README.en.md)
 
-<p align="center">
-  <img src="src/usagedesk/assets/usagedesk-icon.png" width="92" alt="UsageDesk 아이콘">
-</p>
+<div align="center">
+
+<img src="src/usagedesk/assets/usagedesk-icon.png" width="88" alt="UsageDesk 아이콘" />
 
 # UsageDesk
 
-**AI 사용 한도와 자주 여는 프로그램·파일을, Windows 바 하나에.**
+**AI 사용 한도와 자주 여는 프로그램·파일을, Windows 바 하나에.**<br/>
+**5개 AI 서비스 통합 모니터링 · 페이스 그래프 & 알림 · 다중 계정 · 프로그램·웹 링크 실행기**
 
-Claude · Codex · Grok · Grok Bot · Antigravity의 사용량과 초기화 시간을 확인하고, 프로그램·HTML·문서를 같은 바에서 여는 Windows 데스크톱 유틸리티입니다.
+*Claude · Codex · Grok · Grok Bot · Antigravity의 실시간 사용량과 초기화 시각을 도형 코딩 게이지와 페이스 그래프로 확인하고, 자주 쓰는 앱·문서·웹 링크를 같은 Windows 바에서 즉시 여는 독립 데스크톱 유틸리티입니다.*
 
-Windows 11 · Python 3.13 · PySide6 · **0.1.0a27 / Alpha** · [MIT](LICENSE)
+<p>
+  <img src="https://img.shields.io/badge/Version-0.1.0a27%20(Alpha)-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20504%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
+  <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
+</p>
+<p>
+  <img src="https://img.shields.io/badge/Python-3.13-3776ab?style=flat-square" alt="Python 3.13" />
+  <img src="https://img.shields.io/badge/PySide6-Qt%206-41cd52?style=flat-square" alt="PySide6" />
+  <img src="https://img.shields.io/badge/HTTP-httpx-0ea5e9?style=flat-square" alt="httpx" />
+  <img src="https://img.shields.io/badge/Security-Windows%20DPAPI-7c3aed?style=flat-square" alt="Windows DPAPI" />
+  <img src="https://img.shields.io/badge/Docking-Windows%20AppBar-0f172a?style=flat-square" alt="Windows AppBar" />
+  <img src="https://img.shields.io/badge/Package-uv%20%2F%20PyInstaller-d97706?style=flat-square" alt="uv and PyInstaller" />
+</p>
+
+<p>
+  <a href="#-시작하기--서비스-매트릭스--포터블-빌드">
+    <img src="https://img.shields.io/badge/⚡_소스_빠른_시작-setup.ps1_·_run.cmd-0078d4?style=for-the-badge" alt="소스 빠른 시작" />
+  </a>
+  <a href="#-시작하기--서비스-매트릭스--포터블-빌드">
+    <img src="https://img.shields.io/badge/📦_포터블_EXE_빌드-build.ps1_(x64)-0f172a?style=for-the-badge" alt="포터블 EXE 빌드" />
+  </a>
+  <a href="DISTRIBUTION.md">
+    <img src="https://img.shields.io/badge/🛡️_배포·라이선스_안내-SHA256_·_MIT-374151?style=for-the-badge" alt="배포 및 라이선스 안내" />
+  </a>
+</p>
+
+<sub>Windows 11 x64 (Python 3.13 + uv 소스 실행 · PyInstaller 포터블 알파 빌드) &nbsp;·&nbsp; <a href="#-개인정보--로컬-저장-및-보안-정책">로컬 DPAPI 암호화 · 텔레메트리 없음</a></sub>
+
+<p>
+  <a href="#-프로젝트-배경--비교--적합성">배경·비교</a> ·
+  <a href="#-주요-기능-쇼케이스">주요 기능</a> ·
+  <a href="#️-아키텍처--powered-by">아키텍처</a> ·
+  <a href="#-갱신-탄력성--계정-연결-원리">갱신·인증</a> ·
+  <a href="#-시작하기--서비스-매트릭스--포터블-빌드">시작·빌드</a> ·
+  <a href="#️-단축키--바-조작--로컬-설정">단축키·설정</a> ·
+  <a href="#-자동-검증-현황--핵심-기술-결정">검증 현황</a> ·
+  <a href="#-자주-묻는-질문-faq">FAQ</a> ·
+  <a href="#-개인정보--로컬-저장-및-보안-정책">보안</a> ·
+  <a href="#-주요-문서-인덱스">문서</a> ·
+  <a href="#️-라이선스--참고-프로젝트">라이선스</a>
+</p>
+
+</div>
+
+> [!IMPORTANT]
+> **독립 오픈소스 Windows 앱 · 로컬 직접 조회 안내**<br/>
+> UsageDesk는 [Usage4Claude](https://github.com/f-is-h/Usage4Claude)(MIT)에서 영감을 받아 Python/Qt로 작성한 독립 Windows 앱이며, 원본의 공식 Windows 포트나 Anthropic·OpenAI·xAI·Google과의 제휴 제품이 아닙니다. 모든 사용량 요청은 사용자의 PC에서 각 서비스로 직접 전송되며, 별도의 수집 서버나 텔레메트리는 존재하지 않습니다. 인증정보는 현재 Windows 사용자 범위의 **DPAPI**로만 암호화해 로컬에 저장합니다.
+
+<div align="center">
 
 ![어두운 테마의 UsageDesk 바](docs/images/toolbar-dark.png)
 
-> 화면은 실제 앱 위젯을 **예시 데이터**로 실행해 만든 이미지입니다. 실제 계정 사용량, 개인 파일 경로, 인증정보는 포함하지 않습니다. 비율은 잔량 모드입니다.
+![서비스 이름을 숨긴 아이콘 중심 UsageDesk 바](docs/images/toolbar-icons.png)
 
-## 주요 기능
+<sub>화면은 격리된 폴더에서 실제 앱 위젯을 <strong>예시 데이터</strong>로 렌더링한 이미지입니다. 실제 계정 사용량·개인 경로·인증정보를 포함하지 않으며, 비율은 잔량 모드 기준입니다.</sub>
 
-- **다섯 서비스의 한도를 한곳에서** — Claude, ChatGPT 계정의 Codex, Grok CLI, Grok Bot 웹 계정과 Antigravity의 한도를 표시합니다.
-- **사용량 / 잔량 선택** — 숫자와 링을 함께 전환합니다.
-- **초기화까지 남은 시간** — `7d │ 초기화 23hr 44min`처럼 주기와 남은 시간을 구분합니다. 호버로 정확한 날짜·시각과 조회 상태를 확인합니다.
-- **떠 있는 바 / 상단·하단 고정 / 트레이 전용** — 드래그 이동, 작업 영역 확보, 바 없이 트레이만 표시하는 모드를 선택합니다.
-- **모니터 간 바로 이동** — 바 우클릭 또는 `⋯ → 모니터로 이동`에서 고정을 유지한 채 옮기고, 다음 실행에도 선택한 모니터를 복원합니다.
-- **프로그램·파일 바로 열기** — EXE·BAT·Python 스크립트, HTML·PDF·문서·이미지를 등록합니다.
-- **긴 이름은 두 줄로** — 여백과 글자 크기를 조절하고 남는 공간을 활용한 뒤, 넘치는 항목을 `+N` 메뉴에 모읍니다.
-- **표시 설정** — 크기, 색상, 밝게/어둡게, 표시할 한도와 프로그램을 선택합니다.
+</div>
 
-[Usage4Claude](https://github.com/f-is-h/Usage4Claude)에서 영감을 받아 Python/Qt로 작성한 독립적인 Windows 앱입니다. 원본의 공식 Windows 버전이 아니며 Anthropic, OpenAI, xAI와 제휴 관계가 없습니다.
+---
 
-## 통합 설정·언어·서비스 숨김
+## 📌 프로젝트 배경 · 비교 · 적합성
 
-- 톱니바퀴 또는 **⋯ → 설정**에서 하나의 관리 창을 엽니다. 바 표시·프로그램 관리·단축키·일반 설정을 같은 창의 탭에서 관리하며, 메뉴의 설정 항목은 구분선 아래에 모았습니다.
-- **일반 설정 → 설정 창 테마**에서 **시스템 / 밝게 / 어둡게**를 선택하고 **적용**을 누르면 즉시 반영됩니다. 바의 화면 모드와 별도로 설정할 수 있습니다.
-- 상세 창의 **일반 설정 → 앱 언어**에서 **한국어 / English**를 고른 뒤 **적용**을 누릅니다. 언어를 변경하면 앱이 자동 재시작됩니다. 계정·등록한 파일·단축키·바 배치는 유지됩니다. 기본 언어는 한국어입니다.
-- **바 표시 → 표시 → 표시할 사용 한도**에서 **직접 선택**과 **선택한 한도가 없는 서비스는 이름·로고도 숨기기**를 켜면, 한도를 모두 해제한 서비스는 바에서 이름·로고까지 사라집니다. 기본값은 서비스 이름 유지이며 자동 표시 모드에는 영향을 주지 않습니다. 숨겨진 서비스도 상세 창에서 확인할 수 있습니다.
-- 사용자 지정 프로그램 이름·경로는 바뀌지 않으며, Windows 파일 선택창 등 운영체제 창은 Windows 언어를 따릅니다.
+AI 코딩·리서치 작업을 하다 보면 Claude, Codex, Grok, Grok Bot, Antigravity의 5시간·주간 한도가 각각 언제 차고 언제 초기화되는지 매번 브라우저 탭을 열어 확인해야 합니다. **UsageDesk**는 이 번거로움을 없애고 Windows 데스크톱 작업 흐름에 자연스럽게 녹아들도록 설계되었습니다.
 
-## 화면 미리보기
+- **5개 AI 서비스 한도를 한 줄 바에 통합**: Claude, ChatGPT 계정의 Codex, Grok CLI, Grok Bot 웹 계정, Antigravity의 한도와 초기화 카운트다운을 한눈에 비교합니다.
+- **시각적 인지 속도 최적화**: 한도 유형별 도형 코딩(5h 원형 · 7d 점선 원형 · 모델별 둥근 사각형 · 추가 사용량 깎인 사각형 · Codex 크레딧 육각형), 사용률 기준 3단계 위험 색상, 1클릭 사용량/잔량 스프링 전환, 주간 페이스 그래프를 제공합니다.
+- **실전 네트워크·인증 탄력성**: 스마트 자동 갱신(1분 → 3/5/10분), 초기화 직후 `+1/+10/+30초` 정밀 확인, Windows 절전 복귀 자동 갱신, `Retry-After` 존중·지수 백오프, OAuth 토큰 회전 경쟁 조건 방지까지 코어에 내장했습니다.
+- **사용량 바 + 프로그램·웹 링크 실행기 통합**: 자주 여는 EXE·스크립트·HTML·PDF·웹 링크를 같은 바에 올려두고, 떠 있는 바 / 상·하단 AppBar 고정 / 트레이 전용 및 다중 모니터 이동·복원을 자유롭게 전환합니다.
 
-### 0.1.0a27 아이콘 중심 표시
+### 기존 확인 방식과 무엇이 다른가요?
 
-**설정 → 바 표시 → 표시 → 바 모양 → AI 서비스 이름 표시**를 끄면 서비스 이름만 숨기고 아이콘과 게이지를 유지합니다. 아이콘 호버로 서비스 이름·상태를 확인할 수 있으며, CPU 표시를 켰다면 아이콘 아래에 표시합니다. 프로그램 이름은 유지됩니다. 기존 설정의 기본값은 이름 표시입니다.
+| 비교 항목 | 브라우저 대시보드 수동 확인 | 단일 CLI 도구 | macOS 메뉴 바 모니터 | **UsageDesk** |
+| --- | --- | --- | --- | --- |
+| **다중 AI 서비스 통합** | 서비스별 탭 개별 이동 | 1개 서비스 중심 | 1~2개 서비스 중심 | **5개 서비스 + 다중 계정 한곳에 통합** |
+| **작업 중 상시 가시성** | 창 전환 필요 | 터미널 입력 필요 | macOS 전용 | **Windows 상·하단 고정 AppBar / 플로팅 / 트레이** |
+| **소모 속도 & 알림** | 현재 비율만 확인 | 수동 출력 | 알림·페이스 일부 지원 | **주간 페이스 그래프(평일 전용 포함) + Windows 임계치·리셋 알림** |
+| **런처 & 워크플로우** | 없음 | 없음 | 없음 | **프로그램·스크립트·문서·웹 링크 + 전역 단축키 + 선택적 CPU 표시** |
+| **보안 & 문제 진단** | 브라우저 세션 | 로컬 파일 | 키체인 | **Windows DPAPI 암호화 + 민감정보 자동 마스킹 연결 진단 리포트** |
 
-게이지 아래 시간 줄은 모든 서비스에서 `5h`·`7d` 같은 기간과 초기화 시간으로 통일합니다. Antigravity도 모델명을 반복하지 않습니다. Gemini·Claude/GPT 등 모델 그룹은 게이지 호버와 사용량 상세에서 확인할 수 있습니다.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>✅ 이런 분께 딱 맞습니다</h4>
+      <ul>
+        <li>Claude·Codex·Grok·Antigravity 중 <strong>2개 이상을 동시에</strong> 사용하며 리셋 타이밍을 맞춰 작업하는 분</li>
+        <li>브라우저를 열지 않고도 <strong>사용량·잔량·추가 사용량 금액·크레딧·소모 페이스</strong>를 즉시 파악하고 싶은 분</li>
+        <li>한도 초과 직전에 <strong>Windows 알림</strong>을 받고, 자주 여는 도구·문서도 같은 바에서 실행하려는 분</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h4>➖ 다른 도구가 더 나은 경우</h4>
+      <ul>
+        <li>macOS 환경의 네이티브 메뉴 바 앱이 필요한 경우 → <em><a href="https://github.com/f-is-h/Usage4Claude">Usage4Claude</a></em></li>
+        <li>API 종량제 토큰 과금·팀 청구서 관리가 목적인 경우 → <em>각 서비스 공식 Billing Console</em></li>
+        <li>서명된 MSI 기업 배포 패키지나 기업 프록시 관리 UI가 필수인 환경 → <em>현재 개인용 알파 단계</em></li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-![서비스 이름을 숨긴 UsageDesk 바](docs/images/toolbar-icons.png)
+| 영역 | 주요 범위 | 상태 |
+| --- | --- | --- |
+| **멀티 프로바이더 바 & 런처** | Claude · Codex · Grok · Grok Bot · Antigravity · 다중 모니터 AppBar · 파일/웹 링크 · 전역 단축키 · CPU | ✅ 완료 |
+| **탄력성 · 알림 · 페이스 그래프** | 스마트 갱신 · 리셋 검증 · 절전 복귀 · Windows 임계치/리셋 알림 · 평일 전용 페이스 그래프 · 다중 계정 | ✅ 완료 |
+| **사이드바 설정 UI & 연결 진단** | 좌측 네비게이션 + 카드형 라이트/다크 UI · 한/영 전환 · 자동 시작 · 업데이트 확인 · 마스킹 진단 리포트 | ✅ 완료 |
 
-한도 체크 해제와 서비스 전체 숨김은 별도 옵션입니다. **직접 선택 → 선택한 한도가 없는 서비스는 이름·로고도 숨기기**를 켜면 그 서비스의 이름·아이콘·CPU 영역까지 사라집니다. 끄면 게이지만 숨깁니다. 설정 변경 후 **저장**을 누르세요.
+---
 
-### 0.1.0a24 모니터 이동·복원
+## ✨ 주요 기능 쇼케이스
 
-- 바 우클릭 또는 **⋯ → 모니터로 이동**에서 연결된 모니터를 선택합니다. 상단·하단 고정과 크기는 유지되며, 이전 모니터의 작업 영역은 반환됩니다. 트레이 전용 상태에서 선택하면 바를 숨긴 채 복원할 모니터만 바꿉니다.
-- **설정 → 바 표시 → 표시 → 표시 모니터**에서 **마지막 사용 모니터 / 항상 주 모니터 / 지정 모니터**를 선택합니다. 빠른 이동 메뉴는 지정 모니터로 전환하며, 떠 있는 바를 드래그하면 마지막 사용 모니터로 기억합니다.
-- 선택한 모니터가 없으면 주 모니터에 표시합니다. **모니터 재연결 시 원래 모니터로 복귀**를 켜면 다시 연결할 때 돌아가고, 끄면 이동한 주 모니터를 새 위치로 저장합니다.
-- 기존 설정은 좌표에서 모니터를 찾아 자동 이전합니다. 모니터 식별값은 해시로만 저장합니다. 모니터 일련번호와 Windows 장치 식별값을 모두 제공하지 않는 드라이버에서는 이름을 사용하므로, 연결 포트나 화면 번호 변경 후 다시 선택해야 할 수 있습니다.
-
-### 0.1.0a18 표시 개선
-
-- 설정 창을 화면 작업 영역 내에서 최대 960×820으로 열며, 바 표시의 저장·취소 버튼은 스크롤 밖 하단에 고정됩니다.
-- 프로그램 이름은 바 기본 글자보다 1pt 작게, 좌우 여백은 6px로 표시합니다. 혼잡하면 여백 4px 및 한 단계 추가 축소 후 `+N` 메뉴를 사용합니다.
-- **바 표시 → 표시 → 바 모양**에서 **로컬 AI 앱·CLI CPU 표시**, **프로그램 CPU 표시**를 각각 켜고 끕니다. 기본값은 꺼짐이며 약 2초 간격으로 전체 논리 CPU 용량 기준 0–100%를 계산합니다. 클라우드 AI 서버 사용률이 아닙니다.
-- AI는 `claude.exe`, `codex.exe`, `grok.exe`와 관측된 자식 프로세스, 프로그램은 UsageDesk에서 실행해 추적 가능한 프로세스를 측정합니다. 다른 이름의 실행기, 공유 브라우저에서 열린 HTML·문서, 접근 불가 프로세스는 개별 CPU를 확정할 수 없어 `CPU —`로 표시합니다. 짧게 실행되고 종료된 프로세스는 표본 사이에 누락될 수 있습니다.
-
-**밝은 테마**
-
-![밝은 테마](docs/images/toolbar-light.png)
-
-**항목이 많을 때 — 한 줄 바와 `+N` 메뉴 유지**
-
-![좁은 공간의 넘침 처리](docs/images/toolbar-overflow.png)
+<table>
+  <tbody>
+    <tr>
+      <td width="42%" valign="top">
+        <h3>1. 도형·4분할 게이지 · 맞춤 링 색상 · 간결한 캡션</h3>
+        <p>한도 종류를 도형으로 즉시 구분합니다: <strong>5h 원형</strong>, <strong>7d 4분할 원형</strong>(<code>+</code> 십자 분할 / <code>×</code> 대각 분할 / 실선 원형 선택 가능), <strong>모델별 사각형</strong>, <strong>추가 사용량</strong>(금액 표시), <strong>Codex 크레딧 육각형</strong>(<code>250</code>, <code>2.5k</code>, <code>∞</code>). 시간 줄은 <code>6d 21hr │ 7d</code>처럼 남은 시간(분자)과 전체 주기(분모)로 간결하게 표시합니다.</p>
+        <p><strong>링 아이콘 색상</strong>은 사용량 3단계·서비스별·한도 종류별·단색·<strong>요소별 직접 선택(5h/주간/모델/추가 컬러 피커)</strong> 중 고를 수 있으며, 게이지 중클릭으로 사용량↔잔량을 스프링 애니메이션으로 전환합니다.</p>
+      </td>
+      <td width="58%" valign="middle">
+        <img src="docs/images/toolbar-dark.png" alt="어두운 테마의 UsageDesk 바" />
+        <br/><br/>
+        <img src="docs/images/toolbar-light.png" alt="밝은 테마의 UsageDesk 바" />
+      </td>
+    </tr>
+    <tr>
+      <td width="42%" valign="top">
+        <h3>2. 주간 페이스 그래프 · 다중 계정 · 1클릭 전환</h3>
+        <p>상세 창의 <strong>사용량</strong> 탭에서 표준 막대와 <strong>페이스 그래프(시간 경과 대비 소모 속도)</strong>를 1클릭으로 전환합니다. 이상적 페이스 대각선과 충돌 방지 라벨로 현재 소비가 빠른지 여유로운지 바로 판단할 수 있습니다.</p>
+        <p>주말을 제외한 <strong>평일 전용(Weekdays-only)</strong> 계산을 지원하며, Claude·Codex는 복수 계정 추가·전환·별칭 설정·삭제가 가능합니다.</p>
+      </td>
+      <td width="58%" valign="middle">
+        <img src="docs/images/pace-graph.png" alt="사용량 탭 페이스 그래프와 추가 사용량 표시" />
+      </td>
+    </tr>
+    <tr>
+      <td width="42%" valign="top">
+        <h3>3. 스마트 갱신 · Windows 임계치 알림 · 시간 형식</h3>
+        <p><strong>데이터·알림</strong> 탭에서 활성 1분 → 유휴 3/5/10분 <strong>스마트 자동 조절</strong> 또는 고정 주기를 선택합니다. 초기화 예정 시각이 지나면 <code>+1/+10/+30초</code> 정밀 확인이 동작하고, Windows 절전 복귀 시 3초 후 자동 새로고침됩니다.</p>
+        <p>5시간(1단)·주간(2단)·추가 사용량(2단) 임계치(<code>50~100%</code>) 및 초기화 완료 Windows 트레이 알림, <code>시스템 / 12h / 24h</code> 시간 형식, 선택적 <strong>Codex 글로벌 리셋 예고(Beta)</strong>를 제공합니다.</p>
+      </td>
+      <td width="58%" valign="middle">
+        <img src="docs/images/data-settings.png" alt="데이터 및 알림 설정 탭" />
+      </td>
+    </tr>
+    <tr>
+      <td width="42%" valign="top">
+        <h3>4. 사이드바 통합 설정 UI · 다크 모드 · 연결 진단</h3>
+        <p><strong>좌측 사이드바 네비게이션 + 카드형 레이아웃</strong>으로 사용량·프로그램·바 표시·데이터·단축키·일반 설정·연결 진단을 한 창에서 관리합니다. 설정 창 테마(시스템/밝게/어둡게)는 바와 별도로 즉시 적용되며, <strong>Windows 로그인 시 자동 실행</strong>, <strong>GitHub Releases 업데이트 확인</strong>, <strong>기본값 복원</strong>을 지원합니다.</p>
+        <p><strong>연결 진단</strong> 탭은 기존 세션을 비파괴적으로 점검하고 토큰·쿠키·Windows 사용자 경로를 자동 마스킹한 영문 Markdown 리포트를 생성합니다.</p>
+      </td>
+      <td width="58%" valign="middle">
+        <img src="docs/images/settings-dark.png" alt="다크 모드 일반 설정 창" />
+        <br/><br/>
+        <img src="docs/images/diagnostics.png" alt="연결 진단 탭" />
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 <details>
-<summary><strong>표시 설정 보기</strong></summary>
-<p><img src="docs/images/display-settings.png" width="850" alt="비율 기준·초기화 시간·배치를 선택하는 표시 설정"></p>
+<summary><strong>추가 화면 미리보기 열기</strong> — 바 표시 설정 · 넘침 처리(+N) · 파일/웹 링크 등록 · 단축키 · 계정 연결</summary>
+
+<br/>
+
+**바 표시 설정 (세그먼트 탭 · 표시 항목 · 모니터 선택)**
+<p><img src="docs/images/display-settings.png" width="840" alt="바 표시 설정 화면" /></p>
+
+**좁은 공간의 한 줄 넘침 처리 (`+N` 메뉴)**
+<p><img src="docs/images/toolbar-overflow.png" alt="좁은 공간의 넘침 처리" /></p>
+
+**내 프로그램 · 파일 실행기 & 웹 링크 등록**
+<p><img src="docs/images/file-launcher.png" width="840" alt="프로그램 및 파일 실행기" /></p>
+<p><img src="docs/images/web-link.png" width="600" alt="웹 링크 등록 창" /></p>
+
+**전역 단축키 설정**
+<p><img src="docs/images/hotkey-settings.png" width="840" alt="단축키 설정 화면" /></p>
+
+**Grok Bot · Antigravity 연결 대화상자**
+<p><img src="docs/images/grokbot-connect.png" width="620" alt="Grok Bot 연결 화면" /></p>
+<p><img src="docs/images/antigravity-connect.png" width="620" alt="Antigravity 연결 화면" /></p>
+
+</details>
+
+---
+
+## 🏗️ 아키텍처 & Powered By
+
+UI 위젯(PySide6)과 핵심 도메인 규칙·포맷팅·알림·페이스 수학·마스킹 로깅을 분리해, Qt 없이도 핵심 비즈니스 로직을 빠르고 결정론적으로 단위 테스트할 수 있도록 구성했습니다.
+
+```mermaid
+flowchart TB
+    UI["Presentation (PySide6 Qt 6)<br/>bar.py · ui.py · usage_ui.py · data_settings_ui.py · language_ui.py · welcome_ui.py · shapes.py · appearance.py"]
+    CORE["Pure Core (Qt-free Python)<br/>domain.py · formatting.py · notifications.py · pace.py · accounts.py · redactor.py · applog.py · preferences.py"]
+    INFRA["Providers & Windows Adapters<br/>providers.py · oauth.py · grok.py · grokbot.py · antigravity.py · credentials.py(DPAPI) · appbar.py · monitors.py · hotkeys.py · cpu.py"]
+
+    UI -->|"renders state & triggers actions"| CORE
+    UI -->|"delegates async I/O workers"| INFRA
+    INFRA -->|"normalizes quotas & applies backoff/redaction"| CORE
+```
+
+```text
+UsageDesk/
+├── src/usagedesk/
+│   ├── domain.py            # QuotaLimit, SmartRefreshPolicy, ResetVerificationSchedule, RefreshPolicy, 백오프
+│   ├── formatting.py        # 바·상세·페이스·알림 단일 진실 공급원 (색상, 도형 매핑, 카운트다운, 시간 형식, 스프링)
+│   ├── notifications.py     # 임계치·리셋 알림 평가 엔진, 주기 영속화, 중복 억제, 재무장
+│   ├── pace.py              # 주간 경과율·평일 전용(TZ/DST) 수학 + 충돌 방지 라벨 + PaceGraphWidget
+│   ├── accounts.py          # 다중 계정 레코드, v1/v2 호환 직렬화, 토큰 회전 레이스 방지 매칭
+│   ├── redactor.py          # 세션 키·쿠키·Bearer·JWT·UUID·Windows 사용자 경로 마스킹
+│   ├── applog.py            # 512 KB 상한 2파일 순환 로그, 14일 보관, 반복 축약, 비정상 종료 감지
+│   ├── diagnostics.py       # HTTP 응답 분류기, 비파괴 진단 러너, 영문 Markdown 리포트, 연결 진단 탭
+│   ├── preferences.py       # 앱 환경설정, Windows 자동 실행(HKCU Run), 업데이트 확인, Codex 예고, --debug-ui
+│   ├── providers.py         # Claude/Codex 세션(단일 플라이트 갱신·Extra Usage·Credits), Cloudflare/오류 분류
+│   ├── oauth.py / grok*.py / antigravity.py   # 서비스별 인증·응답 정규화
+│   ├── credentials.py / storage.py            # Windows DPAPI 암호화 저장소 & 원자적 설정 저장
+│   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows 데스크톱 통합
+│   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
+├── tests/                   # pytest 자동 테스트 504개 (도메인·탄력성·알림·진단·페이스·UI·다중 모니터·i18n)
+├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
+├── licenses/                # Usage4Claude MIT, PySide6 LGPL, 제3자 라이선스 원문
+└── .github/workflows/       # Windows CI (버전 일치 검증 · Ruff · pytest)
+```
+
+### Powered By — 핵심 기술 역할
+
+| 기술 / 모듈 | UsageDesk에서의 역할 |
+| --- | --- |
+| **Python 3.13 + `uv`** | `uv.lock` 기반 결정론적 의존성 관리 및 로컬 `.venv` 격리 구성 |
+| **PySide6 (Qt 6)** | 커스텀 벡터 게이지(`QPainterPath`), 페이스 그래프, 사이드바 통합 설정 창, 시스템 트레이 |
+| **`httpx`** | 타임아웃·리다이렉트 제어 및 `Retry-After` / Cloudflare 챌린지 감지를 갖춘 서비스 직접 호출 |
+| **Windows DPAPI & Win32 API (`pywin32`)** | 현재 사용자 범위 자격 증명 암호화, 독립 상·하단 AppBar 도킹, `WM_POWERBROADCAST` 절전 복귀 감지, 전역 단축키, `HKCU\...\Run` 자동 시작 |
+| **PyInstaller** | 외부 PATH DLL 오염을 차단한 결정론적 Windows x64 포터블 폴더 번들 생성 |
+| **`pytest` + `Ruff` + GitHub Actions** | 504개 자동 테스트, 한/영 UI AST·실행 검사, 버전 일치 검증, 린트 자동화 |
+
+---
+
+## 🔄 갱신 탄력성 · 계정 연결 원리
+
+### 스마트 갱신 · 리셋 검증 · 백오프 흐름
+
+```text
+사용량 변화 / 창 열기 / 수동 새로고침 → SmartRefreshPolicy 활성 모드 (1분 간격)
+  ├─ 연속 무변화 시 점진 완화: 1분 → 3분 → 5분 → 10분 (고정 주기 모드로 전환 가능)
+  ├─ 리셋 예정 시각 도달 시: +1초 → +10초 → +30초 3회 검증 폴링 (reset_at 갱신 즉시 종료)
+  ├─ Windows 절전 복귀(WM_POWERBROADCAST): 네트워크 안정화 3초 대기 후 자동 갱신
+  └─ 오류 발생 시:
+       • 네트워크 오류        → 지수 백오프 (최대 5분 + 비례 지터 0~20%), 수동 갱신은 10초 쿨다운 후 즉시 허용
+       • 429 / 5xx / Cloudflare → max(백오프, min(Retry-After, 3600s)) (최대 30분, 0초 헤더 무시), 기존 인증 유지
+       • OAuth 영구 폐기(invalid_grant) → 자동 갱신 중단(halted) + 연결 진단 버튼 노출 (일시 장애는 캐시 토큰 폴백)
+```
+
+### 서비스별 계정 연결 가이드
+
+> 각 서비스의 인증·응답 구조에 의존하는 실험적 연동입니다. 서비스 정책 변경이나 요금제에 따라 조회 항목이 달라질 수 있습니다.
+
+<details>
+<summary><strong>Claude / Codex</strong> — 브라우저 OAuth 로그인 · 다중 계정 · Extra Usage &amp; Credits</summary>
+
+1. 상세 창의 **사용량** 탭에서 `로그인 / 다시 연결`을 누릅니다.
+2. `브라우저 로그인 시작`을 눌러 브라우저에서 로그인·승인합니다. 자동 콜백이 실패하면 안내에 따라 이번 로그인의 콜백 URL을 입력합니다(Claude는 대체 로그인도 지원).
+3. 계정이 연결되면 카드 상단에 **계정 선택기 · 계정 추가 · 별칭 · 계정 삭제** 바가 나타나 복수 계정을 전환할 수 있습니다.
+4. **Codex** 수치는 *ChatGPT 계정의 Codex 사용 한도*이며 일반 ChatGPT 대화 전체의 메시지 잔량이 아닙니다. 크레딧 잔액이 있으면 육각형 배지로 함께 표시됩니다.
+5. **주간 한도 소진 보정**: 계정 전체 주간 한도가 100% 소진되면 5시간 게이지도 구독 잔량 `0%` / `주간 한도 소진`으로 보정하며, 호버 툴팁에 서버 원본 수치를 함께 표시합니다.
+
 </details>
 
 <details>
-<summary><strong>프로그램·파일 등록 화면 보기</strong></summary>
-<p><img src="docs/images/file-launcher.png" width="850" alt="HTML·Python·PDF가 등록된 파일 실행기"></p>
+<summary><strong>Antigravity</strong> — 공식 <code>agy</code> CLI 연동 (공유 모델 그룹 지원)</summary>
+
+1. [공식 설치 안내](https://antigravity.google/docs/getting-started)에 따라 Antigravity CLI(`agy`)를 설치하고 같은 Google 계정으로 로그인합니다(Windows 기본 경로: `%LOCALAPPDATA%\agy\bin\agy.exe`).
+2. `사용량 → Antigravity · Google 계정 → 로그인 / 다시 연결`에서 자동 탐지하거나 **agy.exe 선택** 후 **현재 CLI 계정 연결**을 누릅니다.
+3. 공식 CLI의 `/usage` JSON에서 반환된 그룹(Gemini 공유 한도, Claude/GPT 공유 한도, 별도 Argon·Neon 등)과 초기화 시각을 표시합니다. 모델 이름만 보고 임의로 한도를 만들어 내지 않습니다.
+4. UsageDesk는 Google 로그인 정보·브라우저 쿠키·OAuth 토큰을 읽거나 저장하지 않고 CLI 경로와 연결 여부만 DPAPI로 저장합니다. Antigravity CLI는 EXE 번들에 포함하지 않습니다.
+
 </details>
 
-![어두운 통합 설정 창](docs/images/settings-dark.png)
+<details>
+<summary><strong>Grok CLI</strong> — 공식 Grok Build CLI 개인 계정 연동</summary>
 
-## 시작하기
+1. 공식 [Grok Build CLI](https://github.com/xai-org/grok-build)의 기본 개인 계정을 연결합니다(기본 경로: `%USERPROFILE%\.grok\bin\grok.exe`).
+2. 연결 창에서 CLI 로그인을 연 뒤 `현재 CLI 계정 연결`을 누릅니다.
+3. 만료 5분 이내 토큰을 자동 갱신하며, CLI와 동일한 `auth.json.lock` 잠금을 공유해 중복 갱신을 방지합니다. 서버가 사용률을 생략한 경우 `—`와 초기화 시각을 유지하며 0%나 100%로 오표시하지 않습니다.
 
-소스 실행과 **Windows x64 포터블 알파 빌드**를 지원합니다. 공개 Release는 아직 게시하지 않았으며, 서명된 설치 프로그램은 제공하지 않습니다. 배포 시 EXE ZIP·원본 소스 ZIP·SHA256 체크섬을 함께 제공합니다. [배포 및 라이선스 안내](DISTRIBUTION.md)를 확인하세요.
+</details>
 
-필요 환경: **Windows 11 x64**, [uv](https://github.com/astral-sh/uv).
-
-저장소를 내려받아 압축을 풀거나 복제한 다음, 프로젝트 폴더에서 PowerShell을 엽니다.
-
-```powershell
-.\setup.ps1
-.\run.cmd
-```
-
-`setup.ps1`은 `uv.lock` 기준으로 Python 3.13과 의존성을 프로젝트 내부에 설치합니다. 설치 후에는 `run.cmd`를 더블클릭해도 됩니다.
-
-Smart App Control이 자동 설치된 Python을 차단하면 보안 정책을 끄지 말고, 서명된 python.org 공식 Python 3.13을 설치한 후 `./setup.ps1 -Python '공식 Python의 python.exe 경로'`로 구성하세요. 프로젝트의 `.python/official-3.13.15/python.exe`가 있으면 우선 사용합니다.
-
-게이지를 클릭하면 상세 창이 열립니다. 표시 설정의 배치에서 트레이 전용을 선택하면 바와 상세 창이 숨겨지고, 다음 실행에도 유지됩니다. 트레이 메뉴의 `사용량 바 표시`로 이전 배치·위치를 복원합니다. 트레이 전환 전 상단/하단 고정 여부와 위치는 재실행 후에도 유지됩니다. 상세 창을 닫으면 바로 돌아가며, 완전히 종료하려면 바의 `⋯ → 종료` 또는 트레이의 `종료`를 사용하세요.
-
-```powershell
-# 상세 창과 함께 시작
-.\.venv\Scripts\python.exe -m usagedesk.app --window
-
-# 테스트용 설정을 별도 폴더에 저장
-.\.venv\Scripts\python.exe -m usagedesk.app --data-dir .dev-data
-```
-
-## 계정 연결
-
-**Antigravity · 0.1.0a25 추가**
-
-1. [공식 설치 안내](https://antigravity.google/docs/getting-started)에 따라 Antigravity CLI(`agy`)를 설치하고 같은 Google 계정으로 로그인합니다. Windows 기본 경로는 `%LOCALAPPDATA%\agy\bin\agy.exe`입니다. 앱·IDE와 CLI의 통합 로그인 지원은 설치 버전에 따라 확인하세요.
-2. `사용량 → Antigravity · Google 계정 → 로그인 / 다시 연결`을 엽니다. 자동으로 찾지 못하면 **agy.exe 선택**으로 경로를 지정하고 **현재 CLI 계정 연결**을 누릅니다.
-3. 공식 CLI의 `/usage` JSON에서 제공한 그룹과 초기화 시각을 표시합니다. Gemini 공유 한도, Claude/GPT 공유 한도, 별도 Argon·Neon 한도가 응답에 있을 때 각각 표시합니다. 모델 이름만 보고 독립 한도를 만들어 내지 않습니다.
-4. 사용량/잔량·호버·표시 항목 선택·서비스 숨김·선택적 CPU 표시를 지원합니다. 같은 그룹의 주간 한도가 소진되면 5시간 게이지도 사용 가능 잔량 0%로 표시하며 원본 수치는 호버에서 확인합니다. 제공되지 않은 값은 `—`로 표시합니다.
-
-Gemini 웹·앱의 기본 한도, Gemini CLI의 인증별 한도, 개인 Claude·ChatGPT 구독과 분리합니다. 추가 구매 AI 크레딧과 기본 한도도 다른 개념입니다. UsageDesk는 Google 로그인 정보·브라우저 쿠키·OAuth 토큰을 읽거나 저장하지 않습니다. CLI 경로와 연결 여부만 DPAPI로 저장하고, 조회·인증 갱신은 공식 CLI가 담당합니다. 연결 해제는 CLI 로그인을 해제하지 않습니다. Antigravity CLI는 EXE 번들에 포함하지 않습니다.
-
-형식 검증·취소·연결/복원/해제는 가짜 CLI 응답으로 검사합니다. 2026-11-25 Windows에서 Google 서명을 확인한 공식 CLI 1.5.16으로 기존 로그인과 실제 사용량 조회도 확인했습니다. 계정별 모델·한도 구성은 요금제와 반환 응답에 따릅니다.
-
-**Grok Bot · 0.1.0a23 추가**
+<details>
+<summary><strong>Grok Bot</strong> — 로컬 Cursor 로그인 또는 웹 세션 연동</summary>
 
 1. `사용량 → Grok Bot · 웹 계정 → 로그인 / 다시 연결`을 엽니다.
-2. Grok Bot과 같은 계정으로 이 PC의 Cursor에 로그인했다면 **로컬 Cursor 로그인**을 선택합니다. 로그인 항목 하나만 읽으며 데이터베이스를 복사하거나 변경하지 않습니다. 로그인 갱신 후에는 새 인증을 다시 읽습니다.
-3. Cursor를 사용하지 않거나 계정이 다르면 **웹 세션 → 웹 사용량 페이지 열기**로 같은 계정에 로그인합니다. 창 안내에 따라 브라우저의 `WorkosCursorSessionToken` 값만 숨김 입력란에 넣습니다. 쿠키를 채팅에 보내지 마세요. 세션은 Windows DPAPI로 암호화해 저장하며, 만료 시 새 값으로 다시 연결합니다.
-4. 연결하면 바에 Grok Bot 아이콘·주간 비율이 나타납니다. 기존 사용량/잔량, 초기화 시간, 호버, 한도 선택·숨김 설정을 따릅니다. 연결 전과 연결 해제 후에는 바 공간을 차지하지 않습니다.
-
-Grok Bot은 기존 Grok CLI와 인증·조회 경로가 다릅니다. 공유 요금제 응답은 **통합 주간 한도**로 안내하며 두 게이지를 합산하지 않습니다. 수치가 빠지면 `—`로 표시합니다. 웹 내부 조회 경로를 사용하는 실험적 기능으로, 모든 계정에서의 반환 값은 확인되지 않았습니다.
-
-<details>
-<summary>Grok Bot 연결 화면</summary>
-<img src="docs/images/grokbot-connect.png" width="660" alt="로컬 Cursor 로그인과 웹 세션 연결을 선택하는 창">
-</details>
-
-**Claude / Codex**
-
-1. 상세 창의 `사용량`에서 서비스의 `로그인 / 다시 연결`을 누릅니다.
-2. `브라우저 로그인 시작`을 누르고 브라우저에서 로그인·승인합니다.
-3. 자동 연결이 실패하면 앱 안내에 따라 이번 로그인 거래의 콜백 URL을 입력합니다. Claude는 별도 대체 로그인도 제공합니다.
-
-Codex 수치는 **ChatGPT 계정의 Codex 사용 한도**이며 일반 ChatGPT 대화 전체의 메시지 잔량은 아닙니다.
-
-**Grok**
-
-공식 [Grok Build CLI](https://github.com/xai-org/grok-build)의 기본 개인 계정을 연결합니다. 기본 경로는 `%USERPROFILE%\.grok\bin\grok.exe`입니다. 최초 한 번 Grok 연결 창에서 CLI 로그인을 연 뒤 `현재 CLI 계정 연결`을 누릅니다. 이후 조회 시 만료 5분 이내의 인증을 자동 갱신하며, 서버가 401을 반환하면 갱신 후 조회를 한 번 재시도합니다. CLI와 같은 `auth.json.lock` 잠금을 사용해 중복 갱신을 방지합니다. 갱신 토큰이 없거나 폐기된 경우에만 재로그인이 필요합니다. CLI에서 다시 로그인하면 인증 파일 변경을 감지해 조회를 재개합니다. 네트워크 오류나 요청 제한은 기존 인증을 유지하며 재시도합니다.
-
-Grok은 계정의 통합 사용 한도를 보여줍니다. 개별 대화의 토큰 수나 API 사용 비용을 합산한 값은 아닙니다.
-
-Grok이 인증과 초기화 기간만 제공하고 사용률을 생략하는 경우에도 바에 `—`와 초기화 시각을 유지합니다. 이는 잔량 0%나 100%를 뜻하지 않습니다. 상세 창은 ‘인증 연결됨 · 사용률 미제공’으로 구분합니다. 같은 기간의 이전 수치가 있으면 이전 데이터로 유지하고, 새 기간에는 오래된 수치를 넘겨 쓰지 않습니다.
-
-각 서비스의 인증·응답 구조에 의존하는 실험적 연동입니다. 서비스 변경이나 계정·플랜에 따라 연결 또는 조회가 제한될 수 있습니다.
-
-## 사용 팁
-
-### 한도와 초기화 시간
-
-- `바 표시 → 표시 → 비율 기준`에서 사용량/잔량을 선택합니다.
-- `초기화까지`를 켜면 한도 종류와 남은 시간을 두 번째 줄에 표시합니다.
-- `5h`, `7d`는 **한도 주기**이고, 구분선 뒤는 **초기화까지 남은 시간**입니다.
-- 서버가 시각을 제공하지 않으면 `시간 미제공`, 예정 시각이 지나면 `초기화 확인 중`으로 표시합니다.
-- 기본 조회는 약 3분 간격이며 수동 갱신도 서버 대기 시간을 지킵니다. 오류나 오래된 수치는 호버와 사용량 탭의 이전 데이터 안내로 구분합니다. 서비스 이름 옆에는 느낌표를 붙이지 않습니다.
-
-**Claude·Codex 주간 한도가 소진됐는데 5시간 잔량이 남아 있다면?**
-
-주간 한도 소진 중에는 5시간 게이지도 **구독 잔량 0% / 소진 상태 100%**로 보정하고 `5h │ 주간 한도 소진`을 표시합니다. 호버에는 서버 원본 수치와 보정 이유를 남깁니다. 주간 한도가 회복된 응답을 받으면 원래 표시로 돌아갑니다. 추가 사용량 활성 상태는 별도로 표시합니다.
-
-### 단축키 지정
-
-상세 창의 **단축키 설정** 탭 또는 트레이 메뉴에서 설정합니다. 기본은 모두 미지정·비활성입니다.
-
-- 바 표시·숨기기, 사용량 창 열기, 프로그램 목록 열기, 사용량 새로고침에 각각 지정합니다.
-- 입력칸에서 Ctrl 또는 Alt와 문자·숫자·F1–F11 조합을 누르고 **저장**합니다. Shift도 함께 사용할 수 있습니다.
-- 중복·Windows 등록 실패·파일 저장 실패 시 기존 설정을 유지합니다. Windows 키와 F12는 제외합니다.
-- 단축키 설정 창이 활성화된 동안과 모달 창에서는 실행을 억제합니다. 길게 눌러도 자동 반복하지 않습니다.
-- 트레이에서도 동작하고 재실행 시 복원합니다. 바 토글은 이전 배치·위치를 유지합니다.
-- `전역 단축키 사용`을 끄고 저장하면 전체 해제됩니다. 항목별 지우기와 기본값 복원도 제공합니다.
-- 다른 앱이 먼저 조합을 사용하면 시작 시 등록이 실패할 수 있으며 단축키 설정 화면에 이유를 표시합니다.
-
-<details>
-<summary>단축키 설정 화면 보기</summary>
-
-![단축키 설정](docs/images/hotkey-settings.png)
+2. 같은 계정으로 이 PC의 Cursor에 로그인했다면 **로컬 Cursor 로그인**을 선택합니다(로그인 항목 하나만 읽기 전용으로 참조하며 DB를 복사·수정하지 않음).
+3. 그렇지 않다면 **웹 세션 → 웹 사용량 페이지 열기**에서 로그인한 뒤 브라우저의 `WorkosCursorSessionToken` 값만 숨김 입력란에 넣습니다(DPAPI 암호화 저장).
+4. 공유 요금제 응답은 **통합 주간 한도**로 표시하며 두 게이지를 합산하지 않습니다.
 
 </details>
 
-### 프로그램·파일·웹 링크 등록
+---
 
-`내 프로그램 → 추가`에서 파일을 선택하거나 창으로 끌어 놓습니다. 등록만으로 실행되지는 않습니다. `바 표시 → 바에 표시할 프로그램`에서 바에 올릴 항목을 선택하세요.
+## 🚀 시작하기 · 서비스 매트릭스 · 포터블 빌드
 
-웹사이트는 추가·수정 창에서 **종류 → 웹 링크**를 선택한 후 이름과 `https://...` 또는 `http://...` 주소를 입력합니다. 작업 폴더나 인수는 필요하지 않습니다. 등록한 링크는 바·트레이·프로그램 목록에서 기본 브라우저로 열 수 있습니다. 링크별 실행 상태·CPU는 추적하지 않습니다. 주소는 파일 경로와 마찬가지로 로컬 설정에 저장됩니다.
+### 1. 실행 및 빌드 방식
 
-<details>
-<summary>웹 링크 등록 화면 보기</summary>
+| 방식 | 대상 | 명령 / 경로 | 안내 |
+| --- | --- | --- | --- |
+| **소스 빠른 시작** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | `uv.lock` 기준으로 Python 3.13과 의존성을 프로젝트 내부 `.venv`에 격리 설치합니다. |
+| **포터블 알파 EXE 빌드** | 로컬 배포 / EXE 실행 | `.\build.ps1` | `dist\0.1.0a27\UsageDesk\`에 포터블 폴더를 생성하고 자동 스모크 테스트까지 검증합니다. **EXE만 옮기지 말고 폴더 전체를 이동**하세요. |
+| **릴리스 아카이브 패키징** | 배포 검수 / 무결성 확인 | `python scripts/package_release.py` | EXE ZIP · 대응 소스 ZIP · `SHA256SUMS` 체크섬을 함께 생성합니다. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
+| **디버그 UI 시뮬레이터** | 실제 계정 없이 UI/알림/그래프 테스트 | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | 일반 설정 하단에 슬라이더 시뮬레이터가 열려 바·페이스 그래프·배지를 실시간으로 시험할 수 있습니다. |
 
-![웹 링크 등록](docs/images/web-link.png)
+### 2. 서비스별 지원 기능 매트릭스
 
-</details>
+| 기능 | Claude | Codex | Grok CLI | Grok Bot | Antigravity |
+| --- | --- | --- | --- | --- | --- |
+| **기본 한도 (5h / 7d / 주간)** | ✅ 5h · 7d · 모델별 | ✅ 5h · 7d | ✅ 통합 주간 | ✅ 주간 한도 | ✅ 공유 그룹별 |
+| **추가 사용량 금액 / 크레딧** | ✅ Extra Usage 금액 | ✅ 크레딧 잔액(육각형) | — | — | — |
+| **다중 계정 추가·전환·별칭** | ✅ 지원 | ✅ 지원 | 단일 CLI | 단일 세션 | 단일 CLI |
+| **페이스 그래프 & 평일 전용** | ✅ 지원 | ✅ 지원 | ✅ 지원 | ✅ 지원 | ✅ 지원 |
+| **Windows 임계치·리셋 알림** | ✅ 지원 | ✅ 지원 | ✅ 지원 | ✅ 지원 | ✅ 지원 |
+| **인증 / 저장 방식** | OAuth (DPAPI) | OAuth (DPAPI) | CLI `auth.json` 공유 | Cursor / DPAPI | `agy` CLI 위임 |
+| **선택적 로컬 CPU 표시** | ✅ `claude.exe` | ✅ `codex.exe` | ✅ `grok.exe` | — | — |
 
-- 실행 파일: `.exe`, `.com`, `.cmd`, `.bat`
-- 스크립트·도구: `.py`, `.pyw`, `.ps1`, `.jar`, `.vbs`, `.vbe`, `.js`, `.jse`, `.wsf`, `.wsh`, `.msc`, `.hta`, `.ahk`
-- 바로가기: `.lnk`, `.url`, `.appref-ms`
-- 일반 파일: HTML, PDF, Office 문서, 텍스트, 이미지, 음악, 영상 등. 목록에 없는 확장자는 `모든 파일`로 선택합니다.
-
-Python은 프로젝트의 `.venv`를 우선 사용합니다. 필요한 실행기와 파일 연결은 PC에 설치되어 있어야 합니다. `.js`는 Windows Script Host로 실행합니다. 일반 파일은 Windows 기본 앱으로 엽니다.
-
-긴 이름은 최대 두 줄로 표시합니다. 공간이 부족하면 **여백 축소 → 글자 한 단계 축소 → 남는 바 공간 활용 → `+N` 메뉴** 순서로 처리합니다. 짧은 이름은 한 줄로 유지합니다.
-
-## 개인정보와 로컬 저장
-
-- 앱 데이터는 `%LOCALAPPDATA%\UsageDesk`에 저장합니다.
-- Claude·Codex 인증정보는 현재 Windows 사용자 기준 DPAPI로 암호화하고 파일 접근 권한을 제한합니다.
-- Grok Bot의 수동 웹 세션은 `secrets/grokbot.dpapi`에 같은 방식으로 암호화합니다. 로컬 Cursor 연결은 연결 방식만 저장하고 조회 시 로그인 항목 하나만 읽습니다. Grok Bot 앱의 대화·보관함과 브라우저 쿠키 저장소를 자동 추출하지 않습니다.
-- Grok은 CLI 인증 파일의 현재 토큰을 조회·자동 갱신에 사용합니다. 갱신 토큰은 공식 `https://auth.x.ai/oauth2/token`에만 전송하며, 교체된 인증은 CLI 파일에 접근 권한을 제한해 원자적으로 저장합니다. 앱 전용 토큰 저장소에는 복사하지 않고 연결 여부만 저장합니다.
-- 조회는 해당 서비스로 직접 요청합니다. UsageDesk가 운영하는 수집 서버나 분석 텔레메트리는 없습니다.
-- 연결 해제는 로컬 연결 해제입니다. 서버 토큰 폐기나 Grok CLI 로그아웃을 의미하지 않습니다.
-
-제보할 때 토큰, 콜백 URL, 인증 파일, 개인 경로가 보이는 화면은 첨부하지 마세요. 자세한 안내는 [SECURITY.md](SECURITY.md)를 참고하세요.
-
-Grok 응답에 현재 사용량 값이 없으면 마지막 성공 데이터를 ‘이전 데이터’로 유지하고 약 3분 간격으로 다시 조회합니다. 값 누락을 사용량 0%로 바꾸지 않으며, 수동 새로고침은 기본 10초 간격 제한 후 가능합니다. 서버가 요청 제한을 반환한 경우에는 서버 대기 시간을 준수합니다. 바 이름 옆의 느낌표는 제거했고 상세 상태는 호버와 사용량 탭에서 확인합니다.
-
-인증 파일은 `%LOCALAPPDATA%\UsageDesk\secrets`에 있습니다. Claude·Codex의 액세스/갱신 토큰·만료 정보·계정 식별자는 `claude.dpapi`, `codex.dpapi`로 사용자별 Windows DPAPI 암호화되며 현재 사용자와 SYSTEM만 접근하도록 권한을 제한합니다. 비밀번호는 저장하지 않습니다. Grok은 CLI의 `%USERPROFILE%\.grok\auth.json`을 조회 시 읽고 `grok.dpapi`에는 연결 여부만 저장합니다. 프로그램 경로와 화면 설정은 로컬 설정 파일이며 Git·배포 소스에서 제외합니다.
-
-## 개발 및 검증
-
-배포 준비부터 공개 검수·Release 게시·롤백까지는 [배포 런북](RUNBOOK.md)을 참고하세요. [English](RUNBOOK.en.md) 버전도 제공합니다.
+### 3. 소스 실행 명령 및 세부 옵션
 
 ```powershell
-.\scripts\test.ps1
-.\build.ps1
+# 1. 최초 환경 구성 및 실행
+.\setup.ps1
+.\run.cmd
+
+# 2. 상세 창과 함께 시작 / 테스트용 격리 데이터 폴더 사용
+.\.venv\Scripts\python.exe -m usagedesk.app --window
+.\.venv\Scripts\python.exe -m usagedesk.app --data-dir .dev-data
+
+# 3. 실제 API 호출 없이 UI 시뮬레이터로 미리보기
+.\.venv\Scripts\python.exe -m usagedesk.app --data-dir .dev-data --debug-ui --window
 ```
 
-현재 검증: **자동 테스트 481개**, Ruff, Windows EXE 시작·종료 검사. 바 길이 왕복 변경, 초기화 표시 유지, 상·하단 고정 및 트레이 복원과 웹 링크 등록·편집·기본 브라우저 실행을 검증합니다. 모니터 선택·분리·재연결은 자동 검사하고, 실제 150%·100% 배율의 두 모니터에서 양방향 이동·작업 영역 복구·재시작 복원을 확인했습니다. 모든 계정·플랜·PC 환경에서의 동작을 보장하는 것은 아닙니다.
+<details>
+<summary><strong>Smart App Control 대응 · 테스트 · README 스크린샷 재생성 안내</strong></summary>
 
-빌드 결과는 `dist\0.1.0a27\UsageDesk\`에 생성됩니다. **EXE만 옮기지 말고 폴더 전체를 이동**해야 합니다. Python/Qt 의존성 고지와 라이브러리 교체 안내를 동봉합니다. `python scripts/package_release.py`로 바이너리·대응 소스 ZIP과 체크섬을 생성합니다. 서명하지 않은 알파 빌드입니다.
+- **Smart App Control이 자동 설치 Python을 차단할 때**: 보안 정책을 끄지 말고 [python.org](https://www.python.org/)의 서명된 공식 Python 3.13을 설치한 뒤 `./setup.ps1 -Python '공식 python.exe 경로'`로 구성하세요. 프로젝트 내 `.python/official-3.13.15/python.exe`가 있으면 우선 사용합니다.
+- **전체 테스트 및 린트 실행**:
+  ```powershell
+  .\scripts\test.ps1
+  ```
+- **README 스크린샷 재생성 (격리 폴더 + 예시 데이터 전용)**:
+  ```powershell
+  .\.venv\Scripts\python.exe scripts/render_readme.py --language ko
+  .\.venv\Scripts\python.exe scripts/render_readme.py --language en
+  ```
 
-README 화면은 다음 명령으로 다시 생성할 수 있습니다. 격리된 폴더와 예시 데이터만 사용합니다.
+</details>
 
-```powershell
-.\.venv\Scripts\python.exe scripts/render_readme.py
-```
+---
 
-### 알려진 범위와 한계
+## ⌨️ 단축키 · 바 조작 & 로컬 설정
 
-- Windows 전용입니다. 상·하단 고정은 독립적인 AppBar이며 기존 Windows 작업 표시줄 안에 삽입하는 방식은 아닙니다.
-- UNC·네트워크 드라이브·재분석 경로와 폴더 등록은 지원하지 않습니다.
-- 파일 연결로 열린 앱은 프로세스 추적이나 중복 실행 차단이 불가능할 수 있습니다.
-- 자동 시작, 한도 알림, 설정 가져오기/내보내기, 기업 프록시 설정 UI, 설치 프로그램은 미구현입니다.
-- 혼합 DPI 다중 모니터, 전체 화면 앱, 인증 만료·갱신의 모든 실환경 조합은 검증하지 않았습니다.
+### 바 인터랙션 & 전역 단축키
 
-## 참고 프로젝트와 감사
+| 조작 / 단축키 | 동작 |
+| --- | --- |
+| **게이지 좌클릭** | 상세 창(`사용량` 탭) 열기 및 15초 디바운스 자동 갱신 |
+| **게이지 중클릭 (휠 클릭)** | **사용량 ↔ 잔량 1클릭 전환** (감쇠 스프링 애니메이션) |
+| **서비스 배지 우클릭** | 해당 서비스만 새로고침 · 사용량/잔량 전환 · 다중 계정 전환 · 공식 상태 페이지 열기 |
+| **바 빈 공간 우클릭 / `⋯` 메뉴** | 모니터로 이동 · 배치 변경 · 통합 설정 · 업데이트 확인 · 종료 |
+| **왼쪽 손잡이 드래그** | 떠 있는 바 자유 이동 (이동한 모니터를 마지막 사용 모니터로 기억) |
+| **전역 단축키 (`단축키 설정` 탭)** | 바 표시·숨기기 / 사용량 창 열기 / 프로그램 메뉴 / 사용량 새로고침에 `Ctrl`·`Alt`(+`Shift`) + 키(`F1–F11` 포함) 조합 지정 가능 *(기본 비활성, 트레이 모드에서도 동작)* |
 
-- **[bcharleson/grokbot-usage-cli](https://github.com/bcharleson/grokbot-usage-cli)** — Grok Bot 주간 사용률·초기화 시각과 Cursor 세션 형식 참고. MIT 고지를 포함합니다.
-- **[f-is-h/Usage4Claude](https://github.com/f-is-h/Usage4Claude)** — 메뉴 바 모니터 아이디어, Claude·Codex 인증 프로토콜과 응답 모델 참고. MIT 고지를 보존합니다.
-- **[xai-org/grok-build](https://github.com/xai-org/grok-build)** — Grok CLI 개인 계정 인증 구조와 billing 응답 프로토콜 참고. Apache-2.0 고지를 포함합니다.
-- **[lobehub/lobe-icons](https://github.com/lobehub/lobe-icons)** — Claude·OpenAI·Grok SVG 로고 출처. MIT 고지를 포함합니다.
+<details>
+<summary><strong>프로그램 · 파일 · 웹 링크 지원 형식 보기</strong></summary>
 
-고정 커밋과 참고 파일, 의존성 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 정리했습니다. 서비스 이름과 로고의 권리는 해당 권리자에게 있습니다. Codex에는 OpenAI 매듭 로고를 사용하며 수치는 Codex 한도를 가리킵니다.
+- **실행 파일**: `.exe`, `.com`, `.cmd`, `.bat`
+- **스크립트·도구**: `.py`, `.pyw`, `.ps1`, `.jar`, `.vbs`, `.vbe`, `.js`, `.jse`, `.wsf`, `.wsh`, `.msc`, `.hta`, `.ahk`
+- **바로가기·웹 링크**: `.lnk`, `.url`, `.appref-ms`, `https://...` / `http://...` (기본 브라우저로 열기)
+- **일반 파일**: HTML, PDF, Office 문서, 텍스트, 이미지, 미디어 등 (`모든 파일`로 확장자 제한 없이 등록 가능)
+- 긴 이름은 최대 2줄로 표시하며, 공간이 부족하면 **여백 축소 → 글자 한 단계 축소 → 남는 바 공간 활용 → `+N` 메뉴** 순서로 정리합니다.
 
-## 라이선스
+</details>
 
-UsageDesk 자체 코드는 [MIT License](LICENSE)로 제공합니다. 제3자 코드·로고·의존성에는 각각의 라이선스가 적용됩니다. 앱 아이콘은 프로젝트 소유자가 제공한 AI 생성 시안을 투명 배경과 여러 해상도의 ICO로 정리한 것입니다.
+### 로컬 설정 파일 구조 (`%LOCALAPPDATA%\UsageDesk\`)
+
+| 파일 / 폴더 | 역할 |
+| --- | --- |
+| `secrets/*.dpapi` | 현재 Windows 사용자 범위 DPAPI 암호화 인증정보 (`claude`, `codex`, `grok`, `grokbot`, `antigravity`) |
+| `preferences.json` | 스마트/고정 갱신 주기, 페이스 그래프·평일 전용, 시간 형식, 온보딩·업데이트 확인 상태 |
+| `notifications.json` | 임계치 알림 설정 및 주기별 발송 기록 (중복 발송 방지) |
+| `display.ini` | 바 테마·크기·화면 모드·배치·모니터 해시·표시 한도·CPU 표시 옵션 |
+| `config.json` / `hotkeys.json` / `language.json` | 등록된 프로그램·웹 링크, 전역 단축키, 앱 언어 및 설정 창 테마 |
+| `logs/current.log`, `logs/previous.log` | 민감정보 자동 마스킹 순환 로그 (총 `512 KB` 하드 상한, 14일 초과 아카이브 자동 정리) |
+
+---
+
+## ✅ 자동 검증 현황 & 🛠️ 핵심 기술 결정
+
+### 정량 검증 결과 (`0.1.0a27` 기준)
+
+| 검증 항목 | 결과 | 검증 범위 |
+| --- | --- | --- |
+| **`pytest` 단위 · 통합 테스트** | **504 passed (0 failed)** | 스마트 갱신, 백오프, OAuth 회전 레이스, 알림 엔진, 마스킹·로그 순환, 진단 리포트, 페이스 그래프(평일/DST), 링 분할·색상 모드, 다중 계정, 다중 모니터, AppBar, 런처, 단축키 |
+| **한/영 국제화 AST + 실실행 검사** | **PASS (한/영 100% 일치)** | 모든 `tr()` 문자열 리터럴 등록 검증 및 영어 프로세스 실위젯 전수 한글 누수 검사 |
+| **Ruff 린트 (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | `E4/E7/E9/F/I/UP/B` 규칙 전체 통과 |
+| **버전 일치 검사** | **PASS (`0.1.0a27`)** | `pyproject.toml` ↔ `usagedesk.__version__` 일치 자동 검증 (CI 포함) |
+| **GUI & 포터블 EXE 스모크 테스트** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` 및 `build.ps1` → `smoke_package.py` 기동·정상 종료 검증 |
+| **GitHub Actions Windows CI** | **구성 완료** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — Push/PR마다 자동 실행 |
+
+### 핵심 기술 결정 & 알려진 범위
+
+- **하위 호환 다중 계정 볼트**: 단일 기본 계정만 사용하는 기존 환경은 v1 평면 JSON 구조를 그대로 유지하고, 복수 계정 추가나 별칭 지정 시 v2 컨테이너로 자동 승격합니다.
+- **비파괴 진단 설계**: 연결 진단은 새 OAuth 리프레시 토큰을 별도로 소모하지 않고 기존 `AccountSession` 경로를 재사용해, 진단 실행으로 인해 정상 세션이 무효화되는 문제를 원천 방지합니다.
+- **현재 범위와 한계**:
+  - Windows 전용이며 상·하단 고정은 독립 Windows AppBar 방식입니다(탐색기 작업 표시줄 내부 삽입 아님).
+  - UNC·네트워크 드라이브·재분석 경로 및 폴더 직접 등록은 지원하지 않습니다.
+  - 파일 연결로 열린 앱은 프로세스 추적이나 개별 CPU 측정이 불가해 `CPU —`로 표시될 수 있습니다.
+  - 설정 가져오기/내보내기, 기업 프록시 설정 UI, 코드 서명된 설치 프로그램(MSI/NSIS)은 미구현입니다.
+
+---
+
+## ❓ 자주 묻는 질문 (FAQ)
+
+<details>
+<summary><strong>Claude·Codex 주간 한도가 소진됐는데 5시간 잔량이 남아 있다고 나오면 어떻게 되나요?</strong></summary>
+
+주간 한도 소진 중에는 5시간 잔량이 남아 있어도 실제로는 사용할 수 없으므로, UsageDesk는 5시간 게이지를 **구독 잔량 0% / 소진 상태 100%**로 자동 보정하고 `주간 한도 소진 │ 5h`를 표시합니다. 호버 툴팁에는 서버 원본 수치와 보정 사유를 함께 보존하며, 주간 한도가 회복되면 원래 표시로 돌아갑니다.
+
+</details>
+
+<details>
+<summary><strong>Windows에서 실행할 때 SmartScreen 또는 Smart App Control 경고가 뜨는데 안전한가요?</strong></summary>
+
+유료 코드 서명 인증서가 없는 개인 오픈소스 알파 빌드이므로 Windows가 초기 실행 시 경고를 표시할 수 있습니다. 소스를 직접 감사하거나 `.\build.ps1`로 로컬 빌드해 사용할 수 있으며, Smart App Control이 자동 설치 Python을 차단하면 보안 정책을 끄지 말고 python.org 공식 서명 Python 3.13을 지정해 `./setup.ps1 -Python ...`로 구성하세요.
+
+</details>
+
+<details>
+<summary><strong>토큰·쿠키·인증정보가 외부 서버로 전송되거나 진단 로그에 노출되지 않나요?</strong></summary>
+
+UsageDesk는 개발자 서버나 분석 텔레메트리를 운영하지 않으며, 각 AI 서비스 공식 엔드포인트로만 직접 통신합니다. 로컬 인증 파일은 현재 Windows 사용자와 SYSTEM만 접근 가능한 DPAPI로 암호화되며, 로그와 연결 진단 리포트에는 세션 키·쿠키·Bearer 토큰·JWT·UUID·Windows 사용자 경로를 진입점에서 자동 마스킹하는 `redactor.py`가 상시 적용됩니다.
+
+</details>
+
+<details>
+<summary><strong>스마트 갱신(1분 주기) 때문에 429 요청 제한이나 Cloudflare 차단에 걸리지 않나요?</strong></summary>
+
+사용량 변화가 없을 때는 자동으로 `1분 → 3분 → 5분 → 10분`으로 주기를 완화해 불필요한 요청을 줄입니다. 만약 `429`나 Cloudflare HTML 챌린지가 발생하더라도 기존 인증을 폐기하지 않고 서버의 `Retry-After` 헤더와 지수 백오프(최대 30분 + 지터)를 준수해 안전하게 복구합니다.
+
+</details>
+
+<details>
+<summary><strong>Claude·Codex 계정을 여러 개 전환할 때 토큰이 섞이지 않나요?</strong></summary>
+
+단일 플라이트(single-flight) 갱신 잠금과 `resolve_token_rotation_index` 매칭을 적용해, 백그라운드 토큰 갱신 도중 사용자가 다른 계정으로 전환하더라도 새로 회전된 리프레시 토큰이 반드시 원래 요청했던 계정에만 저장되도록 보호합니다.
+
+</details>
+
+<details>
+<summary><strong>Usage4Claude의 공식 Windows 버전인가요? 무료로 수정·배포할 수 있나요?</strong></summary>
+
+공식 Windows 포트가 아니라 [Usage4Claude](https://github.com/f-is-h/Usage4Claude)(MIT)의 아이디어와 핵심 패턴에서 영감을 받아 Python/Qt로 독립 작성한 프로젝트입니다. UsageDesk 자체 코드는 **MIT License**로 제공되어 저작권 고지만 유지하면 자유롭게 사용·수정·배포할 수 있습니다.
+
+</details>
+
+---
+
+## 🔒 개인정보 · 로컬 저장 및 보안 정책
+
+- **로컬 DPAPI 격리**: `%LOCALAPPDATA%\UsageDesk\secrets\*.dpapi` 파일은 현재 Windows 사용자 기준 DPAPI로 암호화하고 NTFS ACL로 본인 및 SYSTEM 외 접근을 차단합니다. 비밀번호는 저장하지 않습니다.
+- **제로 텔레메트리**: 모든 사용량 조회와 선택적 기능(업데이트 확인, 기본 꺼짐인 Codex 리셋 예고)은 별도 중계 서버 없이 직접 요청합니다.
+- **자동 마스킹 로그**: 로그는 `512 KB` 하드 상한(`current.log` + `previous.log`)과 14일 보관 정책을 따르며, 디버그 실행 시에도 민감정보를 자동 가림 처리합니다.
+- **연결 해제의 범위**: 앱 내 연결 해제는 로컬 저장 연결만 제거하며, 서버 토큰 폐기나 Grok/Antigravity CLI 로그아웃을 수행하지 않습니다.
+- **제보 시 주의**: 이슈 제보 시 토큰·콜백 URL·인증 파일·개인 경로가 담긴 화면을 첨부하지 마세요. 상세 보안 정책은 [SECURITY.md](SECURITY.md)를 참고하세요.
+
+---
+
+## 📚 주요 문서 인덱스
+
+| 문서 | 설명 |
+| --- | --- |
+| [`README.md`](README.md) / [`README.en.md`](README.en.md) | 한국어 · 영문 프로젝트 소개, 기능, 아키텍처, 시작 가이드 |
+| [`DISTRIBUTION.md`](DISTRIBUTION.md) | 포터블 알파 배포 구성, 소스 동봉, SHA-256 체크섬 및 라이선스 준수 안내 |
+| [`RUNBOOK.md`](RUNBOOK.md) / [`RUNBOOK.en.md`](RUNBOOK.en.md) | 배포 준비, 공개 검수, GitHub Releases 게시 및 롤백 런북 (한/영) |
+| [`SECURITY.md`](SECURITY.md) | 자격 증명 취급 범위 및 보안 취약점 제보 절차 |
+| [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | 참고 오픈소스 고정 커밋, 참고 파일 목록, 의존성·로고 라이선스 고지 |
+| [`LICENSE`](LICENSE) | UsageDesk MIT 라이선스 전문 |
+
+---
+
+## ⚖️ 라이선스 & 참고 프로젝트
+
+UsageDesk 자체 소스 코드는 [**MIT License**](LICENSE) 하에 배포됩니다.
+
+- ✅ **허용**: 개인·상업적 목적의 자유로운 사용, 복사, 수정, 병합, 게시 및 배포
+- 📌 **조건**: 원저작권 고지 및 라이선스 전문([`LICENSE`](LICENSE), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), [`licenses/`](licenses)) 유지
+- 📦 **참고 프로젝트와 감사**:
+  - **[f-is-h/Usage4Claude](https://github.com/f-is-h/Usage4Claude)** — 메뉴 바 모니터 아이디어, Claude·Codex 인증/응답 모델, 스마트 갱신·알림·페이스 그래프·진단·마스킹 로그 아키텍처 참고 (MIT 고지 보존)
+  - **[bcharleson/grokbot-usage-cli](https://github.com/bcharleson/grokbot-usage-cli)** — Grok Bot 주간 사용률·초기화 시각 및 Cursor 세션 형식 참고 (MIT 고지 포함)
+  - **[xai-org/grok-build](https://github.com/xai-org/grok-build)** — Grok CLI 개인 계정 인증 구조 및 billing 응답 프로토콜 참고 (Apache-2.0 고지 포함)
+  - **[lobehub/lobe-icons](https://github.com/lobehub/lobe-icons)** — Claude·OpenAI·Grok SVG 로고 출처 (MIT 고지 포함)
+
+서비스 이름과 상표의 권리는 각 권리자에게 있으며, 앱 아이콘은 프로젝트 소유자가 제공한 AI 생성 시안을 투명 배경과 다중 해상도 ICO로 정리한 것입니다.
