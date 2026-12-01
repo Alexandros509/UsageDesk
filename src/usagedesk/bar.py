@@ -2,25 +2,39 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSettings, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSettings, Qt, QTimer, QUrl
+from PySide6.QtGui import (
+    QColor,
+    QDesktopServices,
+    QFont,
+    QFontMetrics,
+    QIcon,
+    QPainter,
+    QPalette,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QColorDialog,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
     QListView,
     QMenu,
     QMessageBox,
+    QPushButton,
     QScrollArea,
     QStyledItemDelegate,
     QTabWidget,
@@ -30,12 +44,36 @@ from PySide6.QtWidgets import (
 )
 
 from .appbar import TopDock
-from .appearance import theme_color, themed_style
+from .appearance import build_window_stylesheet, dark_windows, theme_tokens
+from .domain import QuotaLimit
+from .formatting import (
+    DEFAULT_ELEMENT_COLORS,
+    PROVIDER_NAMES,
+    RING_COLOR_MODES,
+    RING_STYLES,
+    SPRING_DURATION,
+    STATUS_PAGE_URLS,
+    exhausted_weekly,
+    fill_range,
+    format_clock_time,
+    interpolate_fill,
+    percentage_text,
+    quota_caption,
+    resolve_gauge_shape,
+    resolve_limit_color_hex,
+    spring_progress,
+    weekly_explanation,
+)
+from .formatting import display_percent as display_percent
+from .formatting import reset_countdown as reset_countdown
+from .formatting import short_label as short_label
 from .i18n import tr
 from .monitors import choose_screen, screen_at, screen_id, screen_label
+from .shapes import paint_quota_gauge
 
-PROVIDER_NAMES = {'claude': 'Claude', 'codex': 'Codex', 'grok': 'Grok', 'grokbot': 'Grok Bot',
-                  'antigravity': 'Antigravity'}
+WM_POWERBROADCAST = 0x0218
+PBT_APMRESUMESUSPEND = 0x0007
+PBT_APMRESUMEAUTOMATIC = 0x0012
 
 
 def service_icon(provider):
@@ -55,6 +93,29 @@ def service_icon(provider):
     renderer.render(painter, QRectF(14, 14, 68, 68))
     painter.end()
     return pixmap
+
+
+def _swatch_icon(hex_color: str) -> QIcon:
+    pix = QPixmap(14, 14)
+    pix.fill(Qt.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(QPen(QColor("#94a3b8"), 1.0))
+    p.setBrush(QColor(hex_color))
+    p.drawEllipse(QRectF(1.5, 1.5, 11.0, 11.0))
+    p.end()
+    return QIcon(pix)
+
+
+def _valid_hex(value, default: str) -> str:
+    if (
+        isinstance(value, str)
+        and len(value) == 7
+        and value.startswith("#")
+        and all(c in "0123456789abcdefABCDEF" for c in value[1:])
+    ):
+        return value.lower()
+    return default
 
 
 @dataclass(frozen=True)
@@ -79,6 +140,12 @@ class DisplayOptions:
     monitor_id: str = ''
     return_to_monitor: bool = True
     provider_names: bool = True
+    ring_style: str = "split_plus"
+    ring_color_mode: str = "severity"
+    color_5h: str = DEFAULT_ELEMENT_COLORS["5h"]
+    color_7d: str = DEFAULT_ELEMENT_COLORS["7d"]
+    color_model: str = DEFAULT_ELEMENT_COLORS["model"]
+    color_extra: str = DEFAULT_ELEMENT_COLORS["extra"]
 
 
 class DisplayStore:
@@ -124,12 +191,22 @@ class DisplayStore:
             monitor,
             boolean('return_to_monitor'),
             boolean('provider_names'),
+            choice("ring_style", RING_STYLES, "split_plus"),
+            choice("ring_color_mode", RING_COLOR_MODES, "severity"),
+            _valid_hex(self.settings.value("color_5h"), DEFAULT_ELEMENT_COLORS["5h"]),
+            _valid_hex(self.settings.value("color_7d"), DEFAULT_ELEMENT_COLORS["7d"]),
+            _valid_hex(self.settings.value("color_model"), DEFAULT_ELEMENT_COLORS["model"]),
+            _valid_hex(self.settings.value("color_extra"), DEFAULT_ELEMENT_COLORS["extra"]),
         )
 
     def save(self, options):
-        for key in ("size", "theme", "appearance", "icons", "percentages", "mode", "length",
-                    "placement", "quota_display", "reset_display", "tray_mode", "hide_unselected", "cpu_ai", "cpu_programs",
-                    'monitor_mode', 'monitor_id', 'return_to_monitor', 'provider_names'):
+        for key in (
+            "size", "theme", "appearance", "icons", "percentages", "mode", "length",
+            "placement", "quota_display", "reset_display", "tray_mode", "hide_unselected",
+            "cpu_ai", "cpu_programs", "monitor_mode", "monitor_id", "return_to_monitor",
+            "provider_names", "ring_style", "ring_color_mode",
+            "color_5h", "color_7d", "color_model", "color_extra",
+        ):
             self.settings.setValue(key, getattr(options, key))
         self.settings.setValue("selected", list(options.selected))
         self.settings.setValue("programs", list(options.programs))
@@ -152,12 +229,37 @@ class DisplayStore:
 def visible_limits(snapshot, provider, options):
     if not snapshot:
         return []
-    return [
-        quota for quota in snapshot.limits
-        if (quota.used_percent is not None or provider == 'antigravity'
-            or provider in {'grok', 'grokbot'} and quota.reset_at_utc is not None)
+    result = [
+        quota
+        for quota in snapshot.limits
+        if (
+            quota.used_percent is not None
+            or provider == "antigravity"
+            or provider in {"grok", "grokbot"}
+            and quota.reset_at_utc is not None
+        )
         and (options.mode == "smart" or quota_selected(snapshot, provider, quota.key, options.selected))
     ]
+    credits = getattr(snapshot, "codex_credits", None)
+    if (
+        provider == "codex"
+        and credits is not None
+        and credits.enabled
+        and credits.badge_text is not None
+        and (
+            options.mode == "smart"
+            or quota_selected(snapshot, provider, "codex_credits", options.selected)
+        )
+    ):
+        result.append(
+            QuotaLimit(
+                "codex_credits",
+                tr("크레딧"),
+                None,
+                badge_text=credits.badge_text,
+            )
+        )
+    return result
 
 
 def quota_selected(snapshot, provider, key, selected):
@@ -166,114 +268,17 @@ def quota_selected(snapshot, provider, key, selected):
     )
 
 
-def short_label(quota):
-    if quota.key.startswith(("weekly_scoped:", "seven_day_")):
-        return quota.label.split(" · ")[0][:10]
-    if quota.window_seconds:
-        hours = quota.window_seconds / 3600
-        return f"{hours / 24:g}d" if hours >= 24 else f"{hours:g}h"
-    if quota.key.startswith('agy/'):
-        return tr('한도')
-    if "five_hour" in quota.key:
-        return "5h"
-    if quota.key == "seven_day":
-        return "7d"
-    return quota.label[:8]
-
-
-def reset_countdown(quota, now=None):
-    if quota.reset_at_utc is None:
-        return tr('시간 미제공')
-    seconds = (quota.reset_at_utc - (now or datetime.now(UTC))).total_seconds()
-    if seconds <= 0:
-        return tr('초기화 확인 중')
-    minutes = int(seconds // 60)
-    if minutes >= 7 * 1440:
-        return f"{minutes // (7 * 1440)}wk {(minutes % (7 * 1440)) // 1440}d"
-    if minutes >= 1440:
-        return f"{minutes // 1440}d {(minutes % 1440) // 60}hr"
-    if minutes >= 60:
-        return f"{minutes // 60}hr {minutes % 60}min"
-    return f"{minutes}min" if minutes else "<1min"
-
-
-def exhausted_weekly(quota, provider, snapshot):
-    """Account-wide weekly exhaustion limits the five-hour subscription pool."""
-    if snapshot is None:
-        return None
-    if provider == 'antigravity':
-        if quota.window_seconds != 18000 or quota.used_percent is None:
-            return None
-        pool = snapshot.quota_groups.get(quota.key)
-        if not pool:
-            return None
-        return next((q for q in snapshot.limits if q.window_seconds == 604800
-                     and snapshot.quota_groups.get(q.key) == pool
-                     and q.used_percent is not None and q.used_percent >= 100), None)
-    if provider == "codex":
-        if quota.window_seconds != 18000 or quota.used_percent is None:
-            return None
-        return next((q for q in snapshot.limits if q.window_seconds == 604800
-                     and q.used_percent is not None and q.used_percent >= 100), None)
-    if provider != "claude" or quota.key != "five_hour":
-        return None
-    return next((q for q in snapshot.limits if q.key == "seven_day"
-                 and q.used_percent is not None and q.used_percent >= 100), None)
-
-
-def quota_caption(quota, options, now=None, *, provider=None, snapshot=None):
-    caption = short_label(quota)
-    if exhausted_weekly(quota, provider, snapshot) is not None:
-        suffix = tr(' · 추가 사용 활성') if snapshot.extra_usage_enabled else ""
-        return caption + tr(' │ 주간 한도 소진') + suffix
-    if options.reset_display == "inline":
-        countdown = reset_countdown(quota, now).removeprefix(tr('초기화 '))
-        caption += tr(' │ 초기화 ') + countdown
-    return caption
-
-
-def display_percent(quota, options, *, provider=None, snapshot=None):
-    if exhausted_weekly(quota, provider, snapshot) is not None:
-        return 0 if options.quota_display == "remaining" else 100
-    return quota.remaining_percent if options.quota_display == "remaining" else quota.used_percent
-
-
-def percentage_text(quota, options, provider, snapshot):
-    if not options.percentages:
-        return ''
-    value = display_percent(quota, options, provider=provider, snapshot=snapshot)
-    if provider == 'antigravity' and value is not None:
-        return f'{value:.1f}'.rstrip('0').rstrip('.') + '%'
-    return '—' if value is None else f'{value:g}%'
-
-
 def empty_provider_text(pane, provider):
     if provider in pane.tasks:
-        return tr('조회 중…')
+        return tr("조회 중…")
     snapshot = pane.snapshots.get(provider)
     if snapshot:
-        return snapshot.notes[0][:24] if snapshot.notes else tr('선택 없음')
-    if pane.errors.get(provider) == 'USAGE_UNAVAILABLE':
-        return tr('사용률 미제공')
-    if pane.sessions[provider].tokens is not None and pane.errors.get(provider) != 'AUTH_REQUIRED':
-        return tr('조회 불가') if pane.errors.get(provider) else tr('조회 대기')
-    return tr('로그인')
-
-
-def weekly_explanation(quota, provider, snapshot):
-    weekly = exhausted_weekly(quota, provider, snapshot)
-    if weekly is None:
-        return ""
-    text = (tr('\n5시간 한도 자체: 사용 {p0:g}% · 남음 {p1:g}%\n주간 한도 소진으로 구독 잔량 0% · 소진 상태 100%로 표시합니다.', p0=quota.used_percent, p1=quota.remaining_percent))
-    if snapshot.extra_usage_enabled:
-        text += tr('\n추가 사용 활성 · 추가 사용 가능 여부는 별도 한도와 결제 상태에 따릅니다.')
-    else:
-        text += tr('\n주간 한도로 인해 구독 사용이 제한됩니다.')
-    if weekly.reset_at_utc:
-        text += tr('\n주간 초기화 예정 {p0:%Y-%m-%d %H:%M %Z}', p0=weekly.reset_at_utc.astimezone())
-    else:
-        text += tr('\n주간 초기화 시간 미제공')
-    return text
+        return snapshot.notes[0][:24] if snapshot.notes else tr("선택 없음")
+    if pane.errors.get(provider) == "USAGE_UNAVAILABLE":
+        return tr("사용률 미제공")
+    if pane.sessions[provider].tokens is not None and pane.errors.get(provider) != "AUTH_REQUIRED":
+        return tr("조회 불가") if pane.errors.get(provider) else tr("조회 대기")
+    return tr("로그인")
 
 
 def program_label(name, metrics):
@@ -331,21 +336,44 @@ def configure_popup(combo):
     view = combo.view() if combo.property("usagedesk_popup") else QListView(combo)
     if not combo.property("usagedesk_popup"):
         view.setItemDelegate(QStyledItemDelegate(view))
+    t = theme_tokens(dark_windows())
     palette = view.palette()
     for group in (QPalette.Active, QPalette.Inactive, QPalette.Disabled):
-        for role, color in ((QPalette.Base, "#ffffff"), (QPalette.Text, "#303747"),
-                            (QPalette.Highlight, "#e1edff"),
-                            (QPalette.HighlightedText, "#143967")):
-            palette.setColor(group, role, QColor(theme_color(color)))
+        for role, color in (
+            (QPalette.Base, t["surface"]),
+            (QPalette.Text, t["text"]),
+            (QPalette.Highlight, t["subtle"]),
+            (QPalette.HighlightedText, t["text"]),
+        ):
+            palette.setColor(group, role, QColor(color))
     view.setPalette(palette)
-    view.setStyleSheet("""
-        QListView { color: #303747; background: #ffffff; border: 1px solid #d9dfe8;
-            selection-color: #143967; selection-background-color: #e1edff; outline: 0; }
-        QListView::item { min-height: 28px; padding: 3px 10px; }
-        QListView::item:selected { color: #143967; background: #e1edff; }
-        QListView::item:hover { color: #143967; background: #edf3ff; }
-    """)
-    view.setStyleSheet(themed_style(view.styleSheet()))
+    view.setStyleSheet(
+        f"""
+        QListView {{
+            color: {t["text"]};
+            background: {t["surface"]};
+            border: 1px solid {t["border_strong"]};
+            border-radius: 8px;
+            padding: 4px;
+            selection-color: {t["text"]};
+            selection-background-color: {t["subtle"]};
+            outline: 0;
+        }}
+        QListView::item {{
+            min-height: 28px;
+            padding: 4px 10px;
+            border-radius: 5px;
+        }}
+        QListView::item:selected {{
+            color: {t["text"]};
+            background: {t["subtle"]};
+        }}
+        QListView::item:hover {{
+            color: {t["text"]};
+            background: {t["subtle"]};
+        }}
+        """
+    )
     if not combo.property("usagedesk_popup"):
         combo.setView(view)
         combo.setProperty("usagedesk_popup", True)
@@ -355,56 +383,11 @@ class DisplayDialog(QDialog):
     def __init__(self, parent, options, snapshots, programs=()):
         super().__init__(parent)
         self.setWindowTitle(tr('UsageDesk · 표시 설정'))
-        self.resize(490, 570)
-        palette = QPalette()
-        for group in (QPalette.Active, QPalette.Inactive, QPalette.Disabled):
-            for role, color in (
-                (QPalette.Window, "#f5f6f8"), (QPalette.WindowText, "#303747"),
-                (QPalette.Base, "#ffffff"), (QPalette.AlternateBase, "#f0f3f8"),
-                (QPalette.Text, "#303747"), (QPalette.Button, "#ffffff"),
-                (QPalette.ButtonText, "#303747"), (QPalette.Highlight, "#dbeaff"),
-                (QPalette.HighlightedText, "#163d71"), (QPalette.PlaceholderText, "#78869b"),
-            ):
-                palette.setColor(group, role, QColor(color))
-        self.setPalette(palette)
-        self.setStyleSheet("""
-            QDialog { background: #f5f6f8; }
-            QWidget#displayPage, QWidget#programPage { background: #f5f6f8; }
-            QLabel, QCheckBox, QGroupBox { color: #303747; background: transparent; }
-            QTabWidget::pane { background: #f5f6f8; border: 1px solid #dfe3ea; border-radius: 8px; }
-            QTabBar::tab { background: #e7ebf2; color: #536177; padding: 8px 16px;
-                border: 1px solid #dfe3ea; border-top-left-radius: 6px; border-top-right-radius: 6px; }
-            QTabBar::tab:selected { background: white; color: #173e71; }
-            QTabBar::tab:hover { background: #edf3fc; color: #173e71; }
-            QGroupBox { background: white; border: 1px solid #dfe3ea;
-                border-radius: 10px; margin-top: 14px; padding: 16px 12px 12px; }
-            QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 5px; }
-            QComboBox { color: #303747; background: white; border: 1px solid #d9dfe8;
-                border-radius: 5px; min-height: 26px; padding-left: 8px; }
-            QComboBox::drop-down { border: none; width: 24px; }
-            QComboBox::down-arrow { image: url("__CHEVRON__"); width: 12px; height: 12px; }
-            QScrollArea { border: none; background: white; }
-            QScrollArea > QWidget > QWidget { background: white; }
-            QCheckBox::indicator { width: 16px; height: 16px; background: white;
-                border: 1px solid #8e9cb1; border-radius: 4px; }
-            QCheckBox::indicator:checked { background: #2563eb; border-color: #2563eb;
-                image: url("__CHECK_MARK__"); }
-            QCheckBox::indicator:disabled { background: #e8edf4; border-color: #c7d0df; }
-            QCheckBox:disabled { color: #778397; }
-            QPushButton { min-height: 28px; padding: 0 16px; background: white;
-                color: #303747; border: 1px solid #cbd4e1; border-radius: 6px; }
-            QPushButton:hover { background: #edf3fc; border-color: #82a7dc; }
-            QPushButton:pressed { background: #dce9fb; }
-            QPushButton:focus { border: 2px solid #2563eb; }
-            QPushButton#saveDisplay { background: #e7ebf2; color: #303747; border-color: #8e9cb1; }
-            QPushButton#saveDisplay:hover { background: #f0f3f8; border-color: #536177; }
-            QPushButton#saveDisplay:focus { border: 2px solid #8e9cb1; }
-        """.replace("__CHECK_MARK__", (Path(__file__).parent / "assets" / "check.svg").as_posix())
-            .replace("__CHEVRON__", (Path(__file__).parent / "assets" / "chevron.svg").as_posix()))
-        self._light_style = self.styleSheet()
-        self._light_palette = QPalette(self.palette())
+        self.resize(520, 620)
         self.refresh_theme()
         root = QVBoxLayout(self)
+        root.setContentsMargins(20, 16, 20, 16)
+        root.setSpacing(12)
         self.tabs = QTabWidget()
         root.addWidget(self.tabs)
         display_page = QWidget()
@@ -414,11 +397,16 @@ class DisplayDialog(QDialog):
         self.display_scroll.setWidget(display_page)
         self.tabs.addTab(self.display_scroll, tr('표시'))
         layout = QVBoxLayout(display_page)
+        layout.setContentsMargins(0, 8, 8, 8)
+        layout.setSpacing(14)
         intro = QLabel(tr('메뉴 바처럼 사용량을 항상 표시합니다.\n떠 있는 모드에서는 왼쪽 손잡이로 위치를 옮길 수 있습니다.'))
+        intro.setProperty("muted", True)
         intro.setWordWrap(True)
         layout.addWidget(intro)
         group = QGroupBox(tr('바 모양'))
         form = QFormLayout(group)
+        form.setSpacing(10)
+        form.setLabelAlignment(Qt.AlignVCenter | Qt.AlignLeft)
         self.theme = self.combo(form, tr('테마'), [
             (tr('컬러 · 반투명'), "translucent"), (tr('컬러 · 배경'), "background"),
             (tr('단색'), "mono"),
@@ -469,8 +457,52 @@ class DisplayDialog(QDialog):
             (tr('사용량 · 사용한 비율'), "used"), (tr('잔량 · 남은 비율'), "remaining"),
         ], options.quota_display)
         self.reset_display = self.combo(form, tr('초기화까지'), [
-            (tr('호버에서만 보기'), "off"), (tr('게이지 아래 · 한도 옆에 남은 시간'), "inline"),
+            (tr('호버에서만 보기'), "off"), (tr('게이지 아래 · 남은 시간 │ 한도'), "inline"),
         ], options.reset_display)
+        self.ring_style = self.combo(form, tr('링 모양'), [
+            (tr('주간 4분할 (+ 십자) · 도형 구분'), "split_plus"),
+            (tr('주간 4분할 (× 대각) · 도형 구분'), "split_x"),
+            (tr('모든 원형 4분할 (+ 십자)'), "all_split_plus"),
+            (tr('모든 원형 4분할 (× 대각)'), "all_split_x"),
+            (tr('실선 원형 (4분할 없음)'), "solid_weekly"),
+            (tr('모두 실선 원형 (단일 도형)'), "all_solid"),
+        ], options.ring_style)
+        self.ring_color_mode = self.combo(form, tr('링 아이콘 색상'), [
+            (tr('사용량 단계별 (안정·주의·위험)'), "severity"),
+            (tr('AI 서비스별 고유 색상'), "provider"),
+            (tr('한도 종류별 구분 색상 (5h·7d·모델·추가)'), "limit"),
+            (tr('단색 (화면 모드 맞춤)'), "mono"),
+            (tr('요소별 직접 선택 (사용자 지정)'), "custom"),
+        ], options.ring_color_mode)
+        self._custom_colors = {
+            "5h": options.color_5h,
+            "7d": options.color_7d,
+            "model": options.color_model,
+            "extra": options.color_extra,
+        }
+        swatch_holder = QWidget()
+        swatch_row = QHBoxLayout(swatch_holder)
+        swatch_row.setContentsMargins(0, 0, 0, 0)
+        swatch_row.setSpacing(6)
+        self.color_buttons: dict[str, QPushButton] = {}
+        for elem_key, elem_label in (
+            ("5h", tr("5시간")),
+            ("7d", tr("주간")),
+            ("model", tr("모델")),
+            ("extra", tr("추가·크레딧")),
+        ):
+            btn = QPushButton(elem_label)
+            btn.setIcon(_swatch_icon(self._custom_colors[elem_key]))
+            btn.setToolTip(self._custom_colors[elem_key])
+            btn.clicked.connect(
+                lambda checked=False, k=elem_key, lbl=elem_label: self._pick_element_color(k, lbl)
+            )
+            self.color_buttons[elem_key] = btn
+            swatch_row.addWidget(btn)
+        swatch_row.addStretch()
+        form.addRow(tr('요소별 색상'), swatch_holder)
+        self.ring_color_mode.currentIndexChanged.connect(self._update_ring_color_controls)
+        self._update_ring_color_controls()
         self.provider_names = QCheckBox(tr('AI 서비스 이름 표시'))
         self.provider_names.setChecked(options.provider_names)
         self.provider_names.setToolTip(tr('이름을 숨겨도 서비스 아이콘·게이지·CPU 표시·호버 설명은 유지됩니다.'))
@@ -515,6 +547,14 @@ class DisplayDialog(QDialog):
                              if new == quota.key)
                 check = QCheckBox(f"{PROVIDER_NAMES.get(provider, provider.title())} · {quota.label}")
                 check.setChecked(quota_selected(snapshot, provider, quota.key, options.selected))
+                self.checks[key] = check
+                choices.addWidget(check)
+            credits = getattr(snapshot, "codex_credits", None)
+            if provider == "codex" and credits is not None and credits.enabled and credits.badge_text is not None:
+                key = "codex/codex_credits"
+                known.add(key)
+                check = QCheckBox(f"{PROVIDER_NAMES.get(provider, provider.title())} · {tr('크레딧')}")
+                check.setChecked(quota_selected(snapshot, provider, "codex_credits", options.selected))
                 self.checks[key] = check
                 choices.addWidget(check)
         # Keep choices for temporarily disconnected accounts.
@@ -572,15 +612,25 @@ class DisplayDialog(QDialog):
         root.addWidget(buttons)
 
     def refresh_theme(self, *_):
-        palette = QPalette(self._light_palette)
+        dark = dark_windows()
+        t = theme_tokens(dark)
+        palette = QPalette()
         for group in (QPalette.Active, QPalette.Inactive, QPalette.Disabled):
-            for role in (QPalette.Window, QPalette.WindowText, QPalette.Base,
-                         QPalette.AlternateBase, QPalette.Text, QPalette.Button,
-                         QPalette.ButtonText, QPalette.Highlight, QPalette.HighlightedText,
-                         QPalette.PlaceholderText):
-                palette.setColor(group, role, QColor(theme_color(self._light_palette.color(group, role).name())))
+            for role, color in (
+                (QPalette.Window, t["bg"]),
+                (QPalette.WindowText, t["text"]),
+                (QPalette.Base, t["surface"]),
+                (QPalette.AlternateBase, t["subtle"]),
+                (QPalette.Text, t["text"]),
+                (QPalette.Button, t["surface"]),
+                (QPalette.ButtonText, t["text"]),
+                (QPalette.Highlight, t["accent"]),
+                (QPalette.HighlightedText, "#ffffff"),
+                (QPalette.PlaceholderText, t["muted"]),
+            ):
+                palette.setColor(group, role, QColor(color))
         self.setPalette(palette)
-        self.setStyleSheet(themed_style(self._light_style))
+        self.setStyleSheet(build_window_stylesheet(dark))
         for combo in self.findChildren(QComboBox):
             configure_popup(combo)
 
@@ -624,6 +674,22 @@ class DisplayDialog(QDialog):
         self.return_to_monitor.setChecked(options.return_to_monitor)
         self.update_monitor_choices()
 
+    def _update_ring_color_controls(self, *_):
+        custom = self.ring_color_mode.currentData() == "custom"
+        for btn in self.color_buttons.values():
+            btn.setEnabled(custom)
+
+    def _pick_element_color(self, key: str, label: str) -> None:
+        initial = QColor(self._custom_colors.get(key, DEFAULT_ELEMENT_COLORS[key]))
+        chosen = QColorDialog.getColor(initial, self, tr("링 색상 선택 · {p0}", p0=label))
+        if not chosen.isValid():
+            return
+        hex_val = chosen.name().lower()
+        self._custom_colors[key] = hex_val
+        btn = self.color_buttons[key]
+        btn.setIcon(_swatch_icon(hex_val))
+        btn.setToolTip(hex_val)
+
     def value(self):
         return DisplayOptions(
             size=self.size.currentData(), theme=self.theme.currentData(),
@@ -643,6 +709,12 @@ class DisplayDialog(QDialog):
             if self.monitor_mode.currentData() == 'selected' else self.saved_monitor,
             return_to_monitor=self.return_to_monitor.isChecked(),
             provider_names=self.provider_names.isChecked(),
+            ring_style=self.ring_style.currentData() or "split_plus",
+            ring_color_mode=self.ring_color_mode.currentData() or "severity",
+            color_5h=self._custom_colors["5h"],
+            color_7d=self._custom_colors["7d"],
+            color_model=self._custom_colors["model"],
+            color_extra=self._custom_colors["extra"],
         )
 
 
@@ -682,6 +754,16 @@ class UsageBar(QWidget):
         self._moving_monitor = False
         self._drag_screen = None
         self._active_monitor_id = None
+        self._transition_start: float | None = None
+        self._transition_from_remaining: bool = self.options.quota_display == "remaining"
+        self._transition_to_remaining: bool = self.options.quota_display == "remaining"
+        self._transition_timer = QTimer(self)
+        self._transition_timer.setInterval(16)
+        self._transition_timer.timeout.connect(self._tick_transition)
+        self._spinner_angle = 0.0
+        self._spinner_timer = QTimer(self)
+        self._spinner_timer.setInterval(60)
+        self._spinner_timer.timeout.connect(self._tick_spinner)
         self.dock = TopDock(self)
         QApplication.instance().aboutToQuit.connect(self.dock.remove)
         self.service_images = {
@@ -822,10 +904,58 @@ class UsageBar(QWidget):
                      tuple(self.pane.tasks), stale,
                      tuple(card[0].text() for card in self.pane.cards.values()),
                      tuple(getattr(self.owner, "entries", ())))
+        if self.pane.is_visually_refreshing():
+            if not self._spinner_timer.isActive():
+                self._spinner_timer.start()
+        elif self._spinner_timer.isActive():
+            self._spinner_timer.stop()
+            self._spinner_angle = 0.0
         if signature != self._signature:
             self._signature = signature
             self.rebuild(dict(stale))
         self.update()
+
+    def _tick_transition(self):
+        if self._transition_start is None:
+            self._transition_timer.stop()
+            return
+        if time.monotonic() - self._transition_start >= SPRING_DURATION:
+            self._transition_start = None
+            self._transition_timer.stop()
+        self.update()
+
+    def _tick_spinner(self):
+        if not self.pane.is_visually_refreshing():
+            self._spinner_timer.stop()
+            self._spinner_angle = 0.0
+            self.update()
+            return
+        self._spinner_angle = (self._spinner_angle + 28.0) % 360.0
+        self.update()
+
+    def toggle_quota_display(self):
+        """One-click used <-> remaining toggle with spring arc animation."""
+        was_remaining = self.options.quota_display == "remaining"
+        next_mode = "used" if was_remaining else "remaining"
+        options = replace(self.options, quota_display=next_mode)
+        try:
+            self.store.save(options)
+        except OSError:
+            self.setToolTip(tr("표시 설정을 저장할 수 없습니다."))
+            return False
+        self.options = options
+        self._transition_from_remaining = was_remaining
+        self._transition_to_remaining = not was_remaining
+        self._transition_start = time.monotonic()
+        self._transition_timer.start()
+        self._signature = None
+        self.refresh()
+        self.pane.render()
+        if hasattr(self.owner, "reset_display_editor"):
+            self.owner.reset_display_editor()
+        if hasattr(self.owner, "render"):
+            self.owner.render()
+        return True
 
     def rebuild(self, stale):
         height, font_size = {"compact": (34, 9), "standard": (42, 10), "prominent": (50, 12)}[
@@ -1200,9 +1330,14 @@ class UsageBar(QWidget):
                 painter.setPen(QPen(foreground, 1.5, Qt.SolidLine, Qt.RoundCap))
                 painter.setBrush(Qt.NoBrush)
                 if action == "refresh":
-                    painter.drawArc(QRectF(x - 6, y - 6, 12, 12), 45 * 16, 290 * 16)
-                    painter.drawLine(x + 5, y - 6, x + 5, y - 1)
-                    painter.drawLine(x + 5, y - 1, x, y - 1)
+                    painter.save()
+                    painter.translate(x, y)
+                    if self.pane.is_visually_refreshing():
+                        painter.rotate(self._spinner_angle)
+                    painter.drawArc(QRectF(-6, -6, 12, 12), 45 * 16, 290 * 16)
+                    painter.drawLine(5, -6, 5, -1)
+                    painter.drawLine(5, -1, 0, -1)
+                    painter.restore()
                 elif action == "settings":
                     for offset, knob in ((-5, -2), (0, 3), (5, -3)):
                         painter.drawLine(x - 7, y + offset, x + 7, y + offset)
@@ -1212,35 +1347,91 @@ class UsageBar(QWidget):
                     painter.setBrush(foreground)
                     for offset in (-5, 0, 5):
                         painter.drawEllipse(QRectF(x + offset - 1, y - 1, 2, 2))
+                    if getattr(self.owner, "has_unacknowledged_update", lambda: False)():
+                        painter.setPen(Qt.NoPen)
+                        painter.setBrush(QColor("#ef4444"))
+                        painter.drawEllipse(QRectF(x + 6, y - 9, 6, 6))
                 continue
             if quota is None:
                 painter.drawText(rect, Qt.AlignCenter, text)
                 continue
             snapshot = self.pane.snapshots.get(provider)
-            color = QColor("#20bba5" if provider == "codex" else "#4eaf72")
-            if quota.window_seconds and quota.window_seconds >= 86400 or "seven_day" in quota.key:
-                color = QColor("#5297f2" if provider == "codex" else "#9b7aeb")
-            if exhausted_weekly(quota, provider, snapshot) is not None or (quota.used_percent or 0) >= 90:
-                color = QColor("#e56b72")
-            elif (quota.used_percent or 0) >= 75:
-                color = QColor("#dba344")
-            if self.options.theme == "mono":
-                color = foreground
+            model_index = sum(
+                1
+                for prev in (snapshot.limits if snapshot else ())
+                if prev is not quota
+                and prev.key.startswith(("weekly_scoped:", "seven_day_"))
+                and prev.key != "seven_day"
+                and (snapshot.limits.index(prev) < snapshot.limits.index(quota) if quota in snapshot.limits else False)
+            )
+            shape = resolve_gauge_shape(
+                quota, provider, model_index, ring_style=self.options.ring_style
+            )
+            color_mode = "mono" if self.options.theme == "mono" else self.options.ring_color_mode
+            color = QColor(
+                resolve_limit_color_hex(
+                    quota,
+                    provider,
+                    snapshot,
+                    model_index=model_index,
+                    color_mode=color_mode,
+                    custom_colors={
+                        "5h": self.options.color_5h,
+                        "7d": self.options.color_7d,
+                        "model": self.options.color_model,
+                        "extra": self.options.color_extra,
+                    },
+                    mono_hex=foreground.name(),
+                )
+            )
             left = rect.left() + 5
             if self.options.icons:
-                circle = QRectF(left, (rect.height() - 19) / 2, 19, 19)
-                painter.setBrush(Qt.NoBrush)
-                painter.setPen(QPen(border, 3))
-                painter.drawEllipse(circle)
-                value = display_percent(quota, self.options, provider=provider, snapshot=snapshot)
-                if value is not None:
-                    painter.setPen(QPen(color, 3, Qt.SolidLine, Qt.RoundCap))
-                    painter.drawArc(circle, 90 * 16, -round(min(100, value) * 3.6 * 16))
+                gauge_rect = QRectF(left, (rect.height() - 19) / 2, 19, 19)
+                if quota.badge_text is not None:
+                    paint_quota_gauge(
+                        painter,
+                        gauge_rect,
+                        shape,
+                        border,
+                        color,
+                        None,
+                        None,
+                        badge_text=quota.badge_text,
+                        text_color=foreground,
+                    )
+                else:
+                    exhausted = exhausted_weekly(quota, provider, snapshot) is not None
+                    used_val = 100.0 if exhausted else quota.used_percent
+                    start_f = end_f = None
+                    if used_val is not None:
+                        if self._transition_start is not None:
+                            elapsed = time.monotonic() - self._transition_start
+                            prog = spring_progress(elapsed)
+                            s_range = fill_range(used_val, self._transition_from_remaining)
+                            e_range = fill_range(used_val, self._transition_to_remaining)
+                            cur = interpolate_fill(s_range, e_range, prog)
+                            start_f, end_f = cur.start, cur.end
+                        else:
+                            cur = fill_range(used_val, self.options.quota_display == "remaining")
+                            start_f, end_f = cur.start, cur.end
+                    paint_quota_gauge(painter, gauge_rect, shape, border, color, start_f, end_f)
                 left += 25
             painter.setPen(foreground)
             text_rect = QRect(left, rect.top(), rect.right() - left, rect.height())
             if self.options.percentages:
-                painter.drawText(text_rect.adjusted(0, 0, 0, -12), Qt.AlignVCenter | Qt.AlignLeft, text)
+                shown_text = text
+                if self._transition_start is not None and quota.badge_text is None:
+                    exhausted = exhausted_weekly(quota, provider, snapshot) is not None
+                    used_val = 100.0 if exhausted else quota.used_percent
+                    if used_val is not None:
+                        t_clamped = min(
+                            1.0, max(0.0, (time.monotonic() - self._transition_start) / SPRING_DURATION)
+                        )
+                        from_v = (100.0 - min(100.0, used_val)) if self._transition_from_remaining else min(100.0, used_val)
+                        to_v = (100.0 - min(100.0, used_val)) if self._transition_to_remaining else min(100.0, used_val)
+                        interp_v = round(from_v + (to_v - from_v) * t_clamped)
+                        shown_text = f"{interp_v}%"
+                painter.drawText(text_rect.adjusted(0, 0, 0, -12), Qt.AlignVCenter | Qt.AlignLeft, shown_text)
                 font = painter.font()
                 small = QFont(font)
                 small.setPointSizeF(max(7, font.pointSizeF() - 2))
@@ -1253,6 +1444,7 @@ class UsageBar(QWidget):
                 painter.drawText(text_rect, Qt.AlignCenter, quota_caption(quota, self.options, provider=provider, snapshot=snapshot))
 
     def tooltip_at(self, position, now=None):
+        time_format = getattr(getattr(self.pane, "prefs", None), "time_format", "system")
         for rect, _action, _text, quota, provider, tooltip in self.items:
             if not rect.contains(position):
                 continue
@@ -1260,21 +1452,99 @@ class UsageBar(QWidget):
                 return tooltip, rect
             now = now or datetime.now(UTC)
             name = PROVIDER_NAMES.get(provider, provider.title())
-            text = (tr('{p0} · {p1}\n사용률 미제공 · 인증 연결됨', p0=name, p1=quota.label)
-                    if quota.used_percent is None else
-                    tr('{p0} · {p1}\n사용 {p2:g}% · 남음 {p3:g}%', p0=name, p1=quota.label, p2=quota.used_percent, p3=quota.remaining_percent))
+            if quota.badge_text is not None:
+                text = tr("{p0} · {p1}\n잔액 {p2}", p0=name, p1=quota.label, p2=quota.badge_text)
+            else:
+                text = (
+                    tr("{p0} · {p1}\n사용률 미제공 · 인증 연결됨", p0=name, p1=quota.label)
+                    if quota.used_percent is None
+                    else tr(
+                        "{p0} · {p1}\n사용 {p2:g}% · 남음 {p3:g}%",
+                        p0=name,
+                        p1=quota.label,
+                        p2=quota.used_percent,
+                        p3=quota.remaining_percent,
+                    )
+                )
+            if quota.detail:
+                text += f"\n{quota.detail}"
             if quota.reset_at_utc:
                 seconds = max(0, int((quota.reset_at_utc - now).total_seconds()))
-                remaining = (tr('{p0}일 {p1}시간 {p2}분 남음', p0=seconds // 86400, p1=seconds % 86400 // 3600, p2=seconds % 3600 // 60) if seconds >= 60
-                             else tr('{p0}초 남음', p0=seconds) if seconds else tr('초기화 확인 대기'))
-                text += (tr('\n초기화 {p0:%Y-%m-%d %H:%M %Z}\n{p1}', p0=quota.reset_at_utc.astimezone(), p1=remaining))
-            else:
-                text += tr('\n초기화 시간 미제공')
-            text += weekly_explanation(quota, provider, self.pane.snapshots.get(provider))
+                remaining = (
+                    tr(
+                        "{p0}일 {p1}시간 {p2}분 남음",
+                        p0=seconds // 86400,
+                        p1=seconds % 86400 // 3600,
+                        p2=seconds % 3600 // 60,
+                    )
+                    if seconds >= 60
+                    else tr("{p0}초 남음", p0=seconds)
+                    if seconds
+                    else tr("초기화 확인 대기")
+                )
+                formatted = format_clock_time(quota.reset_at_utc, time_format, include_date=True)
+                tz = quota.reset_at_utc.astimezone().tzname() or ""
+                text += tr(
+                    "\n초기화 {p0}\n{p1}",
+                    p0=f"{quota.reset_at_utc.astimezone():%Y-}{formatted}" + (f" {tz}" if tz else ""),
+                    p1=remaining,
+                )
+            elif quota.badge_text is None:
+                text += tr("\n초기화 시간 미제공")
+            text += weekly_explanation(
+                quota, provider, self.pane.snapshots.get(provider), time_format=time_format
+            )
             text += "\n" + self.pane.cards[provider][0].text()
             return text, rect
-        return (tr('고정된 바 · 표시 설정에서 배치 변경') if self.options.placement in ("top", "bottom")
-                else tr('드래그하여 이동 · 오른쪽 클릭으로 메뉴 열기')), QRect(0, 0, 28, self.height())
+        return (
+            tr("고정된 바 · 표시 설정에서 배치 변경")
+            if self.options.placement in ("top", "bottom")
+            else tr("드래그하여 이동 · 오른쪽 클릭으로 메뉴 열기")
+        ), QRect(0, 0, 28, self.height())
+
+    def _popup_context_menu(self, local_pos, global_pos):
+        target_provider = None
+        for rect, action, _text, _quota, provider, _tooltip in self.items:
+            if rect.contains(local_pos) and action in ("provider", "detail") and provider:
+                target_provider = provider
+                break
+        if target_provider is None:
+            self.owner.tray_menu.popup(global_pos)
+            return
+        previous = getattr(self, "_provider_context_menu", None)
+        if previous is not None:
+            previous.deleteLater()
+        menu = QMenu(self)
+        pname = PROVIDER_NAMES.get(target_provider, target_provider.title())
+        menu.addAction(
+            tr("{p0}만 새로고침", p0=pname),
+            lambda k=target_provider: self.pane.refresh(k, True),
+        )
+        menu.addAction(tr("사용량 / 잔량 전환"), self.toggle_quota_display)
+        session = self.pane.sessions.get(target_provider)
+        if session is not None and hasattr(session, "list_accounts"):
+            accounts = session.list_accounts()
+            if len(accounts) > 1:
+                acc_menu = menu.addMenu(tr("{p0} 계정 전환", p0=pname))
+                active = session.active_account()
+                for rec in accounts:
+                    act = acc_menu.addAction(rec.display_name.replace("&", "&&"))
+                    act.setCheckable(True)
+                    act.setChecked(active is not None and rec.id == active.id)
+                    act.triggered.connect(
+                        lambda checked=False, k=target_provider, aid=rec.id: self.pane.switch_account(k, aid)
+                    )
+        status_url = STATUS_PAGE_URLS.get(target_provider)
+        if status_url:
+            menu.addAction(
+                tr("{p0} 상태 페이지", p0=pname),
+                lambda u=status_url: QDesktopServices.openUrl(QUrl(u)),
+            )
+        menu.addSeparator()
+        for act in self.owner.tray_menu.actions():
+            menu.addAction(act)
+        self._provider_context_menu = menu
+        menu.popup(global_pos)
 
     def event(self, event):
         if event.type() == QEvent.ToolTip and hasattr(self, "items"):
@@ -1292,7 +1562,12 @@ class UsageBar(QWidget):
 
     def mousePressEvent(self, event):
         if event.button() == Qt.RightButton:
-            self.owner.tray_menu.popup(event.globalPosition().toPoint())
+            self._popup_context_menu(event.position().toPoint(), event.globalPosition().toPoint())
+        elif event.button() == Qt.MiddleButton:
+            for rect, action, _text, quota, _provider, _tooltip in self.items:
+                if rect.contains(event.position().toPoint()) and action == "detail" and quota is not None:
+                    self.toggle_quota_display()
+                    return
         elif (event.button() == Qt.LeftButton and event.position().x() < 28
               and self.options.placement == "floating"):
             self.drag_offset = event.globalPosition().toPoint() - self.pos()
@@ -1381,6 +1656,20 @@ class UsageBar(QWidget):
     def nativeEvent(self, event_type, message):
         if hasattr(self, "dock"):
             self.dock.native_event(message)
+        try:
+            import ctypes
+            import sys
+            from ctypes import wintypes
+
+            if sys.platform == "win32":
+                msg = ctypes.cast(int(message), ctypes.POINTER(wintypes.MSG)).contents
+                if msg.message == WM_POWERBROADCAST and msg.wParam in (
+                    PBT_APMRESUMEAUTOMATIC,
+                    PBT_APMRESUMESUSPEND,
+                ):
+                    QTimer.singleShot(3000, self.pane.refresh_on_wake)
+        except Exception:
+            pass
         return super().nativeEvent(event_type, message)
 
     def hideEvent(self, event):

@@ -1,0 +1,46 @@
+name: Test and Lint
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test-windows:
+    name: Windows pytest, ruff, i18n, and version check
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Check version consistency
+        shell: pwsh
+        run: |
+          uv run python -c "
+          import tomllib
+          from pathlib import Path
+          from usagedesk import __version__
+          py_ver = tomllib.loads(Path('pyproject.toml').read_text('utf-8'))['project']['version']
+          assert py_ver == __version__, f'Version mismatch: pyproject={py_ver} vs __init__={__version__}'
+          print(f'Version verified: {__version__}')
+          "
+
+      - name: Run ruff lint
+        run: uv run ruff check src tests scripts packaging
+
+      - name: Run pytest suite
+        env:
+          QT_QPA_PLATFORM: windows
+        run: uv run pytest -q -p no:cacheprovider

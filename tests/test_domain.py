@@ -39,28 +39,42 @@ def test_single_flight_manual_cooldown_and_regular_interval():
     assert policy.begin(10, manual=True) is not None
 
 
-def test_429_backoff_cannot_be_bypassed_and_success_resets():
+def test_429_backoff_respects_automatic_polling_and_manual_bypasses():
     policy = RefreshPolicy()
     policy.reconnect()
     token = policy.begin(0)
     policy.finish(token, 1, "RATE_LIMITED", retry_after=3600, jitter=2)
-    assert policy.begin(3000, manual=True) is None
-    token = policy.begin(3603, manual=True)
+    # Automatic polling obeys backoff, while manual refresh bypasses backoff after 10s cooldown.
+    assert policy.begin(3000, manual=False) is None
+    assert policy.begin(5, manual=True) is None
+    token = policy.begin(3000, manual=True)
     assert token is not None
-    policy.finish(token, 3604)
+    policy.finish(token, 3001)
     assert policy.failures == 0
-    assert policy.next_auto == 3784
+    assert policy.next_auto == 3181
 
 
 def test_backoff_sequence_and_generation_reject_old_completion():
+    # Network errors cap at 5 minutes (300s) so reconnects recover quickly.
     policy = RefreshPolicy()
     policy.reconnect()
-    now = 0
-    for delay in [60, 120, 240, 480, 900, 900]:
+    now = 0.0
+    for delay in [60, 120, 240, 300, 300]:
         token = policy.begin(now)
         policy.finish(token, now + 1, "OFFLINE")
         assert policy.retry_at == now + 1 + delay
         now = policy.retry_at
+
+    # Rate limits / 5xx / Cloudflare cap at 30 minutes (1800s).
+    server_policy = RefreshPolicy()
+    server_policy.reconnect()
+    now = 0.0
+    for delay in [60, 120, 240, 480, 960, 1800, 1800]:
+        token = server_policy.begin(now)
+        server_policy.finish(token, now + 1, "SERVER_ERROR")
+        assert server_policy.retry_at == now + 1 + delay
+        now = server_policy.retry_at
+
     old = policy.begin(now)
     policy.disconnect()
     assert not policy.finish(old, now + 1)
@@ -84,7 +98,9 @@ def test_retry_after_http_date_delta_and_invalid():
     now = datetime(2026, 10, 5, tzinfo=UTC)
     assert retry_after_seconds("120", now) == 120
     assert retry_after_seconds("Mon, 05 Oct 2026 01:00:00 GMT", now) == 3600
-    assert retry_after_seconds("Sun, 04 Oct 2026 23:00:00 GMT", now) == 0
+    # Zero and past dates return None so Retry-After: 0 never overrides exponential backoff.
+    assert retry_after_seconds("0", now) is None
+    assert retry_after_seconds("Sun, 04 Oct 2026 23:00:00 GMT", now) is None
     for value in [None, "garbage", "-1", "nan", "inf", "1.2"]:
         assert retry_after_seconds(value, now) is None
 

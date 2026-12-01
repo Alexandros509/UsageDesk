@@ -7,8 +7,8 @@ imply sponsorship or API compatibility guarantees.
 
 - Repository: https://github.com/f-is-h/Usage4Claude
 - Reviewed commit: `e0030f1ada6014eadce3c58c785ecb4039a74e52`
-- Reference: `Usage4Claude/Services/ClaudeOAuth/` and `CodexOAuth/`, API services and response models.
-- Use: menu-bar usage-monitor concept, OAuth configuration/flow and quota protocol.
+- Reference: `Usage4Claude/Services/ClaudeOAuth/`, `CodexOAuth/`, API services and response models (`ClaudeAPIResponseModels.swift`, `CodexUsageData.swift`, `OAuthTokenCache.swift`), plus pure policy, visualization, diagnostics, logging, and account helpers (`SmartRefreshPolicy.swift`, `UsageFetchBackoffPolicy.swift`, `ResetTimeChange.swift`, `OAuthGrantFailure.swift`, `NotificationDecisionEngine.swift`, `UsagePaceGraphMath.swift`, `PaceGraphView.swift`, `UsageDisplayMode.swift`, `ColorScheme.swift`, `IconShapePaths.swift`, `SensitiveDataRedactor.swift`, `AppLog.swift`, `LogFormatting.swift`, `DiagnosticResponseClassifier.swift`, `DiagnosticRunner.swift`, `DiagnosticReport.swift`, `AccountStore.swift`, `AccountTokenRotation.swift`, `CodexAnnouncementFetchPolicy.swift`, `WelcomeView.swift`).
+- Use: menu-bar usage-monitor concept, OAuth configuration/flow, quota protocol, adaptive smart refresh, failure backoff, precision reset verification, notification decision engine, pace graph math and label collision avoidance, shape/color conventions, redacted bounded logging, connection diagnostics, multi-account token rotation safety, and onboarding patterns independently ported to Python/PySide6. No macOS app icons, brand assets, or WebView code are copied.
 - Copyright (c) 2025-2026 f-is-h.
 - Original license: [Usage4Claude-MIT.txt](licenses/Usage4Claude-MIT.txt).
 

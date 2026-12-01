@@ -6,15 +6,17 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -32,8 +34,13 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__
-from .bar import DisplayEditor, UsageBar
+from .applog import AppLog
+from .bar import DisplayEditor, DisplayOptions, UsageBar
 from .cpu import CpuMonitor
+from .data_settings_ui import DataSettingsPage
+from .diagnostics import DiagnosticsPage
+from .formatting import PROVIDER_NAMES, STATUS_PAGE_URLS
+from .hotkeys import ACTIONS as HOTKEY_ACTIONS
 from .hotkeys import HotkeyPage, Hotkeys
 from .i18n import tr
 from .language_ui import LanguagePage
@@ -47,69 +54,87 @@ from .launcher import (
     uses_file_association,
     validate_web_link,
 )
+from .oauth import CONFIGS
+from .preferences import (
+    RELEASES_WEB_URL,
+    AppPreferences,
+    DebugSimulationConfig,
+    LaunchAtLoginManager,
+    PreferenceStore,
+    UpdateInfo,
+    check_latest_release,
+)
 from .storage import ConfigError, ConfigStore
 from .usage_ui import UsagePane
+from .welcome_ui import WelcomeDialog
 
 
 class EntryDialog(QDialog):
     def __init__(self, parent, entry: LauncherEntry | None = None, path: str = ""):
         super().__init__(parent)
-        self.setWindowTitle(tr('프로그램 수정') if entry else tr('프로그램 추가'))
+        self.setWindowTitle(tr("프로그램 수정") if entry else tr("프로그램 추가"))
         self.resize(620, 470)
         self.entry = entry
         self.result_entry = None
         target = entry.script_path if entry else path
         web = is_web_link(target)
         self.kind = QComboBox()
-        self.kind.addItem(tr('파일'), 'file')
-        self.kind.addItem(tr('웹 링크'), 'web')
+        self.kind.addItem(tr("파일"), "file")
+        self.kind.addItem(tr("웹 링크"), "web")
         self.kind.setCurrentIndex(1 if web else 0)
-        self.name = QLineEdit(entry.name if entry else '' if web else Path(path).stem)
-        self.script = QLineEdit('' if web else target)
-        self.url = QLineEdit(target if web else '')
-        self.url.setPlaceholderText('https://example.com')
+        self.name = QLineEdit(entry.name if entry else "" if web else Path(path).stem)
+        self.script = QLineEdit("" if web else target)
+        self.url = QLineEdit(target if web else "")
+        self.url.setPlaceholderText("https://example.com")
         self.cwd = QLineEdit(
-            entry.working_directory if entry else str(Path(path).parent) if path and not web else ""
+            entry.working_directory
+            if entry
+            else str(Path(path).parent)
+            if path and not web
+            else ""
         )
         self.args = QTextEdit()
         self.args.setPlainText("\n".join(entry.arguments) if entry else "")
-        self.args.setPlaceholderText(tr('한 행에 인수 하나 · 빈 행은 생략됩니다'))
+        self.args.setPlaceholderText(tr("한 행에 인수 하나 · 빈 행은 생략됩니다"))
         self.args.setMaximumHeight(90)
         self.mode = QComboBox()
         for key, label in MODES.items():
             self.mode.addItem(label, key)
         if entry:
             self.mode.setCurrentIndex(self.mode.findData(entry.console_mode))
-        self.favorite = QCheckBox(tr('즐겨찾기'))
-        self.multiple = QCheckBox(tr('중복 실행 허용 · 추적 가능한 프로세스에 적용'))
+        self.favorite = QCheckBox(tr("즐겨찾기"))
+        self.multiple = QCheckBox(tr("중복 실행 허용 · 추적 가능한 프로세스에 적용"))
         self.favorite.setChecked(entry.favorite if entry else False)
         self.multiple.setChecked(entry.allow_multiple if entry else False)
         layout = QVBoxLayout(self)
         form = self.form = QFormLayout()
-        form.addRow(tr('종류'), self.kind)
-        form.addRow(tr('이름'), self.name)
+        form.addRow(tr("종류"), self.kind)
+        form.addRow(tr("이름"), self.name)
         self.script_row = self.path_row(self.script, self.choose_script)
         self.cwd_row = self.path_row(self.cwd, self.choose_directory)
-        form.addRow(tr('프로그램 / 파일'), self.script_row)
-        form.addRow(tr('링크 주소'), self.url)
-        form.addRow(tr('작업 폴더'), self.cwd_row)
-        form.addRow(tr('인수'), self.args)
-        form.addRow(tr('콘솔'), self.mode)
+        form.addRow(tr("프로그램 / 파일"), self.script_row)
+        form.addRow(tr("링크 주소"), self.url)
+        form.addRow(tr("작업 폴더"), self.cwd_row)
+        form.addRow(tr("인수"), self.args)
+        form.addRow(tr("콘솔"), self.mode)
         form.addRow(self.favorite)
         form.addRow(self.multiple)
         layout.addLayout(form)
         self.note = QLabel(
-            tr('Python은 작업 폴더의 .venv를 우선 사용합니다. 실행기가 설치되어 있어야 합니다.\nHTML·문서·미디어는 Windows 기본 앱으로 엽니다. 콘솔 유지는 CMD·BAT·PowerShell에서 지원합니다.')
+            tr(
+                "Python은 작업 폴더의 .venv를 우선 사용합니다. 실행기가 설치되어 있어야 합니다.\n"
+                "HTML·문서·미디어는 Windows 기본 앱으로 엽니다. 콘솔 유지는 CMD·BAT·PowerShell에서 지원합니다."
+            )
         )
         self.file_note = self.note.text()
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
-        test = QPushButton(tr('현재 입력으로 시험 실행'))
+        test = QPushButton(tr("현재 입력으로 시험 실행"))
         test.clicked.connect(self.test_run)
         layout.addWidget(test)
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Save).setText(tr('저장'))
-        buttons.button(QDialogButtonBox.Cancel).setText(tr('취소'))
+        buttons.button(QDialogButtonBox.Save).setText(tr("저장"))
+        buttons.button(QDialogButtonBox.Cancel).setText(tr("취소"))
         buttons.accepted.connect(self.save)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -118,26 +143,37 @@ class EntryDialog(QDialog):
         self.update_kind()
 
     def update_kind(self):
-        web = self.kind.currentData() == 'web'
+        web = self.kind.currentData() == "web"
         for widget in (self.script_row, self.cwd_row, self.args, self.mode, self.multiple):
             self.form.setRowVisible(widget, not web)
         self.form.setRowVisible(self.url, web)
-        self.note.setText(tr('웹 링크는 기본 브라우저로 엽니다. 등록만으로 열리지 않으며, 링크별 CPU와 실행 상태는 추적하지 않습니다.')
-                          if web else self.file_note)
+        self.note.setText(
+            tr("웹 링크는 기본 브라우저로 엽니다. 등록만으로 열리지 않으며, 링크별 CPU와 실행 상태는 추적하지 않습니다.")
+            if web
+            else self.file_note
+        )
         self.update_modes()
 
     def update_modes(self):
         suffix = Path(self.script.text()).suffix.lower()
         for index in range(self.mode.count()):
             mode = self.mode.itemData(index)
-            enabled = (mode == "close_on_exit" or
-                       mode == "keep_open" and suffix in BATCH | {".ps1"} or
-                       mode == "hidden" and not uses_file_association(self.script.text()))
+            enabled = (
+                mode == "close_on_exit"
+                or mode == "keep_open"
+                and suffix in BATCH | {".ps1"}
+                or mode == "hidden"
+                and not uses_file_association(self.script.text())
+            )
             self.mode.model().item(index).setEnabled(enabled)
         if not self.mode.model().item(self.mode.currentIndex()).isEnabled():
             self.mode.setCurrentIndex(0)
-        self.mode.setItemText(0, tr('기본 앱으로 열기') if uses_file_association(self.script.text())
-                              else MODES["close_on_exit"])
+        self.mode.setItemText(
+            0,
+            tr("기본 앱으로 열기")
+            if uses_file_association(self.script.text())
+            else MODES["close_on_exit"],
+        )
         accepts_args = not uses_file_association(self.script.text()) or suffix in {".lnk", ".ahk"}
         self.args.setEnabled(accepts_args)
 
@@ -146,13 +182,15 @@ class EntryDialog(QDialog):
         row = QHBoxLayout(widget)
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(edit)
-        button = QPushButton(tr('찾기…'))
+        button = QPushButton(tr("찾기…"))
         button.clicked.connect(callback)
         row.addWidget(button)
         return widget
 
     def choose_script(self):
-        path, _ = QFileDialog.getOpenFileName(self, tr('프로그램 또는 파일 선택'), "", FILE_FILTER)
+        path, _ = QFileDialog.getOpenFileName(
+            self, tr("프로그램 또는 파일 선택"), "", FILE_FILTER
+        )
         if path:
             self.script.setText(str(Path(path)))
             self.cwd.setText(str(Path(path).parent))
@@ -160,21 +198,22 @@ class EntryDialog(QDialog):
                 self.name.setText(Path(path).stem)
 
     def choose_directory(self):
-        path = QFileDialog.getExistingDirectory(self, tr('작업 폴더 선택'))
+        path = QFileDialog.getExistingDirectory(self, tr("작업 폴더 선택"))
         if path:
             self.cwd.setText(str(Path(path)))
 
     def value(self):
-        web = self.kind.currentData() == 'web'
+        web = self.kind.currentData() == "web"
         if web:
             validate_web_link(self.url.text().strip())
         fields = dict(
             name=self.name.text().strip(),
             script_path=self.url.text().strip() if web else self.script.text(),
-            working_directory='' if web else self.cwd.text(),
+            working_directory="" if web else self.cwd.text(),
             arguments=tuple(s for s in self.args.toPlainText().splitlines() if s)
-            if self.args.isEnabled() and not web else (),
-            console_mode='close_on_exit' if web else self.mode.currentData(),
+            if self.args.isEnabled() and not web
+            else (),
+            console_mode="close_on_exit" if web else self.mode.currentData(),
             favorite=self.favorite.isChecked(),
             allow_multiple=self.multiple.isChecked() if not web else False,
         )
@@ -186,7 +225,7 @@ class EntryDialog(QDialog):
         try:
             self.result_entry = self.value()
         except ValueError as exc:
-            QMessageBox.warning(self, tr('입력 확인'), str(exc))
+            QMessageBox.warning(self, tr("입력 확인"), str(exc))
             return
         self.accept()
 
@@ -198,7 +237,7 @@ class EntryDialog(QDialog):
                 self.entry = value
             self.parent().launch(value)
         except ValueError as exc:
-            QMessageBox.warning(self, tr('입력 확인'), str(exc))
+            QMessageBox.warning(self, tr("입력 확인"), str(exc))
 
 
 class WorkerSignals(QObject):
@@ -217,14 +256,20 @@ class Worker(QRunnable):
             value = self.operation()
             self.signals.done.emit((self, self.kind, value, None))
         except Exception as exc:
-            # No logs, stdout or credentials; only local file/validation errors in this build.
             self.signals.done.emit((self, self.kind, None, str(exc)))
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, store: ConfigStore, tray_enabled=True):
+    def __init__(self, store: ConfigStore, tray_enabled=True, *, debug_ui=False, autostart=None):
         super().__init__()
         self.store = store
+        self.debug_ui = bool(debug_ui)
+        self.pref_store = PreferenceStore(store.directory)
+        self.prefs = self.pref_store.load()
+        self.autostart = autostart or LaunchAtLoginManager()
+        self.latest_update: UpdateInfo | None = None
+        self._simulated_update = False
+        self._update_check_pending = False
         self.entries = []
         self.statuses = {}
         self.launcher = Launcher()
@@ -239,79 +284,237 @@ class MainWindow(QMainWindow):
         self.cpu_last = 0.0
         self.quitting = False
         self.tray_available = tray_enabled and QSystemTrayIcon.isSystemTrayAvailable()
-        self.setWindowTitle(tr('UsageDesk {p0} · Claude / Codex / Grok 사용량', p0=__version__))
+        self.setWindowTitle(tr("UsageDesk {p0} · Claude / Codex / Grok 사용량", p0=__version__))
         available = QApplication.primaryScreen().availableGeometry()
         self.resize(min(960, available.width() - 40), min(820, available.height() - 80))
-        self.setMinimumSize(600, 430)
+        self.setMinimumSize(720, 480)
         self.setAcceptDrops(True)
-        icon = QIcon(str(Path(__file__).parent / "assets" / "usagedesk.ico"))
+        assets_dir = Path(__file__).parent / "assets"
+        icon = QIcon(str(assets_dir / "usagedesk.ico"))
         QApplication.instance().setWindowIcon(icon)
         self.setWindowIcon(icon)
+
+        # SnowUI Dashboard + shadcn/ui shell: Left Navigation Sidebar + Top Header + Hidden QTabWidget
+        shell = QWidget()
+        shell.setObjectName("appShell")
+        shell_layout = QHBoxLayout(shell)
+        shell_layout.setContentsMargins(0, 0, 0, 0)
+        shell_layout.setSpacing(0)
+
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(224)
+        side_layout = QVBoxLayout(sidebar)
+        side_layout.setContentsMargins(14, 16, 14, 14)
+        side_layout.setSpacing(4)
+
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(6, 2, 6, 12)
+        brand_row.setSpacing(10)
+        brand_icon = QLabel()
+        brand_pix = QPixmap(str(assets_dir / "usagedesk-icon.png"))
+        if not brand_pix.isNull():
+            brand_icon.setPixmap(
+                brand_pix.scaled(30, 30, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            )
+        brand_text_col = QVBoxLayout()
+        brand_text_col.setContentsMargins(0, 0, 0, 0)
+        brand_text_col.setSpacing(1)
+        brand_title = QLabel("UsageDesk")
+        brand_title.setObjectName("brandTitle")
+        version_badge = QLabel(f"v{__version__}")
+        version_badge.setObjectName("versionBadge")
+        version_badge.setSizePolicy(version_badge.sizePolicy().horizontalPolicy(), version_badge.sizePolicy().verticalPolicy())
+        brand_text_col.addWidget(brand_title)
+        ver_row = QHBoxLayout()
+        ver_row.setContentsMargins(0, 0, 0, 0)
+        ver_row.addWidget(version_badge)
+        ver_row.addStretch()
+        brand_text_col.addLayout(ver_row)
+        brand_row.addWidget(brand_icon)
+        brand_row.addLayout(brand_text_col, 1)
+        side_layout.addLayout(brand_row)
+
+        self._nav_group = QButtonGroup(self)
+        self._nav_group.setExclusive(True)
+        self._nav_buttons: dict[int, QPushButton] = {}
+
+        def _add_nav_section(title_text: str, items: list[tuple[int, str]]) -> None:
+            sec = QLabel(title_text)
+            sec.setObjectName("navSectionLabel")
+            side_layout.addWidget(sec)
+            for tab_idx, label_text in items:
+                btn = QPushButton(label_text)
+                btn.setProperty("nav", True)
+                btn.setCheckable(True)
+                btn.setFocusPolicy(Qt.NoFocus)
+                btn.setCursor(Qt.PointingHandCursor)
+                btn.clicked.connect(lambda checked=False, idx=tab_idx: self.tabs.setCurrentIndex(idx))
+                self._nav_group.addButton(btn, tab_idx)
+                self._nav_buttons[tab_idx] = btn
+                side_layout.addWidget(btn)
+
+        _add_nav_section(tr("모니터"), [(0, tr("사용량")), (1, tr("내 프로그램"))])
+        _add_nav_section(
+            tr("설정"),
+            [
+                (4, tr("바 표시")),
+                (5, tr("데이터·알림")),
+                (2, tr("단축키 설정")),
+                (3, tr("일반 설정")),
+            ],
+        )
+        _add_nav_section(tr("도구"), [(6, tr("연결 진단"))])
+        side_layout.addStretch()
+
+        self._bar_restore_btn = QPushButton(tr("사용량 바 표시"))
+        self._bar_restore_btn.setObjectName("sidebarActionBtn")
+        self._bar_restore_btn.setCursor(Qt.PointingHandCursor)
+        side_layout.addWidget(self._bar_restore_btn)
+        shell_layout.addWidget(sidebar)
+
+        main_content = QWidget()
+        main_content.setObjectName("mainContent")
+        content_layout = QVBoxLayout(main_content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+
+        header = QFrame()
+        header.setObjectName("pageHeader")
+        header_layout = QVBoxLayout(header)
+        header_layout.setContentsMargins(24, 14, 24, 14)
+        header_layout.setSpacing(2)
+        self._page_title = QLabel(tr("사용량"))
+        self._page_title.setObjectName("pageTitle")
+        self._page_subtitle = QLabel("")
+        self._page_subtitle.setObjectName("pageSubtitle")
+        self._page_subtitle.setWordWrap(True)
+        header_layout.addWidget(self._page_title)
+        header_layout.addWidget(self._page_subtitle)
+        content_layout.addWidget(header)
+
         self.tabs = QTabWidget()
-        self.setCentralWidget(self.tabs)
-        self.usage = UsagePane(self.store.directory, self)
-        self.tabs.addTab(self.usage, tr('사용량'))
+        self.tabs.setObjectName("mainTabs")
+        self.tabs.setDocumentMode(True)
+        self.tabs.tabBar().hide()
+        content_layout.addWidget(self.tabs, 1)
+        shell_layout.addWidget(main_content, 1)
+        self.setCentralWidget(shell)
+
+        self._page_meta: dict[int, tuple[str, str]] = {
+            0: (
+                tr("사용량"),
+                tr("연결된 AI 서비스의 실시간 한도, 페이스 그래프, 다중 계정을 관리합니다."),
+            ),
+            1: (
+                tr("내 프로그램"),
+                tr("자주 여는 프로그램, 스크립트, 문서, 웹 링크를 등록하고 바로 실행합니다."),
+            ),
+            2: (
+                tr("단축키 설정"),
+                tr("어디서나 바와 사용량 창을 제어할 Windows 전역 단축키를 지정합니다."),
+            ),
+            3: (
+                tr("일반 설정"),
+                tr("언어, 창 테마, 자동 시작, 업데이트, 기본값 복원을 관리합니다."),
+            ),
+            4: (
+                tr("바 표시"),
+                tr("바 모양, 배치, 모니터, 표시할 한도와 프로그램을 구성합니다."),
+            ),
+            5: (
+                tr("데이터·알림"),
+                tr("스마트 갱신 주기, 임계치 Windows 알림, 그래프 스타일, 시간 형식을 설정합니다."),
+            ),
+            6: (
+                tr("연결 진단"),
+                tr("서비스 연결 상태와 최근 로그를 점검하고 민감정보가 가려진 리포트를 내보냅니다."),
+            ),
+        }
+
+        self.usage = UsagePane(self.store.directory, self, prefs=self.prefs)
+        self.usage.notifications.emit = self.show_tray_notification
+        self.usage.toggle_quota_display_requested.connect(self.toggle_quota_display)
+        self.usage.open_diagnostics_requested.connect(lambda: self.open_tab(6))
+        self.usage.graph_style_toggled.connect(self.set_graph_style)
+        self.tabs.addTab(self.usage, tr("사용량"))
         programs = QWidget()
         layout = QVBoxLayout(programs)
+        layout.setContentsMargins(24, 18, 24, 24)
+        layout.setSpacing(12)
         self.banner = QLabel(
-            tr('프로그램·HTML·문서·미디어 파일을 등록하거나 끌어 놓으세요. 등록만으로 열리지 않습니다.')
+            tr("프로그램·HTML·문서·미디어 파일을 등록하거나 끌어 놓으세요. 등록만으로 열리지 않습니다.")
         )
+        self.banner.setProperty("muted", True)
         self.banner.setWordWrap(True)
         layout.addWidget(self.banner)
         self.list = QListWidget()
         self.list.itemDoubleClicked.connect(lambda _: self.edit())
-        layout.addWidget(self.list)
+        layout.addWidget(self.list, 1)
         row = QHBoxLayout()
+        row.setSpacing(8)
         self.edit_buttons = []
-        for label, callback in [
-            (tr('추가'), self.add),
-            (tr('수정'), self.edit),
-            (tr('삭제'), self.remove),
-            (tr('실행'), self.run_selected),
-            (tr('위로'), lambda: self.move(-1)),
-            (tr('아래로'), lambda: self.move(1)),
-            (tr('폴더 열기'), self.open_folder),
-        ]:
+        for idx_btn, (label, callback) in enumerate([
+            (tr("추가"), self.add),
+            (tr("수정"), self.edit),
+            (tr("삭제"), self.remove),
+            (tr("실행"), self.run_selected),
+            (tr("위로"), lambda: self.move(-1)),
+            (tr("아래로"), lambda: self.move(1)),
+            (tr("폴더 열기"), self.open_folder),
+        ]):
             button = QPushButton(label)
+            if idx_btn == 0:
+                button.setProperty("variant", "primary")
+            elif idx_btn == 2:
+                button.setProperty("variant", "danger")
             button.clicked.connect(callback)
             self.edit_buttons.append(button)
             row.addWidget(button)
+        row.addStretch()
         self.list.currentItemChanged.connect(self.update_folder_button)
         layout.addLayout(row)
-        self.recover_button = QPushButton(tr('마지막 정상 백업으로 복구'))
+        self.recover_button = QPushButton(tr("마지막 정상 백업으로 복구"))
         self.recover_button.clicked.connect(self.recover)
         layout.addWidget(self.recover_button)
-        self.tabs.addTab(programs, tr('내 프로그램'))
+        self.tabs.addTab(programs, tr("내 프로그램"))
         self.tabs.setCurrentIndex(0)
         self.bar = UsageBar(self, self.usage, self.store.directory)
-        bar_button = QPushButton(tr('사용량 바 표시'))
-        bar_button.clicked.connect(self.bar.restore_bar)
-        self.tabs.setCornerWidget(bar_button)
+        self._bar_restore_btn.clicked.connect(self.bar.restore_bar)
         self.tray = QSystemTrayIcon(icon, self)
-        self.tray.setToolTip(tr('UsageDesk · Claude / Codex / Grok · 클릭하여 사용량 확인'))
+        self.tray.setToolTip(tr("UsageDesk · Claude / Codex / Grok · 클릭하여 사용량 확인"))
         self.tray.activated.connect(self.tray_activated)
         try:
             self.entries = self.store.load()
         except (OSError, ConfigError) as exc:
             self.banner.setText(
-                tr('설정 읽기 실패: {p0}\n변경·실행을 잠갔습니다. 원본은 보존되어 있습니다.', p0=exc)
+                tr("설정 읽기 실패: {p0}\n변경·실행을 잠갔습니다. 원본은 보존되어 있습니다.", p0=exc)
             )
-        self.hotkeys = Hotkeys(self.store.directory, {
-            "toggle": self.toggle_bar,
-            "usage": lambda: self.open_tab(0),
-            "programs": self.show_program_menu,
-            "refresh": self.usage.refresh_all,
-        }, blocked=self.editing_hotkeys)
+        self.hotkeys = Hotkeys(
+            self.store.directory,
+            {
+                "toggle": self.toggle_bar,
+                "usage": lambda: self.open_tab(0),
+                "programs": self.show_program_menu,
+                "refresh": self.usage.refresh_all,
+            },
+            blocked=self.editing_hotkeys,
+        )
         self.hotkey_page = HotkeyPage(self.hotkeys)
-        self.tabs.addTab(self.hotkey_page, tr('단축키 설정'))
+        self.tabs.addTab(self.hotkey_page, tr("단축키 설정"))
         self.language_page = LanguagePage(self)
-        self.tabs.addTab(self.language_page, tr('일반 설정'))
+        self.tabs.addTab(self.language_page, tr("일반 설정"))
         self.display_page = QWidget()
         self.display_layout = QVBoxLayout(self.display_page)
         self.display_layout.setContentsMargins(0, 0, 0, 0)
         self.tabs.addTab(self.display_page, tr("바 표시"))
+        self.data_page = DataSettingsPage(self)
+        self.tabs.addTab(self.data_page, tr("데이터·알림"))
+        self.diagnostics_page = DiagnosticsPage(self)
+        self.tabs.addTab(self.diagnostics_page, tr("연결 진단"))
         self.reset_display_editor()
         self.tabs.currentChanged.connect(self.settings_tab_changed)
+        self._sync_nav_header(self.tabs.currentIndex())
         QApplication.instance().aboutToQuit.connect(self.hotkeys.close)
         self.destroyed.connect(self.hotkeys.close)
         self.render()
@@ -320,7 +523,93 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(1000)
-        self.statusBar().showMessage(self.hotkeys.error or tr('준비 · 계정 없이 프로그램을 실행할 수 있습니다.'))
+        self.statusBar().showMessage(
+            self.hotkeys.error or tr("준비 · 계정 없이 프로그램을 실행할 수 있습니다.")
+        )
+
+    def show_tray_notification(self, title: str, message: str) -> None:
+        if self.tray_available and self.tray.isVisible():
+            self.tray.showMessage(title, message, QSystemTrayIcon.Information, 6000)
+
+    def has_unacknowledged_update(self) -> bool:
+        if self._simulated_update:
+            return True
+        if self.latest_update is None:
+            return False
+        return self.prefs.acknowledged_version != self.latest_update.version
+
+    def toggle_quota_display(self) -> None:
+        self.bar.toggle_quota_display()
+
+    def set_graph_style(self, style: str, weekdays_only: bool) -> None:
+        updated = replace(
+            self.prefs,
+            graph_style=style,
+            pace_weekdays_only=bool(weekdays_only),
+        ).sanitized()
+        self.prefs = updated
+        try:
+            self.pref_store.save(updated)
+        except OSError:
+            pass
+        self.usage.set_preferences(updated)
+        if hasattr(self, "data_page"):
+            self.data_page.load_from_owner()
+
+    def apply_data_preferences(self, prefs: AppPreferences, notif_config) -> None:
+        self.prefs = prefs.sanitized()
+        self.pref_store.save(self.prefs)
+        self.usage.notifications.update_config(notif_config)
+        self.usage.set_preferences(self.prefs)
+        self.bar.refresh()
+        self.render()
+
+    def apply_debug_simulation(self, config: DebugSimulationConfig) -> None:
+        self._simulated_update = bool(config.enabled and config.simulate_update)
+        self.usage.apply_debug_simulation(config)
+        self.bar.refresh()
+        self.render()
+
+    def reset_all_defaults(self) -> None:
+        # Preserve connected accounts and registered programs; reset display, data, alerts, hotkeys.
+        self.bar.apply_options(DisplayOptions())
+        default_prefs = AppPreferences(
+            onboarding_completed=self.prefs.onboarding_completed,
+            acknowledged_version=self.prefs.acknowledged_version,
+        )
+        self.prefs = default_prefs
+        try:
+            self.pref_store.save(default_prefs)
+        except OSError:
+            pass
+        self.usage.notifications.reset_defaults()
+        self.usage.set_preferences(default_prefs)
+        try:
+            self.hotkeys.apply({"enabled": False, "keys": dict.fromkeys(HOTKEY_ACTIONS, "")})
+        except (OSError, ValueError):
+            pass
+        self.reset_display_editor()
+        self.data_page.load_from_owner()
+        self.render()
+        AppLog.event("Settings", "Reset display, data, notification, and hotkey settings to defaults")
+
+    def open_onboarding(self) -> None:
+        dialog = WelcomeDialog(self, self)
+        dialog.exec()
+        dialog.deleteLater()
+        if not self.prefs.onboarding_completed:
+            self.prefs = replace(self.prefs, onboarding_completed=True)
+            try:
+                self.pref_store.save(self.prefs)
+            except OSError:
+                pass
+
+    def check_for_updates(self) -> None:
+        if self._update_check_pending:
+            return
+        self._update_check_pending = True
+        self.language_page.set_update_status(tr("최신 버전을 확인하는 중…"))
+        self.submit(("update_check", None), lambda: check_latest_release(__version__))
 
     def editing_hotkeys(self):
         return self.isActiveWindow() and self.tabs.currentIndex() == 2
@@ -333,16 +622,18 @@ class MainWindow(QMainWindow):
 
     def show_program_menu(self):
         from PySide6.QtGui import QCursor
+
         previous = getattr(self, "hotkey_program_menu", None)
         if previous:
             previous.close()
             previous.deleteLater()
         self.hotkey_program_menu = QMenu(self)
         if not self.entries:
-            self.hotkey_program_menu.addAction(tr('프로그램 추가'), self.add)
+            self.hotkey_program_menu.addAction(tr("프로그램 추가"), self.add)
         for entry in self.entries:
-            self.hotkey_program_menu.addAction(entry.name.replace("&", "&&"),
-                                                lambda e=entry: self.launch(e))
+            self.hotkey_program_menu.addAction(
+                entry.name.replace("&", "&&"), lambda e=entry: self.launch(e)
+            )
         self.hotkey_program_menu.popup(QCursor.pos())
 
     def selected(self):
@@ -354,14 +645,21 @@ class MainWindow(QMainWindow):
         selected = self.selected()
         self.list.clear()
         for entry in self.entries:
-            status = self.statuses.get(entry.id, tr('아직 실행하지 않음'))
-            mode = tr('기본 브라우저로 열기') if is_web_link(entry.script_path) else MODES[entry.console_mode]
+            status = self.statuses.get(entry.id, tr("아직 실행하지 않음"))
+            mode = (
+                tr("기본 브라우저로 열기")
+                if is_web_link(entry.script_path)
+                else MODES[entry.console_mode]
+            )
             item = QListWidgetItem(
                 f"{'★ ' if entry.favorite else ''}{entry.name}\n{entry.script_path}\n{mode} · {status}"
             )
             item.setData(Qt.UserRole, entry.id)
-            item.setToolTip(entry.script_path if is_web_link(entry.script_path) else
-                            tr('{p0}\n작업 폴더: {p1}', p0=entry.script_path, p1=entry.working_directory))
+            item.setToolTip(
+                entry.script_path
+                if is_web_link(entry.script_path)
+                else tr("{p0}\n작업 폴더: {p1}", p0=entry.script_path, p1=entry.working_directory)
+            )
             self.list.addItem(item)
             if selected and entry.id == selected.id:
                 self.list.setCurrentItem(item)
@@ -369,21 +667,60 @@ class MainWindow(QMainWindow):
             button.setEnabled(not self.store.blocked)
         self.update_folder_button()
         self.recover_button.setVisible(self.store.can_recover())
+
         menu = QMenu(self)
-        menu.addAction(tr('사용량 열기'), lambda: self.open_tab(0))
-        menu.addAction(tr('사용량 새로고침'), self.usage.refresh_all)
-        sub = menu.addMenu(tr('내 프로그램'))
+        menu.addAction(tr("사용량 열기"), lambda: self.open_tab(0))
+        menu.addAction(tr("사용량 새로고침"), self.usage.refresh_all)
+        sub = menu.addMenu(tr("내 프로그램"))
         if not self.entries:
-            sub.addAction(tr('프로그램 추가'), self.add).setEnabled(not self.store.blocked)
+            sub.addAction(tr("프로그램 추가"), self.add).setEnabled(not self.store.blocked)
         for entry in sorted(self.entries, key=lambda e: not e.favorite):
             sub.addAction(entry.name.replace("&", "&&"), lambda e=entry: self.launch(e)).setEnabled(
                 not self.store.blocked
             )
+        toggle_act = menu.addAction(tr("사용량 / 잔량 전환"), self.toggle_quota_display)
+        toggle_act.setCheckable(True)
+        toggle_act.setChecked(self.bar.options.quota_display == "remaining")
+
+        multi_providers = [
+            key
+            for key in CONFIGS
+            if len(self.usage.sessions[key].list_accounts()) > 1
+        ]
+        if multi_providers:
+            acc_root = menu.addMenu(tr("계정 전환"))
+            for key in multi_providers:
+                session = self.usage.sessions[key]
+                active = session.active_account()
+                p_menu = acc_root.addMenu(PROVIDER_NAMES.get(key, key.title()))
+                for rec in session.list_accounts():
+                    act = p_menu.addAction(rec.display_name.replace("&", "&&"))
+                    act.setCheckable(True)
+                    act.setChecked(active is not None and rec.id == active.id)
+                    act.triggered.connect(
+                        lambda checked=False, k=key, aid=rec.id: self.usage.switch_account(k, aid)
+                    )
+
+        connected_keys = [
+            key
+            for key in STATUS_PAGE_URLS
+            if key in self.usage.sessions and self.usage.sessions[key].tokens is not None
+        ]
+        if connected_keys:
+            status_menu = menu.addMenu(tr("서비스 상태 페이지"))
+            for key in connected_keys:
+                pname = PROVIDER_NAMES.get(key, key.title())
+                url = STATUS_PAGE_URLS[key]
+                status_menu.addAction(
+                    tr("{p0} 상태 페이지", p0=pname),
+                    lambda u=url: QDesktopServices.openUrl(QUrl(u)),
+                )
+
         menu.addSeparator()
-        menu.addAction(tr('사용량 바 표시'), self.bar.restore_bar)
-        menu.addAction(tr('트레이 전용으로 숨기기'), self.bar.tray_only)
-        monitors = menu.addMenu(tr('모니터로 이동'))
-        monitors.setObjectName('monitorMenu')
+        menu.addAction(tr("사용량 바 표시"), self.bar.restore_bar)
+        menu.addAction(tr("트레이 전용으로 숨기기"), self.bar.tray_only)
+        monitors = menu.addMenu(tr("모니터로 이동"))
+        monitors.setObjectName("monitorMenu")
         self.bar.populate_monitor_menu(monitors)
         monitors.aboutToShow.connect(lambda: self.bar.populate_monitor_menu(monitors))
         menu.addSeparator()
@@ -392,14 +729,22 @@ class MainWindow(QMainWindow):
         settings.addAction(tr("프로그램 관리"), lambda: self.open_settings(1))
         settings.addAction(tr("단축키 설정"), lambda: self.open_settings(2))
         settings.addAction(tr("일반 설정"), lambda: self.open_settings(3))
-        menu.addAction(tr('바 위치 초기화'), self.bar.reset_position)
+        settings.addAction(tr("데이터·알림"), lambda: self.open_settings(5))
+        settings.addAction(tr("연결 진단"), lambda: self.open_settings(6))
+        menu.addAction(tr("바 위치 초기화"), self.bar.reset_position)
         menu.addAction(
-            tr('설정 폴더 열기'),
+            tr("설정 폴더 열기"),
             lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.store.directory))),
         )
+        update_label = (
+            tr("● 업데이트 확인 (새 버전)")
+            if self.has_unacknowledged_update()
+            else tr("업데이트 확인")
+        )
+        menu.addAction(update_label, self.check_for_updates)
         menu.addSeparator()
-        menu.addAction(tr('정보 및 라이선스'), self.show_licenses)
-        menu.addAction(tr('종료'), self.quit)
+        menu.addAction(tr("정보 및 라이선스"), self.show_licenses)
+        menu.addAction(tr("종료"), self.quit)
         previous = getattr(self, "tray_menu", None)
         self.tray_menu = menu
         self.tray.setContextMenu(menu)
@@ -407,12 +752,19 @@ class MainWindow(QMainWindow):
             previous.deleteLater()
 
     def show_licenses(self):
-        root = (Path(sys.executable).parent if getattr(sys, "frozen", False)
-                else Path(__file__).resolve().parents[2])
+        root = (
+            Path(sys.executable).parent
+            if getattr(sys, "frozen", False)
+            else Path(__file__).resolve().parents[2]
+        )
         box = QMessageBox(self)
-        box.setWindowTitle(tr('UsageDesk · 라이선스'))
-        box.setText(tr('UsageDesk: MIT\nQt / PySide6 / shiboken6: LGPL-3.0\n포함 라이브러리의 원본 고지와 소스 제공·교체 안내를 확인하세요.'))
-        button = box.addButton(tr('배포 고지 열기'), QMessageBox.ActionRole)
+        box.setWindowTitle(tr("UsageDesk · 라이선스"))
+        box.setText(
+            tr(
+                "UsageDesk: MIT\nQt / PySide6 / shiboken6: LGPL-3.0\n포함 라이브러리의 원본 고지와 소스 제공·교체 안내를 확인하세요."
+            )
+        )
+        button = box.addButton(tr("배포 고지 열기"), QMessageBox.ActionRole)
         box.addButton(QMessageBox.Close)
         box.exec()
         if box.clickedButton() == button:
@@ -422,7 +774,7 @@ class MainWindow(QMainWindow):
         try:
             self.store.save(entries)
         except (ValueError, OSError) as exc:
-            QMessageBox.warning(self, tr('저장 실패'), tr('기존 목록을 유지합니다.\n{p0}', p0=exc))
+            QMessageBox.warning(self, tr("저장 실패"), tr("기존 목록을 유지합니다.\n{p0}", p0=exc))
             self.render()
             return False
         self.entries = entries
@@ -433,7 +785,7 @@ class MainWindow(QMainWindow):
         if self.store.blocked:
             return
         if len(self.entries) >= 100:
-            QMessageBox.warning(self, tr('등록 제한'), tr('프로그램은 최대 100개입니다.'))
+            QMessageBox.warning(self, tr("등록 제한"), tr("프로그램은 최대 100개입니다."))
             return
         dialog = EntryDialog(self, path=path)
         if dialog.exec() == QDialog.Accepted:
@@ -452,7 +804,7 @@ class MainWindow(QMainWindow):
         if (
             entry
             and QMessageBox.question(
-                self, tr('등록 삭제'), tr('등록 정보를 삭제할까요? 실행 파일은 유지됩니다.')
+                self, tr("등록 삭제"), tr("등록 정보를 삭제할까요? 실행 파일은 유지됩니다.")
             )
             == QMessageBox.Yes
         ):
@@ -475,13 +827,16 @@ class MainWindow(QMainWindow):
 
     def update_folder_button(self, *_):
         selected = self.selected()
-        self.edit_buttons[-1].setEnabled(not self.store.blocked and selected is not None
-                                         and not is_web_link(selected.script_path))
+        self.edit_buttons[-1].setEnabled(
+            not self.store.blocked
+            and selected is not None
+            and not is_web_link(selected.script_path)
+        )
 
     def recover(self):
         if (
             QMessageBox.question(
-                self, tr('설정 복구'), tr('손상 원본을 별도로 보존하고 마지막 정상 백업을 복구할까요?')
+                self, tr("설정 복구"), tr("손상 원본을 별도로 보존하고 마지막 정상 백업을 복구할까요?")
             )
             != QMessageBox.Yes
         ):
@@ -489,10 +844,10 @@ class MainWindow(QMainWindow):
         try:
             self.entries = self.store.recover()
             self.banner.setText(
-                tr('백업 복구 완료. 손상 원본은 설정 폴더의 .corrupt 파일로 보존했습니다.')
+                tr("백업 복구 완료. 손상 원본은 설정 폴더의 .corrupt 파일로 보존했습니다.")
             )
         except (ValueError, OSError) as exc:
-            QMessageBox.warning(self, tr('복구 실패'), str(exc))
+            QMessageBox.warning(self, tr("복구 실패"), str(exc))
         self.render()
 
     def run_selected(self):
@@ -509,11 +864,11 @@ class MainWindow(QMainWindow):
         if self.store.blocked or self.quitting:
             return
         if entry.id in self.launch_pending:
-            self.statusBar().showMessage(tr('같은 항목의 실행 요청을 처리 중입니다.'))
+            self.statusBar().showMessage(tr("같은 항목의 실행 요청을 처리 중입니다."))
             return
         self.launch_pending.add(entry.id)
         # No file checks or process creation on the GUI thread.
-        self.statusBar().showMessage(tr('실행 요청 확인 중…'))
+        self.statusBar().showMessage(tr("실행 요청 확인 중…"))
         self.submit(("launch", entry.id), lambda: self.launcher.start(entry))
 
     def poll(self):
@@ -540,8 +895,9 @@ class MainWindow(QMainWindow):
             if uses_file_association(entry.script_path):
                 roots[entry.id] = None
             else:
-                roots[entry.id] = {p.pid for p in self.launcher.processes.get(entry.id, [])
-                                   if p.poll() is None}
+                roots[entry.id] = {
+                    p.pid for p in self.launcher.processes.get(entry.id, []) if p.poll() is None
+                }
         return self.cpu_monitor.sample(roots, ai)
 
     @Slot(object)
@@ -549,6 +905,37 @@ class MainWindow(QMainWindow):
         worker, (kind, entry_id), value, error = result
         self.pending.discard(worker)
         if self.quitting:
+            return
+        if kind == "update_check":
+            self._update_check_pending = False
+            if error or value is None:
+                self.language_page.set_update_status(
+                    tr("현재 최신 버전을 사용 중이거나 공개 릴리즈가 아직 없습니다.")
+                )
+            else:
+                self.latest_update = value
+                self.prefs = replace(self.prefs, acknowledged_version=value.version)
+                try:
+                    self.pref_store.save(self.prefs)
+                except OSError:
+                    pass
+                self.language_page.set_update_status(
+                    tr("새 버전 사용 가능: UsageDesk {p0}", p0=value.version)
+                )
+                if (
+                    QMessageBox.question(
+                        self,
+                        tr("업데이트 확인"),
+                        tr(
+                            "새 버전 UsageDesk {p0}이(가) 있습니다.\nGitHub Releases 페이지를 열까요?",
+                            p0=value.version,
+                        ),
+                    )
+                    == QMessageBox.Yes
+                ):
+                    QDesktopServices.openUrl(QUrl(value.url or RELEASES_WEB_URL))
+            self.bar.refresh()
+            self.render()
             return
         if kind == "cpu":
             self.cpu_pending = False
@@ -563,14 +950,18 @@ class MainWindow(QMainWindow):
                 self.statuses.update(value)
                 self.render()
         elif error:
-            self.statusBar().showMessage(tr('실행 실패 · 경로와 콘솔 설정을 확인하세요.'))
-            QMessageBox.warning(self, tr('실행 실패'), error)
+            self.statusBar().showMessage(tr("실행 실패 · 경로와 콘솔 설정을 확인하세요."))
+            QMessageBox.warning(self, tr("실행 실패"), error)
         else:
-            self.statuses[entry_id] = (tr('실행 요청 완료 · 프로세스 추적 중') if value is not None
-                                       else tr('파일 연결로 실행 요청 완료 · 프로세스 추적 불가'))
+            self.statuses[entry_id] = (
+                tr("실행 요청 완료 · 프로세스 추적 중")
+                if value is not None
+                else tr("파일 연결로 실행 요청 완료 · 프로세스 추적 불가")
+            )
             self.statusBar().showMessage(
-                tr('실행 요청 완료 · PID {p0}', p0=value) if value is not None
-                else tr('Windows 파일 연결로 실행 요청 완료 · 실행 상태와 중복 여부는 추적할 수 없습니다.')
+                tr("실행 요청 완료 · PID {p0}", p0=value)
+                if value is not None
+                else tr("Windows 파일 연결로 실행 요청 완료 · 실행 상태와 중복 여부는 추적할 수 없습니다.")
             )
             self.render()
 
@@ -583,9 +974,20 @@ class MainWindow(QMainWindow):
         self.display_editor = DisplayEditor(self)
         self.display_layout.addWidget(self.display_editor)
 
+    def _sync_nav_header(self, index: int) -> None:
+        btn = self._nav_buttons.get(index)
+        if btn is not None and not btn.isChecked():
+            btn.setChecked(True)
+        title, subtitle = self._page_meta.get(index, ("UsageDesk", ""))
+        self._page_title.setText(title)
+        self._page_subtitle.setText(subtitle)
+
     def settings_tab_changed(self, index):
+        self._sync_nav_header(index)
         if index == 4:
             self.reset_display_editor()
+        elif index == 5 and hasattr(self, "data_page"):
+            self.data_page.load_from_owner()
 
     def open_settings(self, index=4):
         self.open_tab(index)
@@ -595,6 +997,8 @@ class MainWindow(QMainWindow):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+        if index == 0:
+            self.usage.refresh_on_window_open()
 
     def tray_activated(self, reason):
         if reason == QSystemTrayIcon.Trigger:
@@ -619,9 +1023,12 @@ class MainWindow(QMainWindow):
         self.quitting = True
         self.bar.hide()
         self.usage.shutdown()
+        if hasattr(self, "diagnostics_page"):
+            self.diagnostics_page.shutdown()
         self.timer.stop()
         self.pool.clear()
         self.tray.hide()
+        AppLog.end_session()
         QApplication.instance().quit()
 
     def dragEnterEvent(self, event):
@@ -636,6 +1043,10 @@ class MainWindow(QMainWindow):
 
     def dropEvent(self, event):
         urls = event.mimeData().urls()
-        if (not self.store.blocked and len(urls) == 1 and urls[0].isLocalFile()
-                and Path(urls[0].toLocalFile()).is_file()):
+        if (
+            not self.store.blocked
+            and len(urls) == 1
+            and urls[0].isLocalFile()
+            and Path(urls[0].toLocalFile()).is_file()
+        ):
             self.add(path=str(Path(urls[0].toLocalFile())))

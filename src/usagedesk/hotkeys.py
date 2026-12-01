@@ -160,14 +160,24 @@ class HotkeyPage(QWidget):
     def __init__(self, manager):
         super().__init__()
         self.manager = manager
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(24, 18, 24, 24)
+        outer.setSpacing(14)
+
+        from PySide6.QtWidgets import QGroupBox
+
+        card = QGroupBox(tr('전역 단축키'))
+        layout = QVBoxLayout(card)
+        layout.setSpacing(10)
         description = QLabel(tr('입력칸을 클릭하고 Ctrl/Alt + 문자·숫자·F1–F11을 누르세요.\n이 설정 창에서 입력하는 동안 단축키 실행이 중지됩니다. 저장해야 적용됩니다.'))
+        description.setProperty("muted", True)
         description.setWordWrap(True)
         layout.addWidget(description)
         self.enabled = QCheckBox(tr('전역 단축키 사용'))
         self.enabled.setChecked(manager.config["enabled"])
         layout.addWidget(self.enabled)
         form = QFormLayout()
+        form.setSpacing(10)
         self.edits = {}
         for action, title in ACTIONS.items():
             edit = QKeySequenceEdit(QKeySequence(manager.config["keys"][action]))
@@ -175,24 +185,30 @@ class HotkeyPage(QWidget):
             edit.setClearButtonEnabled(True)
             self.edits[action] = edit
             row = QHBoxLayout()
-            row.addWidget(edit)
+            row.setSpacing(8)
+            row.addWidget(edit, 1)
             clear = QPushButton(tr('지우기'))
             clear.clicked.connect(edit.clear)
             row.addWidget(clear)
             form.addRow(title, row)
         layout.addLayout(form)
         self.status = QLabel(manager.error or tr('기본값: 모두 미지정'))
+        self.status.setProperty("muted", True)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         row = QHBoxLayout()
+        row.setSpacing(8)
         save = QPushButton(tr('저장'))
+        save.setProperty("variant", "primary")
         save.clicked.connect(self.save)
         reset = QPushButton(tr('기본값 복원 · 모두 지우기'))
         reset.clicked.connect(self.reset)
         row.addWidget(save)
         row.addWidget(reset)
+        row.addStretch()
         layout.addLayout(row)
-        layout.addStretch()
+        outer.addWidget(card)
+        outer.addStretch()
 
     def reset(self):
         self.enabled.setChecked(False)

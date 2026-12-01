@@ -51,3 +51,6 @@ docs/v0.2-amendments.md
 
 hotkeys.json
 language.json
+preferences.json
+notifications.json
+logs/

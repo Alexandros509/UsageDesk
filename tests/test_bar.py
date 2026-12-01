@@ -79,7 +79,7 @@ def test_remaining_and_reset_options_persist_and_change_display(bar, tmp_path, m
     store.save(options)
     assert store.load() == options
     assert display_percent(quota, options) == 20
-    assert quota_caption(quota, options, now) == "5h │ 초기화 3hr 0min"
+    assert quota_caption(quota, options, now) == "3hr 0min │ 5h"
     assert display_percent(replace(quota, used_percent=120), options) == 0
     pane.snapshots["claude"] = Snapshot(now, [quota])
     widget.options = options
@@ -132,7 +132,7 @@ def test_grokbot_connected_gauge_icon_reset_filter_and_disconnect(bar, monkeypat
     pane.render()
     item = next(i for i in widget.items if i[4] == 'grokbot' and i[3])
     assert item[2] == expected
-    assert quota_caption(item[3], widget.options).startswith('7d │ 초기화 ')
+    assert quota_caption(item[3], widget.options).endswith(' │ 7d')
     assert 'Grok Bot' in widget.tooltip_at(item[0].center())[0]
     assert not widget.service_images['grokbot'].isNull()
     widget.show_bar()
@@ -184,7 +184,7 @@ def test_weekly_exhaustion_adjusts_five_hour_even_when_weekly_hidden(
     assert snapshot.limits[0].used_percent == 0
     assert snapshot.limits[0].remaining_percent == 100
     caption = quota_caption(item[3], widget.options, provider="claude", snapshot=snapshot)
-    assert caption.startswith("5h │ 주간 한도 소진")
+    assert caption.startswith("주간 한도 소진") and caption.endswith(" │ 5h")
     assert ("추가 사용 활성" in caption) == extra
     tooltip = widget.tooltip_at(item[0].center(), now)[0]
     assert "5시간 한도 자체: 사용 0% · 남음 100%" in tooltip
@@ -765,7 +765,7 @@ def test_grok_period_without_percentage_keeps_unknown_gauge_and_reset(bar, basis
     pane.render()
     item = next(item for item in widget.items if item[4] == 'grok' and item[3])
     assert item[2] == ('—' if percentages else '')
-    assert '초기화' in quota_caption(item[3], widget.options)
+    assert quota_caption(item[3], widget.options).endswith(' │ 7d')
     tooltip = widget.tooltip_at(item[0].center())[0]
     assert '인증 연결됨' in tooltip and '사용률 미제공' in tooltip
     assert '0%' not in tooltip and '로그인' not in item[2]
@@ -873,7 +873,7 @@ def test_antigravity_captions_show_period_only_and_keep_model_in_hover(bar, prov
     assert len(details) == 4
     for item in details:
         caption = quota_caption(item[3], widget.options, now)
-        assert caption in ('5h │ 초기화 2hr 0min', '7d │ 초기화 2hr 0min')
+        assert caption in ('2hr 0min │ 5h', '2hr 0min │ 7d')
         assert item[3].label in widget.tooltip_at(item[0].center())[0]
     original_width = widget.width()
     # A longer upstream model name must not consume more toolbar space.
