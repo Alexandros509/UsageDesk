@@ -20,7 +20,7 @@ from .domain import FIXED_REFRESH_INTERVALS, QuotaLimit
 from .providers import CodexCreditsInfo, ExtraUsageInfo, Snapshot
 from .storage import atomic_write
 
-RELEASES_API_URL = "https://api.github.com/repos/Alexandros509/UsageDesk/releases/latest"
+RELEASES_API_URL = "https://api.github.com/repos/Alexandros509/UsageDesk/releases"
 RELEASES_WEB_URL = "https://github.com/Alexandros509/UsageDesk/releases"
 CODEX_FORECAST_URL = "https://codex-reset.com/api/forecast"
 RUN_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -211,7 +211,10 @@ def check_latest_release(
     *,
     client_factory=httpx.Client,
 ) -> UpdateInfo | None:
-    """Query GitHub Releases API; returns UpdateInfo only if strictly newer."""
+    """Find a newer published release; prerelease builds also follow prereleases."""
+    current_key = parse_version_key(current_version)
+    if current_key is None:
+        return None
     try:
         with client_factory(
             timeout=httpx.Timeout(10, connect=5),
@@ -222,22 +225,31 @@ def check_latest_release(
                 "Accept": "application/vnd.github+json",
             },
         ) as client:
-            resp = client.get(RELEASES_API_URL)
+            # /latest excludes prereleases, including all current alpha builds.
+            resp = client.get(RELEASES_API_URL, params={"per_page": 100})
             if resp.status_code != 200:
                 return None
             data = resp.json()
-            if not isinstance(data, dict):
+            if not isinstance(data, list):
                 return None
-            tag = str(data.get("tag_name") or "").lstrip("vV")
-            html_url = str(data.get("html_url") or RELEASES_WEB_URL)
-            if not html_url.startswith("https://github.com/"):
-                html_url = RELEASES_WEB_URL
-            if tag and is_newer_version(tag, current_version):
-                return UpdateInfo(
-                    version=tag,
-                    url=html_url,
-                    notes=str(data.get("body") or "")[:1000],
+            newest_key, newest = current_key, None
+            for release in data:
+                if not isinstance(release, dict) or release.get("draft"):
+                    continue
+                tag = str(release.get("tag_name") or "").lstrip("vV")
+                key = parse_version_key(tag)
+                if key is None or key <= newest_key:
+                    continue
+                if current_key[3] == 3 and (release.get("prerelease") or key[3] < 3):
+                    continue
+                html_url = str(release.get("html_url") or RELEASES_WEB_URL)
+                if not html_url.startswith("https://github.com/"):
+                    html_url = RELEASES_WEB_URL
+                newest_key, newest = key, UpdateInfo(
+                    version=tag, url=html_url,
+                    notes=str(release.get("body") or "")[:1000],
                 )
+            return newest
     except Exception:
         return None
     return None

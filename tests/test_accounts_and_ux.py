@@ -120,10 +120,10 @@ def test_preferences_autostart_updates_and_codex_announcement(tmp_path):
             transport=httpx.MockTransport(
                 lambda _: httpx.Response(
                     200,
-                    json={
+                    json=[{
                         "tag_name": "v0.1.0a29",
                         "html_url": "https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a29",
-                    },
+                    }],
                 )
             ),
             **kw,
