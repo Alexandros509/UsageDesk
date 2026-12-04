@@ -143,12 +143,15 @@ def read_usage(executable, cancel, workspace, *, timeout=30, popen=subprocess.Po
     if cancel.is_set():
         raise ProviderError('CANCELLED')
     workspace.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    # Undocumented CLI switch; only the literal 'true' disables its background updater.
+    env['AGY_CLI_DISABLE_AUTO_UPDATE'] = 'true'
     try:
         process = popen([str(executable), '-p', '/usage', '--output-format', 'json',
                          '--disable-slash-commands=false', '--print-timeout', '25s',
                          '--log-file', os.devnull],
                         cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL, env=env,
                         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     except OSError:
         raise ProviderError('AGY_COMMAND_FAILED') from None

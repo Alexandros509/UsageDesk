@@ -42,5 +42,5 @@ jobs:
 
       - name: Run pytest suite
         env:
-          QT_QPA_PLATFORM: windows
+          QT_QPA_PLATFORM: offscreen
         run: uv run pytest -q -p no:cacheprovider
