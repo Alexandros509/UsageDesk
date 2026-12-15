@@ -1,0 +1,348 @@
+"""Floating service dial. All geometry uses screen-local Qt logical pixels."""
+from math import atan2, cos, degrees, hypot, radians, sin
+from pathlib import Path
+
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QCursor, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QAbstractButton, QApplication, QScrollArea, QWidget
+
+from .bar import keep_on_screen
+from .compact import brief, paint_pair, pair_tooltip, panel, service_image, tr, ui_font, value
+from .monitors import screen_id
+
+COLORS = {'claude': '#ffa373', 'codex': '#60dfcb', 'antigravity': '#77adff', 'grokbot': '#d1b0ff'}
+
+
+def position(point, area):
+    rect = QRect(point.x(), point.y(), 60, 60)
+    rect.moveTopLeft(keep_on_screen(rect, area))
+    for gap, move, edge in (
+        (rect.left() - area.left(), rect.moveLeft, area.left()),
+        (area.right() - rect.right(), rect.moveRight, area.right()),
+        (rect.top() - area.top(), rect.moveTop, area.top()),
+        (area.bottom() - rect.bottom(), rect.moveBottom, area.bottom()),
+    ):
+        if gap < 10:
+            move(edge)
+    return rect.topLeft()
+
+
+def placement(anchor, area, count, mode, numbers):
+    """Return non-overlapping global item rects and optional scroll viewport."""
+    center = anchor.center()
+    dx = 1 if center.x() < area.center().x() else -1
+    dy = 1 if center.y() < area.center().y() else -1
+    wall = min(anchor.left()-area.left(), area.right()-anchor.right()) < 80
+    edge = min(anchor.top()-area.top(), area.bottom()-anchor.bottom()) < 80
+    if mode == 'auto':
+        mode = 'fan' if wall == edge else 'vertical' if wall else 'horizontal'
+    modes = list(dict.fromkeys((mode, 'vertical' if wall else 'horizontal', 'vertical', 'horizontal')))
+    for compact in (False, True):
+        for style in modes:
+            w, h = (154 if style in numbers and not compact else 46), 46
+            rects = []
+            if style == 'fan':
+                span = 90 if wall and edge else 180 if wall or edge else 360
+                mid = degrees(atan2(dy if edge else 0, dx if wall else 0))
+                start = -90 if span == 360 else mid - span/2 if count > 1 else mid
+                step = span / (count if span == 360 else max(1, count-1))
+                for i in range(count):
+                    angle = radians(start+i*step)
+                    item = QRect(0, 0, w, h)
+                    rx = (w/2+48) * (1.8 if span == 90 else 1.2 if span == 180 else 1)
+                    ry = 126 if span == 90 else 73
+                    item.moveCenter(center + QPoint(round(rx*cos(angle)), round(ry*sin(angle))))
+                    rects.append(item)
+            else:
+                horizontal = style == 'horizontal'
+                strip = QRect(0, 0, count*(w+6)-6 if horizontal else w, h if horizontal else count*(h+6)-6)
+                strip.moveCenter(center + (QPoint(0, dy*(40+h//2)) if horizontal else QPoint(dx*(40+w//2), 0)))
+                strip.moveTopLeft(keep_on_screen(strip, area))
+                rects = [QRect(strip.x() + (i*(w+6) if horizontal else 0),
+                               strip.y() + (0 if horizontal else i*(h+6)), w, h) for i in range(count)]
+            if all(area.contains(r) and not r.intersects(anchor)
+                   and not any(r.adjusted(-3,-3,3,3).intersects(q) for q in rects[:i])
+                   for i, r in enumerate(rects)):
+                return rects, None
+    viewport = QRect(0, 0, 70, min(count*52, area.height()))
+    viewport.moveCenter(center + QPoint(dx*76, 0))
+    viewport.moveTopLeft(keep_on_screen(viewport, area))
+    if viewport.intersects(anchor):
+        viewport = QRect(area.x(), area.y(), area.width(), area.height())
+        if dy > 0:
+            viewport.setTop(anchor.bottom()+1)
+        else:
+            viewport.setBottom(anchor.top()-1)
+    return [QRect(viewport.x(), viewport.y()+i*52, 46, 46) for i in range(count)], viewport
+
+
+class Preview(QWidget):
+    def __init__(self, orbit):
+        super().__init__(orbit, Qt.ToolTip | Qt.FramelessWindowHint | Qt.WindowTransparentForInput)
+        self.controller = orbit.controller
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.rows = []
+
+    def display(self, rows, anchor):
+        self.rows = rows
+        area = self.parentWidget().screen().availableGeometry()
+        self.resize(268, 39 + len(rows)*33)
+        rect = self.rect()
+        rect.moveCenter(anchor.center() + QPoint(0, (1 if anchor.center().y() < area.center().y() else -1)
+                                                * (40 + rect.height()//2)))
+        self.move(keep_on_screen(rect, area))
+        self.show()
+        self.update()
+
+    def paintEvent(self, event):
+        bar = self.controller.bar
+        with QPainter(self) as p:
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            p.setPen(QColor('#344055'))
+            p.setBrush(QColor('#111927'))
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(.5,.5,-.5,-.5), 14, 14)
+            p.setFont(ui_font(12))
+            p.setPen(QColor('#abbed1'))
+            p.drawText(14, 21, tr('잔량') if bar.options.quota_display == 'remaining' else tr('사용량'))
+            for i, text in enumerate(('5h', '7d')):
+                p.drawText(QRect(123+i*67, 3, 67, 27), Qt.AlignCenter, text)
+            for i, pair in enumerate(self.rows):
+                y = 30+i*33
+                p.drawPixmap(QRect(13, y+3, 23, 23), service_image(bar, pair))
+                p.setPen(QColor(COLORS[pair.provider]))
+                p.setFont(ui_font(14, True))
+                p.drawText(44, y+20, pair.label)
+                p.setPen(QColor('#f2f6ff'))
+                if pair.snapshot is None:
+                    p.setFont(ui_font(12))
+                    p.drawText(QRect(119, y, 140, 29), Qt.AlignCenter,
+                               'Cursor · ' + tr('연결 필요') if pair.provider == 'grokbot' else tr('연결 필요'))
+                else:
+                    for j, q in enumerate((pair.five, pair.week)):
+                        p.drawText(QRect(123+j*67, y, 67, 29), Qt.AlignCenter, brief(pair, q, bar.options))
+
+
+class Item(QAbstractButton):
+    def __init__(self, parent, orbit, key):
+        super().__init__(parent)
+        self.controller = orbit.controller
+        self.key = key
+        self.setCursor(Qt.PointingHandCursor)
+        self.clicked.connect(lambda: orbit.detail(key))
+        self.refresh()
+
+    def refresh(self):
+        pair = self.controller.services[self.key]
+        self.setToolTip(pair_tooltip(pair, self.controller.bar.options))
+        self.setAccessibleName(self.toolTip())
+        self.update()
+
+    def paintEvent(self, event):
+        bar = self.controller.bar
+        pair = self.controller.services[self.key]
+        panel(self, 23 if self.width() == 46 else 14)
+        with QPainter(self) as p:
+            paint_pair(p, QRectF(4, 4, 38, 38), pair, bar)
+            if self.width() > 46:
+                p.setFont(ui_font(12, True))
+                p.drawText(47, 18, pair.label)
+                p.setFont(ui_font(12))
+                p.drawText(47, 35, '  '.join(brief(pair, q, bar.options) for q in (pair.five, pair.week)))
+            if self.underMouse() or self.hasFocus():
+                p.setRenderHint(QPainter.Antialiasing)
+                p.setPen(QPen(QColor(COLORS[self.key]), 2))
+                r = 22 if self.width() == 46 else 13
+                p.drawRoundedRect(self.rect().adjusted(1,1,-1,-1), r, r)
+
+
+class Expansion(QWidget):
+    def __init__(self, orbit):
+        super().__init__(orbit, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        options = orbit.controller.bar.options
+        keys = orbit.keys()
+        anchor = orbit.geometry()
+        rects, viewport = placement(anchor, orbit.screen().availableGeometry(), len(keys),
+                                    options.orbit_layout, options.orbit_numbers)
+        bounds = QRect(anchor)
+        for rect in ([viewport] if viewport else rects):
+            bounds = bounds.united(rect)
+        self.setGeometry(bounds)
+        self.anchor = anchor.translated(-bounds.topLeft())
+        parent = self
+        origin = bounds.topLeft()
+        if viewport:
+            scroll = QScrollArea(self)
+            scroll.setGeometry(viewport.translated(-origin))
+            parent = QWidget()
+            parent.setFixedSize(46, 52*len(keys))
+            scroll.setWidget(parent)
+            origin = viewport.topLeft()
+        for key, rect in zip(keys, rects, strict=True):
+            Item(parent, orbit, key).setGeometry(rect.translated(-origin))
+
+    def paintEvent(self, event):
+        with QPainter(self) as painter:
+            painter.drawPixmap(self.anchor, self.parentWidget().grab())
+
+    def hideEvent(self, event):
+        self.parentWidget().expansion = None
+        self.deleteLater()
+
+    def mousePressEvent(self, event):
+        self.close()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape:
+            self.close()
+        else:
+            super().keyPressEvent(event)
+
+
+class Orbit(QWidget):
+    def __init__(self, controller):
+        super().__init__(controller.bar, Qt.Tool | Qt.FramelessWindowHint |
+                         Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint)
+        self.controller = controller
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setFixedSize(60, 60)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAccessibleName('UsageDesk')
+        self.logo = QPixmap(str(Path(__file__).parent / 'assets/orbit.png'))
+        self.preview = Preview(self)
+        self.expansion = self.press = self.zone = None
+        self.timer = QTimer(self, singleShot=True)
+        self.timer.timeout.connect(self.show_preview)
+
+    def keys(self):
+        opts = self.controller.bar.options
+        return [k for k in opts.orbit_order if k in opts.orbit_services]
+
+    def restore(self):
+        self.collapse()
+        settings = self.controller.bar.store.settings
+        screen = next((s for s in QApplication.screens() if screen_id(s) == settings.value('orbit_screen')),
+                      QApplication.primaryScreen())
+        if not screen:
+            return
+        area = screen.availableGeometry()
+        offset = settings.value('orbit_offset')
+        point = area.topLeft() + offset if isinstance(offset, QPoint) else area.bottomRight() - QPoint(83, 83)
+        self.move(position(point, area))
+
+    def refresh(self):
+        self.update()
+        if self.expansion:
+            self.expansion.update()
+            for item in self.expansion.findChildren(Item):
+                item.refresh()
+        if self.preview.isVisible():
+            self.show_preview()
+
+    def paintEvent(self, event):
+        bar = self.controller.bar
+        with QPainter(self) as p:
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            p.scale(.6, .6)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor('#0b1426'))
+            p.drawEllipse(QRectF(0, 0, 100, 100))
+            p.drawPixmap(QRect(20,20,60,60), self.logo)
+            for i, key in enumerate(bar.options.orbit_order):
+                if key not in bar.options.orbit_services:
+                    continue
+                pair = self.controller.services[key]
+                for radius, quota in ((43, pair.week), (34.6, pair.five)):
+                    if quota is None and (pair.snapshot or (key == 'grokbot' and radius < 40)):
+                        continue
+                    rect = QRectF(50-radius, 50-radius, radius*2, radius*2)
+                    start = (130-i*90)*16
+                    color = QColor(COLORS[key])
+                    color.setAlpha(66)
+                    p.setPen(QPen(color, 7, Qt.SolidLine, Qt.FlatCap))
+                    p.drawArc(rect, start, -80*16)
+                    amount = value(pair, quota, bar.options)
+                    if amount is not None:
+                        color.setAlpha(255)
+                        p.setPen(QPen(color, 7, Qt.SolidLine, Qt.FlatCap))
+                        p.drawArc(rect, start, -round(80*16*min(100,max(0,amount))/100))
+
+    def show_preview(self):
+        if self.zone is None or self.expansion or self.press is not None or not self.controller.bar.options.orbit_hover:
+            self.preview.hide()
+            return
+        rows = [self.controller.services[k] for k in self.keys() if self.zone in ('all', k)]
+        if rows:
+            self.preview.display(rows, self.geometry())
+
+    def enterEvent(self, event):
+        self.mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        self.zone = None
+        self.timer.stop()
+        self.preview.hide()
+
+    def mouseMoveEvent(self, event):
+        point = event.globalPosition().toPoint()
+        if self.press is not None:
+            if not self.dragging and (point-self.press).manhattanLength() < QApplication.startDragDistance():
+                return
+            self.dragging = True
+            screen = QApplication.screenAt(point) or self.screen()
+            self.move(position(point-self.offset, screen.availableGeometry()))
+            return
+        x, y = event.position().x()-30, event.position().y()-30
+        key = self.controller.bar.options.orbit_order[int((degrees(atan2(y,x))+135)%360//90)]
+        zone = key if hypot(x,y) >= 18 and key in self.keys() else 'all'
+        if zone != self.zone:
+            self.zone = zone
+            self.timer.start(130 if self.preview.isVisible() else 350)
+
+    def mousePressEvent(self, event):
+        self.leaveEvent(event)
+        if event.button() == Qt.RightButton:
+            self.controller.bar.settings_dialog()
+        elif event.button() == Qt.LeftButton:
+            self.press = event.globalPosition().toPoint()
+            self.offset = event.position().toPoint()
+            self.dragging = False
+
+    def mouseReleaseEvent(self, event):
+        if self.press is None or event.button() != Qt.LeftButton:
+            return
+        self.press = None
+        if self.dragging:
+            store = self.controller.bar.store
+            screen = QApplication.screenAt(self.geometry().center()) or self.screen()
+            store.settings.setValue('orbit_screen', screen_id(screen))
+            store.settings.setValue('orbit_offset', self.pos()-screen.availableGeometry().topLeft())
+            try:
+                store.sync()
+            except OSError:
+                self.controller.bar.owner.statusBar().showMessage(tr('표시 설정을 저장할 수 없습니다.'))
+        elif self.expansion:
+            self.collapse()
+        elif self.keys():
+            self.expansion = Expansion(self)
+            self.expansion.show()
+        else:
+            self.controller.bar.settings_dialog()
+
+    def detail(self, key):
+        self.collapse()
+        self.controller.show_popup('service:'+key, QCursor.pos())
+
+    def collapse(self):
+        self.leaveEvent(None)
+        if self.expansion:
+            self.expansion.close()
+
+    def hideEvent(self, event):
+        self.collapse()

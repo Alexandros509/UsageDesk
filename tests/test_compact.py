@@ -94,11 +94,15 @@ def test_display_editor_exposes_all_modes_and_preserves_previous_placement(windo
     widget, app = window
     dialog = DisplayDialog(None, DisplayOptions(placement='bottom'), widget.usage.snapshots)
     try:
-        for mode in ('classic', 'mini', 'capsule', 'tray', 'taskbar'):
+        for mode in ('classic', 'mini', 'capsule', 'tray', 'taskbar', 'orbit'):
             dialog.surface_mode.setCurrentIndex(dialog.surface_mode.findData(mode))
             result = dialog.value()
             assert result.surface_mode == mode and result.placement == 'bottom'
             assert result.tray_mode == (mode == 'tray')
+        dialog.slots[0].setCurrentIndex(1)
+        assert dialog.value().orbit_order == ('codex', 'claude', 'antigravity', 'grokbot')
+        dialog.taskbar_enabled.setChecked(True)
+        assert dialog.value().taskbar_enabled
     finally:
         dialog.deleteLater()
         app.processEvents()
@@ -189,3 +193,73 @@ def test_saved_tray_mode_keeps_a_visible_recovery_window_when_tray_is_unavailabl
     widget.bar.show_bar()
     app.processEvents()
     assert widget.isVisible() and widget.tabs.currentIndex() == 0
+
+
+def test_orbit_placement():
+    from PySide6.QtCore import QRect
+
+    from usagedesk.orbit import placement
+    area = QRect(-1500, -300, 1440, 900)
+    for x in (-1500, -800, -120):
+        for y in (-300, 100, 540):
+            anchor = QRect(x, y, 60, 60)
+            for mode in ('auto', 'fan', 'horizontal', 'vertical'):
+                for numbers in (('horizontal', 'vertical'), ('fan',)):
+                    rects, scroll = placement(anchor, area, 4, mode, numbers)
+                    assert not scroll and len(rects) == 4
+                    for i, rect in enumerate(rects):
+                        assert area.contains(rect) and not rect.intersects(anchor)
+                        assert not any(rect.intersects(other) for other in rects[:i])
+
+
+def test_orbit_and_taskbar(window):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from usagedesk.orbit import Item
+    from usagedesk.thumbnail import preview
+    widget, app = window
+    bar = widget.bar
+    options = replace(bar.options, surface_mode='orbit', taskbar_enabled=True,
+                      taskbar_services=('codex', 'grokbot'), orbit_numbers=())
+    assert bar.apply_options(options)
+    app.processEvents()
+    assert bar.store.load() == options
+    surface = bar.compact
+    orbit = surface.orbit
+    assert orbit.isVisible() and set(surface.windows) == {'codex', 'grokbot'}
+    assert orbit.grab().toImage().pixelColor(0, 0).alpha() == 0
+    assert not preview(surface.services['codex'], surface).isNull()
+    orbit.zone = 'all'
+    orbit.show_preview()
+    assert len(orbit.preview.rows) == 4
+    orbit.zone = 'grokbot'
+    orbit.show_preview()
+    assert len(orbit.preview.rows) == 1 and 'Cursor' in orbit.preview.rows[0].status
+    QTest.mouseClick(orbit, Qt.LeftButton)
+    app.processEvents()
+    assert len(orbit.expansion.findChildren(Item)) == 4
+    QTest.keyClick(orbit.expansion, Qt.Key_Escape)
+    assert orbit.expansion is None
+    QTest.mouseClick(orbit, Qt.LeftButton)
+    QTest.mouseClick(orbit.expansion.findChildren(Item)[0], Qt.LeftButton)
+    assert surface.popup.key == 'service:claude'
+    bar.tray_only()
+    assert not orbit.isVisible() and not surface.windows
+    bar.restore_bar()
+    assert orbit.isVisible() and surface.windows
+    assert bar.apply_options(replace(options, surface_mode='classic'))
+    assert not orbit.isVisible() and surface.windows
+
+
+def test_orbit_cursor_only(window):
+    from usagedesk.compact import service_pairs
+    widget, _ = window
+    pane = widget.usage
+    pane.snapshots['grok'] = pane.snapshots['claude']
+    assert service_pairs(pane)['grokbot'].week is None
+    pane.snapshots['grokbot'] = pane.snapshots['codex']
+    grok = service_pairs(pane)['grokbot']
+    assert grok.label == 'Grok' and not grok.five and grok.week
+    pane.errors['grokbot'] = 'AUTH_REQUIRED'
+    assert not service_pairs(pane)['grokbot'].week

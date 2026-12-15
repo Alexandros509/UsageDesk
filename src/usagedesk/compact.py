@@ -32,7 +32,8 @@ from .i18n import tr
 from .monitors import screen_id
 from .shapes import paint_double_gauge
 
-BAR_MODES = ('classic', 'mini', 'capsule', 'tray', 'taskbar')
+SERVICES = {'claude': 'Claude', 'codex': 'Codex', 'antigravity': 'Gemini', 'grokbot': 'Grok'}
+BAR_MODES = ('orbit', 'classic', 'mini', 'capsule', 'tray', 'taskbar')
 
 
 def ui_font(size, bold=False):
@@ -144,6 +145,30 @@ def pair_quotas(provider, snapshot, limits, status=''):
     return result
 
 
+def service_pairs(pane):
+    """Independent of classic bar filtering. Never substitute CLI data for Cursor."""
+    result = {}
+    for provider, label in SERVICES.items():
+        snapshot = pane.snapshots.get(provider)
+        status = pane.cards[provider][0].text() if provider in pane.cards else ''
+        if provider == 'grokbot' and (snapshot is None or pane.errors.get(provider) in {
+                'AUTH_REQUIRED', 'LOCAL_AUTH_MISSING', 'INVALID_SESSION', 'STORAGE_ERROR'}):
+            snapshot = None
+            status = tr('사용량에서 Cursor를 다시 연결하세요.')
+        limits = snapshot.limits if snapshot else []
+        if provider == 'antigravity':
+            limits = [q for q in limits if q.label.split(' · ')[0].casefold() == 'gemini']
+        pair = pair_quotas(provider, snapshot, limits, status)[0]
+        if provider == 'grokbot':
+            pair = replace(pair, five=None, extras=())
+        result[provider] = replace(pair, key='service:' + provider, label=label)
+    return result
+
+
+def service_image(bar, pair):
+    return bar.service_images['grok' if pair.key == 'service:grokbot' else pair.provider]
+
+
 def value(pair, quota, options):
     return None if quota is None else display_percent(quota, options, provider=pair.provider, snapshot=pair.snapshot)
 
@@ -184,7 +209,7 @@ def paint_pair(painter, rect, pair, bar):
         painter, QRectF(rect), value(pair, pair.five, bar.options), value(pair, pair.week, bar.options),
         five_present=pair.five is not None, week_present=pair.week is not None,
         five_color=color(pair.five, '#63d9bc'), week_color=color(pair.week, '#a3b8f5'),
-        track_color=border, image=bar.service_images[pair.provider],
+        track_color=border, image=service_image(bar, pair),
     )
     painter.setPen(foreground)
 
@@ -365,6 +390,8 @@ class QuotaPopup(QWidget):
 
     def refresh(self):
         pairs = self.controller.pairs
+        if self.key and self.key.startswith('service:'):
+            pairs = list(self.controller.services.values())
         if self.key:
             selected = [p for p in pairs if p.key == self.key]
             if selected:
@@ -518,9 +545,13 @@ class ServiceWindow(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.addWidget(self.scroll)
         self.disposing = False
+        self.thumbnail = None
+        self.first = None
         if QApplication.platformName() == 'windows':
             try:
                 set_taskbar_identity(int(self.winId()), provider)
+                from .thumbnail import Thumbnail
+                self.thumbnail = Thumbnail(int(self.winId()))
             except Exception:
                 self.disposing = True
                 self.close()
@@ -530,10 +561,18 @@ class ServiceWindow(QWidget):
     def refresh(self, pairs):
         self.content.refresh(pairs, details=True)
         self.setWindowIcon(self.controller.icon(pairs[0]))
-        first = pairs[0]
-        self.setWindowTitle(f'UsageDesk · {PROVIDER_NAMES[self.provider]} · '
+        self.first = first = pairs[0]
+        if self.thumbnail:
+            self.thumbnail.invalidate()
+        self.setWindowTitle(f'UsageDesk · {first.label} · '
                             f'5h {percent(first, first.five, self.controller.bar.options)} / '
                             f'7d {percent(first, first.week, self.controller.bar.options)}')
+
+    def nativeEvent(self, event_type, message):
+        if (getattr(self, 'thumbnail', None) and self.first
+                and self.thumbnail.handle(message, self.first, self.controller)):
+            return True, 0
+        return super().nativeEvent(event_type, message)
 
     def closeEvent(self, event):
         if self.disposing or getattr(self.controller.bar.owner, 'quitting', False):
@@ -548,6 +587,8 @@ class CompactSurfaces(QObject):
         super().__init__(bar)
         self.bar, self.select_limits = bar, select_limits
         self.pairs = []
+        self.orbit = None
+        self.services = {}
         self.ribbon = None
         self.popup = None
         self.windows = {}
@@ -607,7 +648,8 @@ class CompactSurfaces(QObject):
         if getattr(self.bar.owner, 'quitting', False):
             return
         self.pairs = self.collect()
-        signature = (repr(self.pairs), self.bar.options, int(datetime.now(UTC).timestamp()) // 60,
+        self.services = service_pairs(self.bar.pane)
+        signature = (repr(self.pairs), repr(self.services), self.bar.options, int(datetime.now(UTC).timestamp()) // 60,
                      bool(getattr(self.bar.owner, 'tray', None)))
         if signature == self.last_signature:
             return
@@ -637,7 +679,12 @@ class CompactSurfaces(QObject):
             else:
                 tray.setIcon(self.bar.owner.windowIcon())
                 tray.setToolTip(tr('UsageDesk · 클릭하여 사용량 확인'))
-        if mode == 'taskbar':
+        if self.orbit:
+            if mode != 'orbit':
+                self.orbit.hide()
+            else:
+                self.orbit.refresh()
+        if mode == 'taskbar' or self.bar.options.taskbar_enabled:
             self.sync_taskbar()
             if self.taskbar_error and tray:
                 tray.setToolTip(tr('작업 표시줄 버튼을 만들 수 없습니다. 트레이 메뉴에서 표시 방식을 바꿔 주세요.'))
@@ -655,6 +702,15 @@ class CompactSurfaces(QObject):
             if not getattr(self.bar.owner, 'tray_available', True) and not self.windows:
                 self.bar.owner.open_tab(0)
             return
+        if mode == 'orbit':
+            from .orbit import Orbit
+            self.bar.hide()
+            if self.orbit is None:
+                self.orbit = Orbit(self)
+            self.orbit.collapse()
+            self.orbit.restore()
+            self.orbit.show()
+            self.orbit.raise_()
         if mode in ('mini', 'capsule'):
             self.bar.hide()
             if self.ribbon is None:
@@ -706,8 +762,12 @@ class CompactSurfaces(QObject):
 
     def sync_taskbar(self):
         by_provider = {}
-        for pair in self.pairs:
-            by_provider.setdefault(pair.provider, []).append(pair)
+        selected = self.bar.options.taskbar_services
+        for provider, pair in self.services.items():
+            connected = (provider in self.bar.pane.snapshots or
+                         getattr(self.bar.pane.sessions.get(provider), 'tokens', None) is not None)
+            if provider in selected or ('auto' in selected and connected):
+                by_provider[provider] = [pair]
         for provider in list(self.windows):
             if provider not in by_provider:
                 self.dispose_window(provider)
@@ -746,7 +806,7 @@ class CompactSurfaces(QObject):
 
     def shutdown(self, *_):
         self.close_taskbar()
-        for widget in (self.ribbon, self.popup):
+        for widget in (self.ribbon, self.popup, self.orbit):
             if widget is not None:
                 try:
                     widget.hide()

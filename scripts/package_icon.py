@@ -1,39 +1,58 @@
-"""Package the transparent imagegen master into Windows ICO, using artifact Python/Pillow."""
-
-import shutil
-import sys
+"""Generate the UsageDesk dial in both styles and package multi-size Windows icons."""
+import struct
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PySide6.QtCore import QBuffer, QIODevice, Qt
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtSvg import QSvgRenderer
 
-root = Path(__file__).resolve().parents[1]
-assets = root / "src" / "usagedesk" / "assets"
-source = Path(sys.argv[1])
-master = Image.open(source).convert("RGBA")
-assert master.width == master.height, "Icon master must be square"
-assert master.getchannel("A").getextrema() == (0, 255), "Actual transparent master required"
-shutil.copyfile(source, assets / "usagedesk-icon.png")
-sizes = [(n, n) for n in (16, 24, 32, 48, 64, 128, 256)]
-destination = assets / "usagedesk.ico"
-master.save(destination, format="ICO", sizes=sizes)
-with Image.open(destination) as icon:
-    assert icon.ico.sizes() == set(sizes)
+assets = Path(__file__).resolve().parents[1] / "src/usagedesk/assets"
+
+
+def render(floating):
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <defs>
+    <linearGradient id="mint" x2=".36" y2="1"><stop stop-color="#96ffec"/>
+    <stop offset="1" stop-color="#009fad"/></linearGradient>
+    <linearGradient id="ink" x2=".36" y2="1"><stop stop-color="#354867"/>
+    <stop offset="1" stop-color="#0a142b"/></linearGradient>
+    </defs>
+    <circle cx="50" cy="50" r="49" fill="url(#mint)"/>
+    <circle cx="50" cy="50" r="{49 if floating else 44}" fill="url(#ink)"/>
+    <g fill="none" stroke-width="10" stroke-linecap="round">
+    <path d="M19 62A33 33 0 1 1 81 62" stroke="#526886"/>
+    <path d="M19 62A33 33 0 0 1 60 19" stroke="url(#mint)"/>
+    <path d="M73 27L77 32" stroke="#ffad54" stroke-width="9"/></g>
+    <path d="M42 49L80 27 55 60Z" fill="#f7fcff"/>
+    <circle cx="49" cy="54" r="9" fill="#f7fcff"/>
+    <circle cx="49" cy="54" r="4" fill="#102039"/>
+    <rect x="34" y="72" width="32" height="7" rx="3.5" fill="#65ead7"/></svg>"""
+    image = QImage(1024, 1024, QImage.Format_ARGB32_Premultiplied)
+    image.fill(Qt.transparent)
+    painter = QPainter(image)
+    QSvgRenderer(svg.encode()).render(painter)
+    painter.end()
+    return image
+
+
+def main():
+    icon = render(False)
+    for image, name in [(icon, "usagedesk-icon"), (render(True), "orbit")]:
+        if not image.scaledToWidth(512, Qt.SmoothTransformation).save(str(assets / (name + ".png"))):
+            raise OSError(name)
+    sizes = (16, 24, 32, 48, 64, 128, 256)
+    directory = struct.pack("<HHH", 0, 1, len(sizes))
+    frames = bytearray()
     for size in sizes:
-        frame = icon.ico.getimage(size)
-        assert frame.size == size
-        assert frame.convert("RGBA").getpixel((0, 0))[3] == 0
-    sheet = Image.new("RGB", (760, 350), "white")
-    draw = ImageDraw.Draw(sheet)
-    draw.rectangle((0, 175, 760, 350), fill="#20242c")
-    x = 16
-    for size in sizes:
-        n = size[0]
-        frame = icon.ico.getimage(size).convert("RGBA")
-        if n == 256:
-            frame = frame.resize((128, 128), Image.Resampling.LANCZOS)
-        for y, color in ((5, "#20242c"), (180, "white")):
-            draw.text((x, y), f"{n}px" + (" (50%)" if n == 256 else ""), fill=color)
-            sheet.paste(frame, (x, y + 22), frame)
-        x += frame.width + 20
-    sheet.save(root / ".test-data" / "icon-size-preview.png")
-print("ICO verified:", sorted(sizes))
+        buffer = QBuffer()
+        buffer.open(QIODevice.WriteOnly)
+        if not icon.scaledToWidth(size, Qt.SmoothTransformation).save(buffer, "PNG"):
+            raise OSError(size)
+        directory += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32,
+                                 buffer.size(), 6 + 16 * len(sizes) + len(frames))
+        frames.extend(bytes(buffer.data()))
+    (assets / "usagedesk.ico").write_bytes(directory + frames)
+
+
+if __name__ == "__main__":
+    main()

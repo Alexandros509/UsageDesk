@@ -12,11 +12,12 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 name = sys.argv[1] if len(sys.argv) > 1 else "UsageDesk"
 version = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 executable = Path("dist") / version / name / f"{name}.exe"
-for mode in ("classic", "mini", "capsule", "tray", "taskbar"):
+for mode in ("classic", "mini", "capsule", "tray", "taskbar", "orbit"):
     data = Path(".test-data") / f"package-{mode}-{uuid4().hex}"
     data.mkdir(parents=True)
     (data / "display.ini").write_text(
-        f"[General]\nsurface_mode={mode}\ntray_mode={'true' if mode == 'tray' else 'false'}\n",
+        f"[General]\nsurface_mode={mode}\ntray_mode={'true' if mode == 'tray' else 'false'}\n"
+        + ("taskbar_enabled=true\ntaskbar_services=claude, codex\n" if mode == "orbit" else ""),
         encoding="utf-8",
     )
     process = subprocess.Popen(

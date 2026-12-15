@@ -40,8 +40,7 @@ from .cpu import CpuMonitor
 from .data_settings_ui import DataSettingsPage
 from .diagnostics import DiagnosticsPage
 from .formatting import PROVIDER_NAMES, STATUS_PAGE_URLS
-from .hotkeys import ACTIONS as HOTKEY_ACTIONS
-from .hotkeys import HotkeyPage, Hotkeys
+from .hotkeys import HotkeyPage, Hotkeys, default_hotkeys
 from .i18n import tr
 from .language_ui import LanguagePage
 from .launcher import (
@@ -81,9 +80,15 @@ class EntryDialog(QDialog):
         self.kind = QComboBox()
         self.kind.addItem(tr("파일"), "file")
         self.kind.addItem(tr("웹 링크"), "web")
-        self.kind.setCurrentIndex(1 if web else 0)
+        self.kind.addItem(tr("폴더"), "folder")
+        folder = entry.is_folder if entry else bool(path and not web and Path(path).is_dir())
+        self.kind.setCurrentIndex(2 if folder else 1 if web else 0)
+        self.folder = QLineEdit(target if folder else "")
+        self.folder_row = self.path_row(self.folder, self.choose_folder)
         self.name = QLineEdit(entry.name if entry else "" if web else Path(path).stem)
-        self.script = QLineEdit("" if web else target)
+        if folder and not entry:
+            self.name.setText(Path(path).name or path)
+        self.script = QLineEdit("" if web or folder else target)
         self.url = QLineEdit(target if web else "")
         self.url.setPlaceholderText("https://example.com")
         self.cwd = QLineEdit(
@@ -113,6 +118,7 @@ class EntryDialog(QDialog):
         self.script_row = self.path_row(self.script, self.choose_script)
         self.cwd_row = self.path_row(self.cwd, self.choose_directory)
         form.addRow(tr("프로그램 / 파일"), self.script_row)
+        form.addRow(tr("폴더"), self.folder_row)
         form.addRow(tr("링크 주소"), self.url)
         form.addRow(tr("작업 폴더"), self.cwd_row)
         form.addRow(tr("인수"), self.args)
@@ -144,13 +150,16 @@ class EntryDialog(QDialog):
 
     def update_kind(self):
         web = self.kind.currentData() == "web"
+        folder = self.kind.currentData() == "folder"
+        self.form.setRowVisible(self.folder_row, folder)
         for widget in (self.script_row, self.cwd_row, self.args, self.mode, self.multiple):
-            self.form.setRowVisible(widget, not web)
+            self.form.setRowVisible(widget, not web and not folder)
         self.form.setRowVisible(self.url, web)
         self.note.setText(
             tr("웹 링크는 기본 브라우저로 엽니다. 등록만으로 열리지 않으며, 링크별 CPU와 실행 상태는 추적하지 않습니다.")
             if web
-            else self.file_note
+            else tr("실행하면 파일 탐색기에서 폴더를 엽니다. 폴더별 CPU와 실행 상태는 추적하지 않습니다.")
+            if folder else self.file_note
         )
         self.update_modes()
 
@@ -187,6 +196,13 @@ class EntryDialog(QDialog):
         row.addWidget(button)
         return widget
 
+    def choose_folder(self):
+        path = QFileDialog.getExistingDirectory(self, tr("폴더 선택"), self.folder.text())
+        if path:
+            self.folder.setText(str(Path(path)))
+            if not self.name.text():
+                self.name.setText(Path(path).name or path)
+
     def choose_script(self):
         path, _ = QFileDialog.getOpenFileName(
             self, tr("프로그램 또는 파일 선택"), "", FILE_FILTER
@@ -217,6 +233,14 @@ class EntryDialog(QDialog):
             favorite=self.favorite.isChecked(),
             allow_multiple=self.multiple.isChecked() if not web else False,
         )
+        fields['is_folder'] = self.kind.currentData() == 'folder'
+        if fields['is_folder']:
+            folder = self.folder.text()
+            if not folder:
+                raise ValueError(tr("폴더를 선택하세요."))
+            folder = str(Path(folder))
+            fields.update(script_path=folder, working_directory=folder, arguments=(),
+                          console_mode="close_on_exit", allow_multiple=False)
         value = replace(self.entry, **fields) if self.entry else LauncherEntry(**fields)
         value.validate()
         return value
@@ -339,9 +363,22 @@ class MainWindow(QMainWindow):
         self._nav_group.setExclusive(True)
         self._nav_buttons: dict[int, QPushButton] = {}
 
+        self._nav_sections = {}
+
         def _add_nav_section(title_text: str, items: list[tuple[int, str]]) -> None:
-            sec = QLabel(title_text)
+            sec = QPushButton()
             sec.setObjectName("navSectionLabel")
+            sec.setCheckable(True)
+            sec.setChecked(True)
+            sec.setCursor(Qt.PointingHandCursor)
+            sec.setAccessibleName(title_text)
+
+            def show_section(expanded):
+                sec.setText(("▾  " if expanded else "▸  ") + title_text)
+                for index, _ in items:
+                    self._nav_buttons[index].setVisible(expanded)
+
+            sec.toggled.connect(show_section)
             side_layout.addWidget(sec)
             for tab_idx, label_text in items:
                 btn = QPushButton(label_text)
@@ -352,19 +389,13 @@ class MainWindow(QMainWindow):
                 btn.clicked.connect(lambda checked=False, idx=tab_idx: self.tabs.setCurrentIndex(idx))
                 self._nav_group.addButton(btn, tab_idx)
                 self._nav_buttons[tab_idx] = btn
+                self._nav_sections[tab_idx] = sec
                 side_layout.addWidget(btn)
+            show_section(True)
 
-        _add_nav_section(tr("모니터"), [(0, tr("사용량")), (1, tr("내 프로그램"))])
-        _add_nav_section(
-            tr("설정"),
-            [
-                (4, tr("바 표시")),
-                (5, tr("데이터·알림")),
-                (2, tr("단축키 설정")),
-                (3, tr("일반 설정")),
-            ],
-        )
-        _add_nav_section(tr("도구"), [(6, tr("연결 진단"))])
+        _add_nav_section(tr("사용량 관리"), [(0, tr("사용량")), (5, tr("데이터·알림")), (6, tr("연결 진단"))])
+        _add_nav_section(tr("화면과 실행"), [(4, tr("바 표시")), (1, tr("내 프로그램"))])
+        _add_nav_section(tr("환경 설정"), [(2, tr("단축키 설정")), (3, tr("일반 설정"))])
         side_layout.addStretch()
 
         self._bar_restore_btn = QPushButton(tr("사용량 바 표시"))
@@ -408,7 +439,7 @@ class MainWindow(QMainWindow):
             ),
             1: (
                 tr("내 프로그램"),
-                tr("자주 여는 프로그램, 스크립트, 문서, 웹 링크를 등록하고 바로 실행합니다."),
+                tr("프로그램, 파일, 폴더, 웹 링크를 등록하고 바로 엽니다."),
             ),
             2: (
                 tr("단축키 설정"),
@@ -443,7 +474,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(24, 18, 24, 24)
         layout.setSpacing(12)
         self.banner = QLabel(
-            tr("프로그램·HTML·문서·미디어 파일을 등록하거나 끌어 놓으세요. 등록만으로 열리지 않습니다.")
+            tr("파일·폴더를 끌어 놓거나 추가에서 웹 링크를 등록하세요. 등록만으로 열리지 않습니다.")
         )
         self.banner.setProperty("muted", True)
         self.banner.setWordWrap(True)
@@ -570,7 +601,7 @@ class MainWindow(QMainWindow):
         self.bar.refresh()
         self.render()
 
-    def reset_all_defaults(self) -> None:
+    def reset_all_defaults(self) -> str:
         # Preserve connected accounts and registered programs; reset display, data, alerts, hotkeys.
         self.bar.apply_options(DisplayOptions())
         default_prefs = AppPreferences(
@@ -584,14 +615,20 @@ class MainWindow(QMainWindow):
             pass
         self.usage.notifications.reset_defaults()
         self.usage.set_preferences(default_prefs)
+        hotkey_error = ""
         try:
-            self.hotkeys.apply({"enabled": False, "keys": dict.fromkeys(HOTKEY_ACTIONS, "")})
-        except (OSError, ValueError):
-            pass
+            self.hotkeys.apply(default_hotkeys())
+            self.hotkey_page.load_recommended()
+        except (OSError, ValueError) as exc:
+            hotkey_error = str(exc)
+            self.hotkey_page.status.setText(hotkey_error)
         self.reset_display_editor()
         self.data_page.load_from_owner()
         self.render()
+        if hotkey_error:
+            return hotkey_error
         AppLog.event("Settings", "Reset display, data, notification, and hotkey settings to defaults")
+        return ""
 
     def open_onboarding(self) -> None:
         dialog = WelcomeDialog(self, self)
@@ -649,6 +686,7 @@ class MainWindow(QMainWindow):
             mode = (
                 tr("기본 브라우저로 열기")
                 if is_web_link(entry.script_path)
+                else tr("파일 탐색기에서 열기") if entry.is_folder
                 else MODES[entry.console_mode]
             )
             item = QListWidgetItem(
@@ -657,7 +695,7 @@ class MainWindow(QMainWindow):
             item.setData(Qt.UserRole, entry.id)
             item.setToolTip(
                 entry.script_path
-                if is_web_link(entry.script_path)
+                if entry.is_folder or is_web_link(entry.script_path)
                 else tr("{p0}\n작업 폴더: {p1}", p0=entry.script_path, p1=entry.working_directory)
             )
             self.list.addItem(item)
@@ -823,7 +861,10 @@ class MainWindow(QMainWindow):
 
     def open_folder(self):
         if (entry := self.selected()) and not is_web_link(entry.script_path):
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(entry.script_path).parent)))
+            if entry.is_folder:
+                self.run_selected()
+            else:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(entry.script_path).parent)))
 
     def update_folder_button(self, *_):
         selected = self.selected()
@@ -892,7 +933,7 @@ class MainWindow(QMainWindow):
             self.cpu_monitor = CpuMonitor()
         roots = {}
         for entry in entries:
-            if uses_file_association(entry.script_path):
+            if entry.is_folder or uses_file_association(entry.script_path):
                 roots[entry.id] = None
             else:
                 roots[entry.id] = {
@@ -975,6 +1016,8 @@ class MainWindow(QMainWindow):
         self.display_layout.addWidget(self.display_editor)
 
     def _sync_nav_header(self, index: int) -> None:
+        if index in self._nav_sections:
+            self._nav_sections[index].setChecked(True)
         btn = self._nav_buttons.get(index)
         if btn is not None and not btn.isChecked():
             btn.setChecked(True)
@@ -1038,7 +1081,7 @@ class MainWindow(QMainWindow):
             not self.store.blocked
             and len(urls) == 1
             and urls[0].isLocalFile()
-            and Path(urls[0].toLocalFile()).is_file()
+            and (Path(urls[0].toLocalFile()).is_file() or Path(urls[0].toLocalFile()).is_dir())
         ):
             event.acceptProposedAction()
 
@@ -1048,6 +1091,6 @@ class MainWindow(QMainWindow):
             not self.store.blocked
             and len(urls) == 1
             and urls[0].isLocalFile()
-            and Path(urls[0].toLocalFile()).is_file()
+            and (Path(urls[0].toLocalFile()).is_file() or Path(urls[0].toLocalFile()).is_dir())
         ):
             self.add(path=str(Path(urls[0].toLocalFile())))

@@ -12,10 +12,10 @@
 *An independent Windows desktop utility that tracks real-time quotas and reset timers for Claude, Codex, Grok, Grok Bot, and Antigravity with shape-coded gauges and pace graphs — while launching your favorite apps, documents, and web links from the same bar.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.1.0a31%20(Alpha)-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-0.1.0a34%20(Alpha)-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20523%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20533%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -74,6 +74,8 @@
 
 ---
 
+[Changelog](CHANGELOG.md)
+
 ## 📌 Background, Comparison & Fit Check
 
 Working across Claude, Codex, Grok, Grok Bot, and Antigravity means constantly opening separate browser tabs just to check when five-hour or weekly quotas run out and reset. **UsageDesk** eliminates that context switching and keeps everything visible in one compact Windows bar.
@@ -82,6 +84,7 @@ Working across Claude, Codex, Grok, Grok Bot, and Antigravity means constantly o
 - **Instant visual clarity**: Shape-coded gauges (5h circle, 7d dashed circle, model rounded square, Extra Usage chamfered square with currency spend, Codex credits hexagon), 3-tier usage-based severity colors, 1-click spring-animated used/remaining toggle, and a weekly Pace Graph.
 - **Built-in refresh & auth resilience**: Adaptive Smart Refresh (`1m → 3m → 5m → 10m`), post-reset verification polls (`+1s / +10s / +30s`), Windows sleep-wake recovery refresh, `Retry-After`-aware exponential backoff, and race-safe OAuth token rotation.
 - **Quota bar + desktop launcher in one**: Pin EXE/BAT/Python scripts, HTML pages, PDFs, documents, and web links next to your gauges, with floating / top- or bottom-docked AppBar / tray-only placement and multi-monitor restore.
+- **Floating button** is available in bar settings. Assign the four positions and choose taskbar services independently. Hover the center for all services or an arc for one. Click to expand and press Esc to close. Gemini uses the Gemini pool in Antigravity. Grok uses only the Cursor weekly limit.
 - **Space-saving display modes**: Choose Mini dock, Single tray icon, Focus capsule, or Taskbar button per service under **Bar display → Display mode**. Double rings show inner 5h and outer segmented weekly quotas; unavailable periods remain `—`. Drag the mini bar, collapse it with the tray icon, or cycle capsule services with the right arrow. Clicking the tray opens all quotas. Taskbar mode creates one window button with a live ring icon per service; clicking opens its details. Windows controls button spacing, and these runtime windows cannot be pinned separately. Program shortcuts and CPU sections remain available in the classic full bar.
 
 ### How does UsageDesk compare?
@@ -232,7 +235,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # Windows DPAPI secret vault & atomic config storage
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows desktop integration
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # 523 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
+├── tests/                   # 533 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, third-party license texts
 └── .github/workflows/       # Windows CI (version sync check · Ruff · pytest)
@@ -247,7 +250,7 @@ UsageDesk/
 | **`httpx`** | Direct HTTPS provider queries with timeout control, `Retry-After`, and Cloudflare detection |
 | **Windows DPAPI & Win32 (`pywin32`)** | Current-user credential encryption, AppBar docking, `WM_POWERBROADCAST` wake detection, global hotkeys, `HKCU\...\Run` autostart |
 | **PyInstaller** | Deterministic Windows x64 portable folder bundle isolated from external PATH DLLs |
-| **`pytest` + `Ruff` + GitHub Actions** | 523 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
+| **`pytest` + `Ruff` + GitHub Actions** | 533 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
 
 ---
 
@@ -319,7 +322,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | Mode | Requirements | Command / Output | Notes |
 | --- | --- | --- | --- |
 | **Quick Start (Source)** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | Installs Python 3.13 and pinned dependencies from `uv.lock` into local `.venv`. |
-| **Portable Alpha EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.1.0a31\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
+| **Portable Alpha EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.1.0a34\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
 | **Release Archive Packaging** | Verification & checksums | `python scripts/package_release.py` | Generates binary ZIP, corresponding source ZIP, and SHA-256 checksums. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | **Debug UI Simulator** | Preview UI/alerts without accounts | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | Unlocks live sliders in General settings to test gauges, Pace Graph, and badges offline. |
 
@@ -379,11 +382,12 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | **Right-click a provider badge** | Refresh that provider only · Toggle used/remaining · Switch account · Open official status page |
 | **Right-click bar / `⋯` menu** | Move to monitor · Placement mode · Unified settings · Check for updates · Exit |
 | **Drag left grip handle** | Reposition floating bar (remembers the target display as last used monitor) |
-| **Global Hotkeys (`Hotkey settings`)** | Assign `Ctrl` / `Alt` (+ `Shift`) + key (`A–Z`, `0–9`, `F1–F11`) for Toggle Bar, Usage Window, Program Menu, and Refresh *(disabled by default; works in tray-only mode)* |
+| **Global Hotkeys (`Hotkey settings`)** | Assign `Ctrl` / `Alt` (+ `Shift`) + key (`A–Z`, `0–9`, `F1–F11`) for Toggle Bar, Usage Window, Program Menu, and Refresh Default shortcuts are `Ctrl+Alt+B/U/P/R` respectively. You can edit, clear, or restore them. |
 
 <details>
 <summary><strong>Supported Program, Script, File &amp; Web Link Types</strong></summary>
 
+- **Folders** can be added from My Programs → Add → Folder or by dropping a local folder. Launching opens File Explorer.
 - **Executables**: `.exe`, `.com`, `.cmd`, `.bat`
 - **Scripts & Tools**: `.py`, `.pyw`, `.ps1`, `.jar`, `.vbs`, `.vbe`, `.js`, `.jse`, `.wsf`, `.wsh`, `.msc`, `.hta`, `.ahk`
 - **Shortcuts & Web Links**: `.lnk`, `.url`, `.appref-ms`, `https://...` / `http://...` (opens in default browser)
@@ -400,21 +404,21 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | `preferences.json` | Smart/fixed refresh mode, Pace Graph & weekdays-only, clock format, onboarding & update state |
 | `notifications.json` | Alert thresholds and cycle-keyed delivery records (prevents duplicate alerts across restarts) |
 | `display.ini` | Bar theme, size, light/dark mode, placement, monitor identity hash, visible limits, CPU options |
-| `config.json` / `hotkeys.json` / `language.json` | Registered launcher entries/web links, global hotkeys, app language & window theme |
+| `config.json` / `hotkeys.json` / `language.json` | Registered launcher entries/folders/web links, global hotkeys, app language & window theme |
 | `logs/current.log`, `logs/previous.log` | Auto-redacted rotating logs (`512 KB` hard cap, 14-day retention) |
 
 ---
 
 ## ✅ Verification & Key Engineering Decisions
 
-### Automated Verification Summary (`0.1.0a31`)
+### Automated Verification Summary (`0.1.0a34`)
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| **`pytest` Unit & Integration Suite** | **523 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
+| **`pytest` Unit & Integration Suite** | **533 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
 | **KO/EN i18n AST + Live UI Check** | **PASS (100% parity)** | Verifies every `tr()` literal exists in `i18n_catalog.py` and spawns an English process checking all live widgets for zero Korean leaks |
 | **Ruff Lint (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | Full `E4/E7/E9/F/I/UP/B` compliance |
-| **Version Sync Check** | **PASS (`0.1.0a31`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
+| **Version Sync Check** | **PASS (`0.1.0a34`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
 | **GUI & Portable EXE Smoke Checks** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` and `build.ps1` → `smoke_package.py` launch & clean exit |
 | **GitHub Actions Windows CI** | **Configured** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — runs automatically on push & PR |
 

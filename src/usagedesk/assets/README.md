@@ -1,10 +1,6 @@
 # Service logos
 
-Application icon: usagedesk-icon.png / usagedesk.ico, based on the user's Gemini
-revision jy7cf4jy7cf4jy7c. Background extracted with the built-in imagegen tool;
-multi-resolution ICO packaged with scripts/package_icon.py. Provenance, prompt,
-and attribution: [Third-party notices](../../../THIRD_PARTY_NOTICES.md).
-This is separate from the service logos.
+The original UsageDesk dial is drawn by scripts/package_icon.py. The borderless variant is reserved for the floating button.
 
 `grokbot.svg` is a simplified vector identification mark drawn for this project
 from the user-supplied Grok Bot reference. It is not a downloaded official asset.

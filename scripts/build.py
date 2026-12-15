@@ -7,6 +7,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+import win32file
 from prepare_distribution import prepare
 
 root = Path(__file__).resolve().parents[1]
@@ -15,6 +16,15 @@ version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["
 if not re.fullmatch(r"[0-9A-Za-z.-]+", version):
     raise ValueError("Invalid build version")
 destination = root / "dist" / version
+# PyInstaller clears the old bundle before discovering locked Qt libraries.
+target_exe = (destination / "UsageDesk" / "UsageDesk.exe").resolve()
+if target_exe.exists():
+    try:
+        handle = win32file.CreateFile(str(target_exe), win32file.GENERIC_WRITE, 0, None,
+                                      win32file.OPEN_EXISTING, 0, None)
+    except win32file.error as exc:
+        raise SystemExit(f"Cannot replace {target_exe}. Build a separate version or close it first.") from exc
+    handle.Close()
 prepare()
 if not destination.resolve().is_relative_to((root / "dist").resolve()):
     raise ValueError("Build output must remain within dist")

@@ -24,6 +24,14 @@ ACTIONS = {"toggle": tr('바 표시·숨기기'), "usage": tr('사용량 창 열
            "programs": tr('프로그램 목록 열기'), "refresh": tr('사용량 새로고침')}
 
 
+RECOMMENDED = {"toggle": "Ctrl+Alt+B", "usage": "Ctrl+Alt+U",
+               "programs": "Ctrl+Alt+P", "refresh": "Ctrl+Alt+R"}
+
+
+def default_hotkeys():
+    return {"enabled": True, "keys": RECOMMENDED.copy()}
+
+
 def parse_key(text):
     if not text:
         return None
@@ -74,6 +82,8 @@ class Hotkeys(QAbstractNativeEventFilter):
         try:
             if self.path.exists():
                 self.apply(json.loads(self.path.read_text("utf-8")), persist=False)
+            else:
+                self.apply(default_hotkeys(), persist=False)
         except (OSError, ValueError, TypeError, AttributeError) as exc:
             self.error = tr('단축키를 활성화하지 못했습니다: {p0}', p0=exc)
 
@@ -111,7 +121,8 @@ class Hotkeys(QAbstractNativeEventFilter):
                 occupied = {v[0] for v in (*self.bindings.values(), *added.values())}
                 identifier = next(i for i in range(0x6000, 0xBFFF) if i not in occupied)
                 if not self.backend.register(identifier, combo):
-                    raise ValueError(tr('이미 사용 중이거나 등록할 수 없는 조합입니다. 기존 설정을 유지합니다.'))
+                    raise ValueError(tr('단축키 {p0}을 등록할 수 없습니다. 다른 조합을 선택하세요.',
+                                        p0=normalized[wanted[combo]]))
                 added[combo] = (identifier, wanted[combo])
             if persist:
                 self.write(clean)
@@ -192,7 +203,7 @@ class HotkeyPage(QWidget):
             row.addWidget(clear)
             form.addRow(title, row)
         layout.addLayout(form)
-        self.status = QLabel(manager.error or tr('기본값: 모두 미지정'))
+        self.status = QLabel(manager.error or tr('추천 조합을 수정하거나 개별 단축키를 지울 수 있습니다.'))
         self.status.setProperty("muted", True)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -201,14 +212,23 @@ class HotkeyPage(QWidget):
         save = QPushButton(tr('저장'))
         save.setProperty("variant", "primary")
         save.clicked.connect(self.save)
-        reset = QPushButton(tr('기본값 복원 · 모두 지우기'))
+        recommended = QPushButton(tr('추천 기본값 복원'))
+        recommended.clicked.connect(self.load_recommended)
+        reset = QPushButton(tr('모두 지우기'))
         reset.clicked.connect(self.reset)
         row.addWidget(save)
+        row.addWidget(recommended)
         row.addWidget(reset)
         row.addStretch()
         layout.addLayout(row)
         outer.addWidget(card)
         outer.addStretch()
+
+    def load_recommended(self):
+        self.enabled.setChecked(True)
+        for key, edit in self.edits.items():
+            edit.setKeySequence(QKeySequence(RECOMMENDED[key]))
+        self.status.setText(tr('추천 조합을 수정하거나 개별 단축키를 지울 수 있습니다.'))
 
     def reset(self):
         self.enabled.setChecked(False)

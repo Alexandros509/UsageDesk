@@ -166,7 +166,10 @@ def build_window_stylesheet(dark: bool) -> str:
             font-size: 10px;
             font-weight: 600;
         }}
-        QLabel#navSectionLabel {{
+        QPushButton#navSectionLabel {{
+            border: none;
+            text-align: left;
+            min-height: 16px;
             color: {t["muted"]};
             font-size: 11px;
             font-weight: 600;

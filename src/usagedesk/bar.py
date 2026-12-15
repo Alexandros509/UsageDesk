@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
 
 from .appbar import TopDock
 from .appearance import build_window_stylesheet, dark_windows, theme_tokens
-from .compact import BAR_MODES, CompactSurfaces
+from .compact import BAR_MODES, SERVICES, CompactSurfaces
 from .domain import QuotaLimit
 from .formatting import (
     DEFAULT_ELEMENT_COLORS,
@@ -150,6 +150,14 @@ class DisplayOptions:
     surface_mode: str = 'classic'
     resume_surface: str = 'classic'
     focus_key: str = ''
+    orbit_order: tuple = tuple(SERVICES)
+    orbit_services: tuple = tuple(SERVICES)
+    taskbar_services: tuple = ('auto',)
+    taskbar_enabled: bool = False
+    resume_taskbar: bool = False
+    orbit_hover: bool = True
+    orbit_layout: str = 'auto'
+    orbit_numbers: tuple = ('horizontal', 'vertical')
 
 
 class DisplayStore:
@@ -177,6 +185,9 @@ class DisplayStore:
         focus = self.settings.value('focus_key', '')
         if not isinstance(focus, str) or len(focus) > 200:
             focus = ''
+        order = selection('orbit_order')
+        def saved(key, default):
+            return selection(key) if self.settings.contains(key) else default
         return DisplayOptions(
             choice("size", ("compact", "standard", "prominent"), "standard"),
             choice("theme", ("translucent", "background", "mono"), "translucent"),
@@ -205,8 +216,16 @@ class DisplayStore:
             _valid_hex(self.settings.value("color_model"), DEFAULT_ELEMENT_COLORS["model"]),
             _valid_hex(self.settings.value("color_extra"), DEFAULT_ELEMENT_COLORS["extra"]),
             choice('surface_mode', BAR_MODES, 'classic'),
-            choice('resume_surface', ('classic', 'mini', 'capsule'), 'classic'),
+            choice('resume_surface', ('classic', 'mini', 'capsule', 'orbit'), 'classic'),
             focus,
+            order if sorted(order) == sorted(SERVICES) else tuple(SERVICES),
+            saved('orbit_services', tuple(SERVICES)),
+            saved('taskbar_services', ('auto',)),
+            boolean('taskbar_enabled', 'false'),
+            boolean('resume_taskbar', 'false'),
+            boolean('orbit_hover'),
+            choice('orbit_layout', ('auto', 'horizontal', 'vertical', 'fan'), 'auto'),
+            saved('orbit_numbers', ('horizontal', 'vertical')),
         )
 
     def save(self, options):
@@ -217,8 +236,11 @@ class DisplayStore:
             "provider_names", "ring_style", "ring_color_mode",
             "color_5h", "color_7d", "color_model", "color_extra",
             'surface_mode', 'resume_surface', 'focus_key',
+            'taskbar_enabled', 'resume_taskbar', 'orbit_hover', 'orbit_layout',
         ):
             self.settings.setValue(key, getattr(options, key))
+        for key in ('orbit_order', 'orbit_services', 'taskbar_services', 'orbit_numbers'):
+            self.settings.setValue(key, list(getattr(options, key)))
         self.settings.setValue("selected", list(options.selected))
         self.settings.setValue("programs", list(options.programs))
         self.sync()
@@ -423,8 +445,12 @@ class DisplayDialog(QDialog):
             (tr('기존 전체 바'), 'classic'), (tr('미니 도킹바 · 이중 링'), 'mini'),
             (tr('트레이 한 칸 · 클릭하여 전체 보기'), 'tray'),
             (tr('집중 캡슐 · 선택한 서비스'), 'capsule'),
+            (tr('플로팅 버튼'), 'orbit'),
             (tr('서비스별 작업 표시줄 버튼'), 'taskbar'),
         ], 'tray' if options.tray_mode else options.surface_mode)
+        self.taskbar_enabled = QCheckBox(tr('작업 표시줄에도 표시'))
+        self.taskbar_enabled.setChecked(options.taskbar_enabled)
+        form.addRow(self.taskbar_enabled)
         self.focus_key = options.focus_key
         self.theme = self.combo(form, tr('테마'), [
             (tr('컬러 · 반투명'), "translucent"), (tr('컬러 · 배경'), "background"),
@@ -457,12 +483,13 @@ class DisplayDialog(QDialog):
         placement_changed()
         def surface_changed():
             mode = self.surface_mode.currentData()
-            visible = mode in ('classic', 'mini', 'capsule')
+            visible = mode in ('classic', 'mini', 'capsule', 'orbit')
             if visible:
                 self.resume_surface = mode
                 if self.placement.currentData() == 'tray':
                     self.placement.setCurrentIndex(self.placement.findData(self.bar_placement))
-            self.placement.setEnabled(visible)
+            self.taskbar_enabled.setVisible(mode != 'taskbar')
+            self.placement.setEnabled(visible and mode != 'orbit')
             self.length.setEnabled(mode == 'classic' and self.placement.currentData() == 'floating')
         self.surface_mode.currentIndexChanged.connect(surface_changed)
         surface_changed()
@@ -609,9 +636,9 @@ class DisplayDialog(QDialog):
         self.hide_unselected.setEnabled(options.mode == "custom")
         content.setEnabled(options.mode == "custom")
         layout.addWidget(limits, 1)
-        note = QLabel(tr('한도가 화면 너비를 넘으면 ‘+N’으로 묶습니다.\n클릭하면 상세 창에서 전체 한도를 확인할 수 있습니다.'))
-        note.setWordWrap(True)
-        layout.addWidget(note)
+        limit_note = QLabel(tr('한도가 화면 너비를 넘으면 ‘+N’으로 묶습니다.\n클릭하면 상세 창에서 전체 한도를 확인할 수 있습니다.'))
+        limit_note.setWordWrap(True)
+        layout.addWidget(limit_note)
         program_page = QWidget()
         program_page.setObjectName("programPage")
         self.tabs.addTab(program_page, tr('내 프로그램'))
@@ -639,6 +666,85 @@ class DisplayDialog(QDialog):
         program_scroll.setWidget(program_content)
         program_layout.addWidget(program_scroll, 1)
         program_layout.addWidget(QLabel(tr('모두 해제하면 바의 프로그램 영역을 숨깁니다.')))
+        page = QWidget()
+        sections = QVBoxLayout(page)
+
+        def section(title):
+            group = QGroupBox(title)
+            sections.addWidget(group)
+            controls = QFormLayout(group)
+            controls.setSpacing(10)
+            controls.setRowWrapPolicy(QFormLayout.WrapLongRows)
+            return controls
+
+        targets = section(tr('서비스 선택'))
+        controls = section(tr('플로팅 버튼 위치와 펼침'))
+        extra_scroll = QScrollArea()
+        extra_scroll.setWidgetResizable(True)
+        extra_scroll.setWidget(page)
+        self.tabs.insertTab(1, extra_scroll, tr('플로팅 · 작업 표시줄'))
+        self.order = list(options.orbit_order)
+        self.slots = []
+        self.orbit_checks = {}
+        self.task_checks = {}
+        for direction, key in zip((tr('위'), tr('오른쪽'), tr('아래'), tr('왼쪽')), self.order, strict=True):
+            box = self.combo(controls, direction, [(v, k) for k, v in SERVICES.items()], key)
+            self.slots.append(box)
+            box.currentIndexChanged.connect(lambda _, b=box: self.swap_slot(b))
+        for title, checks, selected in (
+            (tr('플로팅 버튼'), self.orbit_checks, options.orbit_services),
+            (tr('작업 표시줄'), self.task_checks, options.taskbar_services),
+        ):
+            row = QHBoxLayout()
+            for key, name in SERVICES.items():
+                check = QCheckBox(name)
+                check.setChecked(key in selected or ('auto' in selected and key in snapshots))
+                checks[key] = check
+                row.addWidget(check)
+            targets.addRow(title, row)
+        self.task_auto = QCheckBox(tr('연결된 서비스 자동 선택'))
+        self.task_auto.setChecked('auto' in options.taskbar_services)
+        for check in self.task_checks.values():
+            self.task_auto.toggled.connect(check.setDisabled)
+            check.setDisabled(self.task_auto.isChecked())
+        targets.addRow(self.task_auto)
+        task_hint = QLabel(tr('작업 표시줄 아이콘의 순서는 Windows에서 직접 드래그해 바꿉니다. 위·오른쪽·아래·왼쪽은 플로팅 버튼에만 적용됩니다.'))
+        task_hint.setWordWrap(True)
+        targets.addRow(task_hint)
+        layouts = [(tr('가로'), 'horizontal'), (tr('세로'), 'vertical'), (tr('부채꼴'), 'fan')]
+        self.orbit_layout = self.combo(controls, tr('펼침 방향'), [(tr('자동'), 'auto'), *layouts], options.orbit_layout)
+        self.number_checks = {}
+        row = QHBoxLayout()
+        for name, key in layouts:
+            check = QCheckBox(name)
+            check.setChecked(key in options.orbit_numbers)
+            self.number_checks[key] = check
+            row.addWidget(check)
+        controls.addRow(tr('숫자 항상 표시'), row)
+        self.hover = QCheckBox(tr('버튼 중앙에 올리면 전체, 호에 올리면 해당 서비스 미리보기'))
+        self.hover.setChecked(options.orbit_hover)
+        controls.addRow(self.hover)
+        note = QLabel(tr('Gemini는 Antigravity의 Gemini 한도, Grok은 Cursor 주간 한도를 표시합니다.'))
+        note.setWordWrap(True)
+        targets.addRow(note)
+        sections.addStretch()
+
+        def sync_sections():
+            mode = self.surface_mode.currentData()
+            classic = mode == 'classic'
+            for widget in (self.length, self.size, self.reset_display, self.ring_style, self.icons,
+                           self.percentages, self.cpu_ai, self.cpu_programs):
+                form.setRowVisible(widget, classic)
+            for widget in (self.placement, self.monitor_mode, self.monitor_screen, self.return_to_monitor):
+                form.setRowVisible(widget, mode in ('classic', 'mini', 'capsule'))
+            form.setRowVisible(self.provider_names, mode in ('classic', 'mini', 'capsule'))
+            limits.setVisible(mode not in ('orbit', 'taskbar'))
+            limit_note.setVisible(mode not in ('orbit', 'taskbar'))
+            self.tabs.setTabEnabled(2, classic)
+            self.tabs.setTabEnabled(1, mode in ('orbit', 'taskbar') or self.taskbar_enabled.isChecked())
+        self.surface_mode.currentIndexChanged.connect(sync_sections)
+        self.taskbar_enabled.toggled.connect(sync_sections)
+        sync_sections()
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Save).setText(tr('저장'))
         buttons.button(QDialogButtonBox.Save).setObjectName("saveDisplay")
@@ -679,7 +785,19 @@ class DisplayDialog(QDialog):
         layout.addRow(title, combo)
         return combo
 
+    def swap_slot(self, box):
+        i, j = self.slots.index(box), self.order.index(box.currentData())
+        self.order[i], self.order[j] = self.order[j], self.order[i]
+        self.slots[j].setCurrentIndex(self.slots[j].findData(self.order[j]))
+
     def validate(self):
+        if self.surface_mode.currentData() == 'orbit' and not any(c.isChecked() for c in self.orbit_checks.values()):
+            QMessageBox.warning(self, tr('표시 항목'), tr('플로팅 버튼에 표시할 서비스를 선택하세요.'))
+            return
+        if ((self.surface_mode.currentData() == 'taskbar' or self.taskbar_enabled.isChecked())
+                and not self.task_auto.isChecked() and not any(c.isChecked() for c in self.task_checks.values())):
+            QMessageBox.warning(self, tr('표시 항목'), tr('작업 표시줄에 표시할 서비스를 선택하세요.'))
+            return
         if not self.icons.isChecked() and not self.percentages.isChecked():
             QMessageBox.warning(self, tr('표시 항목'), tr('링 아이콘 또는 퍼센트 중 하나를 선택하세요.'))
             return
@@ -754,6 +872,14 @@ class DisplayDialog(QDialog):
             surface_mode=self.surface_mode.currentData(),
             resume_surface=self.resume_surface,
             focus_key=self.focus_key,
+            orbit_order=tuple(self.order),
+            orbit_services=tuple(k for k, c in self.orbit_checks.items() if c.isChecked()),
+            taskbar_services=(('auto',) if self.task_auto.isChecked() else
+                              tuple(k for k, c in self.task_checks.items() if c.isChecked())),
+            taskbar_enabled=self.taskbar_enabled.isChecked() and self.surface_mode.currentData() != 'taskbar',
+            orbit_layout=self.orbit_layout.currentData(),
+            orbit_numbers=tuple(k for k, c in self.number_checks.items() if c.isChecked()),
+            orbit_hover=self.hover.isChecked(),
         )
 
 
@@ -763,7 +889,7 @@ class DisplayEditor(DisplayDialog):
         super().__init__(owner, owner.bar.options, owner.usage.snapshots, owner.entries)
         self.owner = owner
         self.setWindowFlags(Qt.Widget)
-        self.tabs.setTabText(1, tr("바에 표시할 프로그램"))
+        self.tabs.setTabText(2, tr("바에 표시할 프로그램"))
 
     def accept(self):
         if self.owner.bar.apply_options(self.value(), self):
@@ -844,6 +970,8 @@ class UsageBar(QWidget):
         QTimer.singleShot(0, self.sync_monitor)
 
     def sync_monitor(self):
+        if self.compact.orbit:
+            self.compact.orbit.restore()
         if self._moving_monitor or not self._positioned or getattr(self.owner, 'quitting', False):
             return
         screen = self.target_screen()
@@ -912,6 +1040,8 @@ class UsageBar(QWidget):
         return True
 
     def relayout(self, *_):
+        if self.compact.orbit:
+            self.compact.orbit.restore()
         if self._moving_monitor:
             return
         if self.dock.busy:  # Never drop a display change: run it after the dock pass.
@@ -1194,8 +1324,9 @@ class UsageBar(QWidget):
             QMessageBox.warning(self, tr('트레이 사용 불가'), tr('시스템 트레이를 사용할 수 없어 바를 유지합니다.'))
             return
         options = replace(self.options, tray_mode=True, surface_mode='tray',
+                          taskbar_enabled=False, resume_taskbar=self.options.taskbar_enabled,
                           resume_surface=self.options.surface_mode
-                          if self.options.surface_mode in ('classic', 'mini', 'capsule')
+                          if self.options.surface_mode in ('classic', 'mini', 'capsule', 'orbit')
                           else self.options.resume_surface)
         try:
             if self.isVisible():
@@ -1212,7 +1343,9 @@ class UsageBar(QWidget):
 
     def restore_bar(self):
         if self.options.tray_mode or self.options.surface_mode in ('tray', 'taskbar'):
-            options = replace(self.options, tray_mode=False, surface_mode=self.options.resume_surface)
+            options = replace(self.options, tray_mode=False, surface_mode=self.options.resume_surface,
+                              taskbar_enabled=self.options.taskbar_enabled or self.options.resume_taskbar,
+                              resume_taskbar=False)
             try:
                 self.store.save(options)
             except OSError:
@@ -1320,6 +1453,8 @@ class UsageBar(QWidget):
         return True
 
     def display_visible(self):
+        if self.compact.orbit and self.compact.orbit.isVisible():
+            return True
         ribbon = self.compact.ribbon
         return self.isVisible() or bool(ribbon and ribbon.isVisible()) or bool(self.compact.windows)
 

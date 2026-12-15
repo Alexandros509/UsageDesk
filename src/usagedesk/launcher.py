@@ -93,6 +93,7 @@ class LauncherEntry:
     favorite: bool = False
     allow_multiple: bool = False
     id: str = field(default_factory=lambda: str(uuid4()))
+    is_folder: bool = False
 
     def validate(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip() or len(self.name) > 100:
@@ -105,7 +106,14 @@ class LauncherEntry:
             raise ValueError(tr('실행 파일 경로를 확인하세요.'))
         suffix = PureWindowsPath(self.script_path).suffix.lower()
         web = is_web_link(self.script_path)
-        if web:
+        if type(self.is_folder) is not bool:
+            raise ValueError(tr('폴더 설정이 올바르지 않습니다.'))
+        if self.is_folder:
+            local_path(self.script_path, tr('폴더'), shell=False)
+            if (self.working_directory != self.script_path or self.arguments
+                    or self.console_mode != 'close_on_exit' or self.allow_multiple):
+                raise ValueError(tr('폴더에는 실행 옵션을 지정할 수 없습니다.'))
+        elif web:
             validate_web_link(self.script_path)
             if self.working_directory != '' or self.arguments or self.console_mode != 'close_on_exit':
                 raise ValueError(tr('웹 링크에는 작업 폴더·추가 인수·콘솔 모드를 지정할 수 없습니다.'))
@@ -128,14 +136,17 @@ class LauncherEntry:
             safe_text(value, tr('인수'), shell=suffix in BATCH)
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        data = asdict(self)
+        if not self.is_folder:
+            del data['is_folder']
+        return data
 
     @classmethod
     def from_dict(cls, value: dict) -> LauncherEntry:
         if not isinstance(value, dict):
             raise ValueError(tr('프로그램 설정은 객체여야 합니다.'))
         allowed = set(cls.__dataclass_fields__)
-        if set(value) != allowed:
+        if set(value) not in (allowed, allowed - {'is_folder'}):
             raise ValueError(tr('프로그램 설정의 필드가 올바르지 않습니다.'))
         if not isinstance(value["arguments"], list):
             raise ValueError(tr('인수 목록이 올바르지 않습니다.'))
@@ -163,6 +174,10 @@ def validate_files(entry: LauncherEntry) -> None:
             info = component.lstat()
             if info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
                 raise ValueError(tr('연결·재분석 경로는 지원하지 않습니다. 실제 경로를 지정하세요.'))
+    if entry.is_folder:
+        if not Path(entry.script_path).is_dir():
+            raise ValueError(tr('폴더를 찾을 수 없습니다. 경로를 다시 지정하세요.'))
+        return
     if not Path(entry.script_path).is_file():
         raise ValueError(tr('실행 파일을 찾을 수 없습니다. 경로를 다시 지정하세요.'))
     if not Path(entry.working_directory).is_dir():
@@ -285,8 +300,8 @@ class Launcher:
 
     def start(self, entry: LauncherEntry) -> int | None:
         validate_files(entry)
-        if is_web_link(entry.script_path):
-            # URLs go directly to the Windows URL handler, never a command shell.
+        if entry.is_folder or is_web_link(entry.script_path):
+            # Explicit folder targets stay folders even when their name ends in .exe or .cmd.
             os.startfile(entry.script_path, 'open')
             self.untracked.add(entry.id)
             return None

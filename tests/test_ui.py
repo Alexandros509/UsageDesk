@@ -320,3 +320,30 @@ def test_display_save_stays_visible_when_content_scrolls(window, app, size):
     assert window.rect().contains(before)
     assert window.rect().contains(save.mapTo(window, save.rect().bottomRight()))
     assert not editor.display_scroll.isAncestorOf(save)
+
+
+def test_folder_launcher_persists_kind_and_never_runs_file(window, tmp_path, monkeypatch):
+    import os
+
+    from usagedesk.ui import EntryDialog
+
+    folder = tmp_path / 'Work (2026).cmd'
+    folder.mkdir()
+    calls = []
+    monkeypatch.setattr(os, 'startfile', lambda *args: calls.append(args))
+    dialog = EntryDialog(window, path=str(folder))
+    assert dialog.kind.currentData() == 'folder'
+    assert dialog.form.isRowVisible(dialog.folder_row)
+    assert not dialog.form.isRowVisible(dialog.mode)
+    dialog.save()
+    assert window.commit([dialog.result_entry])
+    restored = window.store.load()[0]
+    assert restored.is_folder and not calls
+    assert EntryDialog(window, restored).kind.currentData() == 'folder'
+    window.launcher.start(restored)
+    assert calls == [(str(folder), 'open')]
+    folder.rmdir()
+    folder.write_text('example')
+    with pytest.raises(ValueError):
+        window.launcher.start(restored)
+    assert len(calls) == 1

@@ -913,3 +913,54 @@ EN.update({
  '한도 미제공': 'Limit not provided',
  '안쪽 5h · 바깥 주간': 'Inner 5h · Outer weekly',
 })
+
+EN.update({
+    '플로팅 버튼': 'Floating button',
+    '작업 표시줄에도 표시': 'Also show taskbar buttons',
+    '플로팅 · 작업 표시줄': 'Floating · Taskbar',
+    '위': 'Top',
+    '오른쪽': 'Right',
+    '아래': 'Bottom',
+    '왼쪽': 'Left',
+    '작업 표시줄': 'Taskbar',
+    '연결된 서비스 자동 선택': 'Select connected services automatically',
+    '가로': 'Horizontal',
+    '세로': 'Vertical',
+    '부채꼴': 'Fan',
+    '펼침 방향': 'Expand',
+    '자동': 'Auto',
+    '숫자 항상 표시': 'Always show values',
+    '버튼 중앙에 올리면 전체, 호에 올리면 해당 서비스 미리보기': 'Hover the center for all services or an arc for one service',
+    'Gemini는 Antigravity의 Gemini 한도, Grok은 Cursor 주간 한도를 표시합니다.': 'Gemini shows its Antigravity limits. Grok shows the Cursor weekly limit.',
+    '플로팅 버튼에 표시할 서비스를 선택하세요.': 'Select a service for the floating button.',
+    '작업 표시줄에 표시할 서비스를 선택하세요.': 'Select a service for the taskbar.',
+    '사용량에서 Cursor를 다시 연결하세요.': 'Reconnect Cursor in Usage.',
+    '연결 필요': 'Connect',
+})
+
+EN.update({
+    '추천 기본값 복원': 'Restore recommended shortcuts',
+    '모두 지우기': 'Clear all',
+    '폴더': 'Folder',
+    '폴더 선택': 'Choose a folder',
+    '폴더를 선택하세요.': 'Choose a folder.',
+    '폴더 설정이 올바르지 않습니다.': 'Invalid folder settings.',
+    '폴더에는 실행 옵션을 지정할 수 없습니다.': 'Launch options are unavailable for folders.',
+    '폴더를 찾을 수 없습니다. 경로를 다시 지정하세요.': 'Folder not found. Check the path.',
+    '실행하면 파일 탐색기에서 폴더를 엽니다. 폴더별 CPU와 실행 상태는 추적하지 않습니다.': 'Opens the folder in File Explorer. CPU and process status are unavailable for folders.',
+    '파일·폴더를 끌어 놓거나 추가에서 웹 링크를 등록하세요. 등록만으로 열리지 않습니다.': 'Drop files or folders, or use Add to register web links. Adding an item does not open it.',
+    '파일 탐색기에서 열기': 'Open in File Explorer',
+    '단축키 복원 실패 · {p0}': 'Could not restore shortcuts · {p0}',
+    '단축키 {p0}을 등록할 수 없습니다. 다른 조합을 선택하세요.': 'Cannot register {p0}. Choose another shortcut.',
+    '추천 조합을 수정하거나 개별 단축키를 지울 수 있습니다.': 'Edit the recommended combinations or clear individual shortcuts.',
+})
+
+EN.update({
+    '사용량 관리': 'Usage management',
+    '화면과 실행': 'Display and launcher',
+    '환경 설정': 'Preferences',
+    '프로그램, 파일, 폴더, 웹 링크를 등록하고 바로 엽니다.': 'Add and open programs, files, folders, and web links.',
+    '서비스 선택': 'Service selection',
+    '플로팅 버튼 위치와 펼침': 'Floating button positions and expansion',
+    '작업 표시줄 아이콘의 순서는 Windows에서 직접 드래그해 바꿉니다. 위·오른쪽·아래·왼쪽은 플로팅 버튼에만 적용됩니다.': 'Drag taskbar icons in Windows to reorder them. Top, right, bottom and left apply only to the floating button.',
+})

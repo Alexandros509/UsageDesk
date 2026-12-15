@@ -183,7 +183,10 @@ class LanguagePage(QWidget):
             != QMessageBox.Yes
         ):
             return
-        self.owner.reset_all_defaults()
+        error = self.owner.reset_all_defaults()
+        if error:
+            self.status.setText(tr("단축키 복원 실패 · {p0}", p0=error))
+            return
         self.status.setText(tr("모든 설정을 기본값으로 복원했습니다."))
 
     def set_update_status(self, message: str) -> None:

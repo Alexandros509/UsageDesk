@@ -4,7 +4,7 @@ from ctypes import wintypes
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from usagedesk.hotkeys import ACTIONS, HotkeyPage, Hotkeys, WindowsKeys, parse_key
+from usagedesk.hotkeys import ACTIONS, RECOMMENDED, HotkeyPage, Hotkeys, WindowsKeys, parse_key
 
 
 class FakeKeys:
@@ -44,9 +44,10 @@ def test_rejects_unmodified_reserved_and_multi_step_keys(text):
         parse_key(text)
 
 
-def test_defaults_disabled_and_no_registration(manager):
+def test_recommended_defaults_register_without_overwriting_config(manager):
     m, backend, _ = manager
-    assert not m.config["enabled"] and not backend.registered
+    assert m.config == {"enabled": True, "keys": RECOMMENDED}
+    assert len(backend.registered) == 4
     assert not m.path.exists()
 
 
@@ -115,9 +116,12 @@ def test_page_capture_save_clear_and_disable(manager):
     m, backend, _ = manager
     page = HotkeyPage(m)
     page.enabled.setChecked(True)
-    page.edits["toggle"].setKeySequence("Ctrl+Alt+U")
+    page.edits["toggle"].setKeySequence("Ctrl+Alt+Y")
     page.save()
-    assert m.config["keys"]["toggle"] == "Ctrl+Alt+U"
+    assert m.config["keys"]["toggle"] == "Ctrl+Alt+Y"
+    page.load_recommended()
+    page.save()
+    assert m.config["keys"] == RECOMMENDED
     page.reset()
     page.save()
     assert not backend.registered and not m.config["enabled"]
@@ -146,3 +150,12 @@ def test_malformed_key_map_preserves_existing_binding(manager):
     with pytest.raises(ValueError):
         m.apply({"enabled": True, "keys": []})
     assert backend.registered == before
+
+
+def test_saved_disabled_override_survives_restart(manager):
+    m, backend, _ = manager
+    m.apply(config(usage="Ctrl+Shift+U") | {"enabled": False})
+    m.close()
+    restored = Hotkeys(m.path.parent, m.callbacks, backend=backend)
+    assert restored.config == m.config and not backend.registered
+    restored.close()

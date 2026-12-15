@@ -172,24 +172,34 @@ class LaunchAtLoginManager:
 # --- Semantic / PEP 440 Version Comparison & Update Checker ---
 
 _VERSION_RE = re.compile(
-    r"^v?(\d+)\.(\d+)\.(\d+)(?:(?:a|alpha)(\d+)|(?:b|beta)(\d+)|rc(\d+))?$",
-    re.IGNORECASE,
+    r"[vV]?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(?:(?i:(a|alpha|b|beta|rc))([0-9]+)|"
+    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)?"
 )
 
 
-def parse_version_key(version: str) -> tuple[int, int, int, int, int] | None:
-    """Order e.g. 0.1.0a27 < 0.1.0a28 < 0.1.0b1 < 0.1.0rc1 < 0.1.0."""
-    match = _VERSION_RE.match(version.strip())
+def parse_version_key(version: str) -> tuple | None:
+    """Map legacy tags and SemVer to the same precedence, excluding build metadata."""
+    if not isinstance(version, str) or len(version) > 256:
+        return None
+    match = _VERSION_RE.fullmatch(version.strip())
     if not match:
         return None
-    major, minor, patch = int(match.group(1)), int(match.group(2)), int(match.group(3))
-    if match.group(4) is not None:
-        return (major, minor, patch, 0, int(match.group(4)))
-    if match.group(5) is not None:
-        return (major, minor, patch, 1, int(match.group(5)))
-    if match.group(6) is not None:
-        return (major, minor, patch, 2, int(match.group(6)))
-    return (major, minor, patch, 3, 0)
+    major, minor, patch, legacy, serial, prerelease = match.groups()
+    if legacy:
+        stage = legacy.lower()
+        stage = {"a": "alpha", "b": "beta"}.get(stage, stage)
+        prerelease = f"{stage}.{int(serial)}"
+    identifiers = []
+    if prerelease:
+        for part in prerelease.split("."):
+            if part.isdigit():
+                if len(part) > 1 and part.startswith("0"):
+                    return None
+                identifiers.append((0, int(part)))
+            else:
+                identifiers.append((1, part))
+    return int(major), int(minor), int(patch), not identifiers, tuple(identifiers)
 
 
 def is_newer_version(latest: str, current: str) -> bool:
@@ -236,17 +246,17 @@ def check_latest_release(
             for release in data:
                 if not isinstance(release, dict) or release.get("draft"):
                     continue
-                tag = str(release.get("tag_name") or "").lstrip("vV")
+                tag = str(release.get("tag_name") or "")
                 key = parse_version_key(tag)
                 if key is None or key <= newest_key:
                     continue
-                if current_key[3] == 3 and (release.get("prerelease") or key[3] < 3):
+                if current_key[3] and (release.get("prerelease") or not key[3]):
                     continue
                 html_url = str(release.get("html_url") or RELEASES_WEB_URL)
                 if not html_url.startswith("https://github.com/"):
                     html_url = RELEASES_WEB_URL
                 newest_key, newest = key, UpdateInfo(
-                    version=tag, url=html_url,
+                    version=tag[1:] if tag.startswith(("v", "V")) else tag, url=html_url,
                     notes=str(release.get("body") or "")[:1000],
                 )
             return newest

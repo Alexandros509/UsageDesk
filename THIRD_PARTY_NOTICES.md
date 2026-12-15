@@ -80,14 +80,11 @@ the signed Python Software Foundation distribution. Earlier builds used
 python-build-standalone build 20260901. Redistribution notices, including
 Microsoft runtime terms and conservative notices from earlier builds, are preserved.
 PyInstaller's license includes an exception for generated applications. Windows
-fonts used for screenshots are not bundled. Pillow is only an icon-authoring tool.
+fonts used for screenshots are not bundled.
 
 ## Application icon and screenshots
 
-The app icon is based on an AI-generated concept supplied by the project owner,
-refined with imagegen for a transparent silhouette and packaged into ICO. The
-project contribution is covered by the root license to the extent rights can be
-granted; no exclusive rights in AI-generated output or service marks are asserted.
+The UsageDesk dial is original vector artwork rendered by `scripts/package_icon.py`.
 
 `grokbot.svg` is an original simplified vector identification mark based on the
 user's supplied Grok Bot screenshot. It is not an extracted official logo asset.

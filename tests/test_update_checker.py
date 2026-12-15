@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-from usagedesk.preferences import RELEASES_API_URL, check_latest_release
+from usagedesk.preferences import RELEASES_API_URL, check_latest_release, parse_version_key
 
 
 def release(version, *, prerelease=False, draft=False):
@@ -54,3 +54,35 @@ def test_empty_invalid_and_non_newer_releases_do_not_report_an_update(data):
 
 def test_unavailable_release_feed_does_not_report_an_update():
     assert check("0.1.0a28", [], status=503) is None
+
+
+def test_bridge_and_legacy_clients_see_their_next_release():
+    data = [release("0.1.0a34", prerelease=True), release("0.2.0-alpha.1", prerelease=True)]
+    assert check("0.1.0a31", data[:1]).version == "0.1.0a34"
+    assert check("0.1.0a34", data).version == "0.2.0-alpha.1"
+    assert check("0.2.0a1", data) is None
+
+
+def test_semver_numeric_and_ascii_precedence():
+    suffixes = ["-alpha", "-alpha.1", "-alpha.2", "-alpha.10", "-alpha.beta",
+                "-beta", "-beta.2", "-beta.11", "-rc.1", ""]
+    keys = [parse_version_key("1.0.0" + suffix) for suffix in suffixes]
+    assert keys == sorted(set(keys))
+    assert parse_version_key("0.2.0-ALPHA") < parse_version_key("0.2.0-alpha")
+
+
+def test_legacy_aliases_and_metadata_never_cause_repeat_updates():
+    for old, new in [("a34", "alpha.34"), ("b2", "beta.2"), ("rc3", "rc.3")]:
+        assert parse_version_key("v0.1.0" + old) == parse_version_key("0.1.0-" + new + "+build.12")
+    assert check("0.2.0+build.1", [release("0.2.0+build.2")]) is None
+
+
+def test_stable_skips_semver_prerelease_even_if_github_flag_is_missing():
+    assert check("0.2.0", [release("1.0.0-rc.1"), release("0.2.1")]).version == "0.2.1"
+
+
+def test_bad_semver_tags_are_skipped_without_losing_good_releases():
+    bad = ["01.2.3", "1.2.3-01", "1.2.3-alpha..2", "1.2.3+", "1.2.3-α",
+           "1.2.3-alpha.02", "v1.2.3", "1.2.3+build..1", "2" * 5000 + ".0.0"]
+    data = [release(tag) for tag in bad] + [release("0.2.0-beta.2")]
+    assert check("0.1.0a34", data).version == "0.2.0-beta.2"

@@ -51,7 +51,7 @@ def main():
     window.usage.snapshots['antigravity'] = Snapshot(now, limits, quota_groups=pools)
     window.usage.cards['antigravity'][0].setText('Example data')
     try:
-        for mode in ('mini', 'capsule', 'tray', 'taskbar'):
+        for mode in ('mini', 'capsule', 'tray', 'taskbar', 'orbit'):
             for card in window.usage.cards.values():
                 card[0].setText('Example data')
             window.bar.apply_options(replace(window.bar.options, surface_mode=mode,
@@ -59,6 +59,22 @@ def main():
             app.processEvents()
             if mode in ('mini', 'capsule'):
                 window.bar.compact.ribbon.grab().save(str(output / f'{mode}.png'))
+            elif mode == 'orbit':
+                from PySide6.QtCore import Qt
+                from PySide6.QtTest import QTest
+
+                from usagedesk.thumbnail import preview
+                orbit = window.bar.compact.orbit
+                orbit.move(300, 300)
+                orbit.grab().save(str(output / 'orbit.png'))
+                orbit.zone = 'all'
+                orbit.show_preview()
+                orbit.preview.grab().save(str(output / 'hover.png'))
+                QTest.mouseClick(orbit, Qt.LeftButton)
+                app.processEvents()
+                orbit.expansion.grab().save(str(output / 'fan.png'))
+                preview(orbit.controller.services['claude'], orbit.controller).save(str(output / 'thumbnail.png'))
+                orbit.collapse()
             elif mode == 'tray':
                 window.bar.compact.show_popup()
                 app.processEvents()
