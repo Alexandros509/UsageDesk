@@ -40,7 +40,7 @@ def test_language_persistence_and_invalid_fallback(tmp_path, value):
             (tmp_path / 'language.json').write_text(json.dumps(value), 'utf-8')
         assert i18n.initialize(tmp_path) == (value if value in ('en', 'ko') else 'ko')
     finally:
-        i18n._language = 'ko'
+        i18n.set_language('ko')
 
 
 def test_language_save_failure_does_not_replace_previous_file(tmp_path, monkeypatch):
@@ -162,13 +162,13 @@ def test_language_page_restarts_only_after_save_and_preserves_settings(tmp_path,
 def test_standard_qt_translation_keeps_untranslated_labels():
     translator = i18n.StandardButtons()
     for value in ('ko', 'en'):
-        i18n._language = value
+        i18n.set_language(value)
         try:
             assert translator.translate('Unrelated', 'Hello') == 'Hello'
             assert translator.translate('QDialogButtonBox', 'Cancel') == ('취소' if value == 'ko' else 'Cancel')
             assert translator.translate('QDialogButtonBox', 'Unknown') == 'Unknown'
         finally:
-            i18n._language = 'ko'
+            i18n.set_language('ko')
 
 
 def test_language_change_restarts_real_application_without_lock_conflict(tmp_path):

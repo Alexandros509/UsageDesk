@@ -313,6 +313,25 @@ def test_strip_storage_and_fallback(tmp_path):
     assert store.load() == replace(o, taskbar_style='native', dock_size=30, dock_margin=8)
 
 
+def test_strip_recovers_after_shell_probe_error(window):
+    widget, app = window
+    bar = widget.bar
+    assert bar.apply_options(replace(bar.options, taskbar_enabled=True, taskbar_style="dock",
+                                     taskbar_services=("codex",)))
+    app.processEvents()
+    strip = bar.compact.strip
+
+    def unavailable(screen):
+        raise OSError("Explorer restarting")
+
+    strip.probe = unavailable
+    strip.place()
+    assert strip.failed and strip.raised and strip.isVisible()
+    strip.probe = lambda screen: None
+    strip.place()
+    assert not strip.failed and strip.isVisible()
+
+
 def test_strip_switch_and_popup(window):
     widget, app = window
     bar = widget.bar

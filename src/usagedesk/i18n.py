@@ -4,20 +4,12 @@ import json
 
 from PySide6.QtCore import QIODevice, QSaveFile, QTranslator
 
-from .i18n_catalog import EN
+from .messages import language as language
+from .messages import set_language
+from .messages import tr as tr
 
-_language = "ko"
 _qt_translator = None
 _appearance = "system"
-
-
-def language():
-    return _language
-
-
-def tr(source, **values):
-    text = EN.get(source, source) if _language == "en" else source
-    return text.format(**values) if values else text
 
 
 class StandardButtons(QTranslator):
@@ -30,11 +22,11 @@ class StandardButtons(QTranslator):
         labels = {"OK": "확인", "Save": "저장", "Cancel": "취소", "Close": "닫기",
                   "Yes": "예", "No": "아니요", "Apply": "적용", "Reset": "초기화",
                   "Open": "열기", "Help": "도움말", "Discard": "버리기"}
-        return labels.get(source.replace("&", ""), source) if _language == "ko" else source
+        return labels.get(source.replace("&", ""), source) if language() == "ko" else source
 
 
 def initialize(directory, app=None):
-    global _language, _qt_translator, _appearance
+    global _qt_translator, _appearance
     try:
         value = json.loads((directory / "language.json").read_text("utf-8"))
         prefs = value if isinstance(value, dict) else {}
@@ -44,7 +36,7 @@ def initialize(directory, app=None):
     _appearance = prefs.get("appearance", "system")
     if _appearance not in ("system", "light", "dark"):
         _appearance = "system"
-    _language = value if value in ("ko", "en") else "ko"
+    set_language(value)
     if app is not None:
         if _qt_translator is not None:
             app.removeTranslator(_qt_translator)
@@ -57,7 +49,7 @@ def initialize(directory, app=None):
             app.styleHints().colorSchemeChanged.connect(
                 lambda *_: apply_theme(app, _appearance) if _appearance == "system" else None)
             app.setProperty("usagedesk_theme_hook", True)
-    return _language
+    return language()
 
 
 def appearance():

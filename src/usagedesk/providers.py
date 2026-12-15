@@ -15,15 +15,14 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from uuid import uuid4
 
 import httpx
 
+from .account_repository import AccountRepository
 from .accounts import (
     AccountRecord,
-    parse_vault_payload,
     resolve_token_rotation_index,
-    serialize_vault_payload,
+    upsert_account,
 )
 from .applog import AppLog
 from .domain import QuotaLimit, retry_after_seconds
@@ -643,7 +642,8 @@ class AccountSession:
     """Multi-account aware worker per provider with single-flight refresh & rotation safety."""
 
     def __init__(self, key, vault, provider=None):
-        self.key, self.vault = key, vault
+        self.key = key
+        self.repository = AccountRepository(key, vault)
         self.provider = provider or Provider(CONFIGS[key])
         self.tokens: Tokens | None = None
         self.accounts: list[AccountRecord] = []
@@ -667,23 +667,7 @@ class AccountSession:
             return list(self.accounts)
 
     def _persist_locked(self) -> None:
-        if not self.accounts:
-            self.vault.delete(self.key)
-            return
-        # Keep flat v1 schema when there is a single default account without alias
-        # so existing tools/tests inspecting vault.data[key] stay 100% compatible.
-        if (
-            len(self.accounts) == 1
-            and self.accounts[0].id == "default"
-            and not self.accounts[0].alias
-        ):
-            self.vault.save(self.key, dict(self.accounts[0].tokens))
-            return
-        payload = serialize_vault_payload(self.accounts, self.active_account_id)
-        if payload is None:
-            self.vault.delete(self.key)
-        else:
-            self.vault.save(self.key, payload)
+        self.repository.save(self.accounts, self.active_account_id)
 
     def reset(self, delete=False):
         with self.lock:
@@ -694,51 +678,18 @@ class AccountSession:
             if delete:
                 self.accounts = []
                 self.active_account_id = None
-                self.vault.delete(self.key)
+                self._persist_locked()
             return self.epoch
 
     def commit(self, epoch, tokens: Tokens, *, account_id: str | None = None, alias: str = ""):
         with self.lock:
             if epoch != self.epoch or self.cancel.is_set():
                 raise ProviderError("CANCELLED")
-            token_dict = asdict(tokens)
-            label = tokens.email or tokens.account_id or f"{self.key.title()} #{len(self.accounts) + 1}"
-            target_id = account_id or self.active_account_id
-            idx = (
-                resolve_token_rotation_index(self.accounts, account_id=target_id)
-                if target_id
-                else None
+            record = upsert_account(
+                self.accounts, self.key, asdict(tokens), alias, adding=False,
+                target_id=account_id or self.active_account_id, account_id=account_id,
             )
-            if idx is not None:
-                self.accounts[idx].tokens = token_dict
-                if label and not self.accounts[idx].label:
-                    self.accounts[idx].label = label
-                if alias:
-                    self.accounts[idx].alias = alias
-            elif not self.accounts:
-                rec_id = account_id or "default"
-                self.accounts.append(
-                    AccountRecord(
-                        id=rec_id,
-                        provider=self.key,
-                        label=label,
-                        alias=alias,
-                        tokens=token_dict,
-                    )
-                )
-                self.active_account_id = rec_id
-            else:
-                rec_id = account_id or uuid4().hex
-                self.accounts.append(
-                    AccountRecord(
-                        id=rec_id,
-                        provider=self.key,
-                        label=label,
-                        alias=alias,
-                        tokens=token_dict,
-                    )
-                )
-                self.active_account_id = rec_id
+            self.active_account_id = record.id
             self._persist_locked()
             self.tokens = tokens
 
@@ -747,37 +698,9 @@ class AccountSession:
         with self.lock:
             if epoch != self.epoch or self.cancel.is_set():
                 raise ProviderError("CANCELLED")
-            token_dict = asdict(tokens)
-            label = (
-                tokens.email
-                or tokens.account_id
-                or f"{self.key.title()} #{len(self.accounts) + 1}"
+            record = upsert_account(
+                self.accounts, self.key, asdict(tokens), alias, adding=True,
             )
-            existing = next(
-                (
-                    a
-                    for a in self.accounts
-                    if (tokens.account_id and a.tokens.get("account_id") == tokens.account_id)
-                    or (tokens.email and a.tokens.get("email") == tokens.email)
-                ),
-                None,
-            )
-            if existing is not None:
-                existing.tokens = token_dict
-                existing.label = label
-                if alias:
-                    existing.alias = alias
-                record = existing
-            else:
-                rec_id = "default" if not self.accounts and not alias else uuid4().hex
-                record = AccountRecord(
-                    id=rec_id,
-                    provider=self.key,
-                    label=label,
-                    alias=alias,
-                    tokens=token_dict,
-                )
-                self.accounts.append(record)
             self.active_account_id = record.id
             self._persist_locked()
             self.tokens = tokens
@@ -863,8 +786,7 @@ class AccountSession:
         with self.lock:
             if epoch != self.epoch:
                 raise ProviderError("CANCELLED")
-            data = self.vault.load(self.key)
-            accounts, active_id = parse_vault_payload(self.key, data)
+            accounts, active_id = self.repository.load()
             self.accounts = accounts
             self.active_account_id = active_id
             active = self.active_account()

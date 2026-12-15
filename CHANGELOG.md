@@ -1,5 +1,14 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-alpha.5
+
+[이전 시험판과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-alpha.4...v0.2.0-alpha.5)
+
+- 사용량 조회와 재시도, 초기화 시각 확인, 계정 전환 및 알림 처리를 Qt 창에서 분리했습니다.
+- 단일 계정과 다중 계정의 기존 저장 형식을 유지합니다. 계정 기록의 디버그 출력에서 토큰 필드를 제외했습니다.
+- Windows 작업 표시줄 감지와 배치 계산을 분리했습니다. Explorer 조회가 실패하면 대체 위치를 사용하고 다음 조회에서 복구합니다.
+- [회귀 검사와 검증 범위](docs/verification-alpha5.md)를 추가했습니다.
+
 ## 0.2.0-alpha.4
 
 [이전 시험판과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-alpha.3...v0.2.0-alpha.4)

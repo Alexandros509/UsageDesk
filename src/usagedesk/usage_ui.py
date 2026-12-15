@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import random
 import subprocess
 import time
 from datetime import UTC, datetime
@@ -36,20 +35,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .antigravity import INSTALL_URL, AntigravitySession, find_cli, validate_cli
+from .antigravity import INSTALL_URL, find_cli, validate_cli
 from .applog import AppLog
-from .credentials import CredentialVault
-from .domain import (
-    MAX_JITTER_FRACTION,
-    RefreshPolicy,
-    ResetVerificationSchedule,
-    SmartRefreshPolicy,
-)
 from .formatting import PROVIDER_NAMES, format_clock_time
-from .grok import GROK_CLI, GrokSession
-from .grokbot import DASHBOARD_URL, GrokBotSession, session_cookie
+from .grok import GROK_CLI
+from .grokbot import DASHBOARD_URL, session_cookie
 from .i18n import tr
-from .notifications import NotificationCoordinator
 from .oauth import CONFIGS, MANUAL_REDIRECT, LoopbackLogin, ProviderError, Transaction
 from .preferences import (
     AppPreferences,
@@ -58,7 +49,7 @@ from .preferences import (
     DebugSimulationConfig,
     build_debug_snapshots,
 )
-from .providers import AccountSession
+from .usage_adapters import create_usage_service
 from .usage_rows import UsageRows, label
 
 MESSAGES = {
@@ -454,27 +445,22 @@ class UsagePane(QWidget):
         super().__init__(parent)
         self.directory = directory
         self.prefs: AppPreferences = prefs or AppPreferences()
-        self.sessions = {key: AccountSession(key, CredentialVault(directory)) for key in CONFIGS}
-        self.sessions["grok"] = GrokSession(CredentialVault(directory))
-        self.sessions["grokbot"] = GrokBotSession(CredentialVault(directory))
-        self.sessions["antigravity"] = AntigravitySession(CredentialVault(directory), directory)
-        self.policies = {key: RefreshPolicy() for key in self.sessions}
-        self.smart_policy = SmartRefreshPolicy()
-        self.reset_schedules = {key: ResetVerificationSchedule() for key in self.sessions}
-        self.notifications = NotificationCoordinator(directory)
+        self.usage = create_usage_service(directory)
+        self.sessions = self.usage.sessions
+        self.policies = self.usage.policies
+        self.smart_policy = self.usage.smart_policy
+        self.reset_schedules = self.usage.reset_schedules
+        self.notifications = self.usage.notifications
+        self.snapshots = self.usage.snapshots
+        self.errors = self.usage.errors
         self.announcement_service = CodexAnnouncementService()
         self.codex_announcement: CodexResetAnnouncement | None = None
         self._announcement_pending = False
         self.debug_config = DebugSimulationConfig()
         self._saved_live_snapshots: dict | None = None
 
-        self.snapshots = {}
-        self.errors = {}
-        self.grok_auth_revision = None
-        self.grokbot_auth_revision = None
         self.tasks = {}
         self._refresh_feedback_until = 0.0
-        self._last_any_fetch_mono = float("-inf")
         self.closed = False
         self.cards = {}
         self.account_bars = {}
@@ -611,12 +597,7 @@ class UsagePane(QWidget):
             or self.prefs.fixed_interval != previous_interval
         ):
             # Changing mode/interval only reschedules timers; never bursts requests immediately.
-            if self.prefs.refresh_mode == "fixed":
-                self.smart_policy.reset()
-            interval = self._effective_interval()
-            now = time.monotonic()
-            for policy in self.policies.values():
-                policy.reschedule(now, interval)
+            interval = self.usage.reschedule(self.prefs, time.monotonic())
             AppLog.event(
                 "Refresh",
                 f"Refresh cadence updated: mode={self.prefs.refresh_mode}, interval={interval}s",
@@ -627,9 +608,7 @@ class UsagePane(QWidget):
         self.render()
 
     def _effective_interval(self) -> int:
-        return self.smart_policy.effective_interval(
-            self.prefs.refresh_mode, self.prefs.fixed_interval
-        )
+        return self.usage.interval(self.prefs)
 
     def _sync_quick_controls(self) -> None:
         is_pace = self.prefs.graph_style == "pace"
@@ -680,7 +659,8 @@ class UsagePane(QWidget):
                 self.codex_announcement = None
         else:
             if self._saved_live_snapshots is not None:
-                self.snapshots = dict(self._saved_live_snapshots)
+                self.snapshots.clear()
+                self.snapshots.update(self._saved_live_snapshots)
                 self._saved_live_snapshots = None
             self.codex_announcement = None
         self.render()
@@ -695,18 +675,12 @@ class UsagePane(QWidget):
         self.render()
 
     def restore(self, key):
-        session = self.sessions[key]
-        epoch = session.epoch
-        self.submit(key, "restore", lambda: session.restore(epoch))
+        self.submit(key, "restore", self.usage.restore(key))
 
     def login(self, key, *, add_mode: bool = False):
         if key in self.tasks:
             return
-        if (
-            not add_mode
-            and self.errors.get(key) == "RATE_LIMITED"
-            and time.monotonic() < self.policies[key].retry_at
-        ):
+        if not add_mode and self.usage.login_blocked(key, time.monotonic()):
             return
         if key == "antigravity":
             session = self.sessions[key]
@@ -716,11 +690,7 @@ class UsagePane(QWidget):
             dialog.deleteLater()
             if accepted:
                 epoch = session.reset()
-                self.snapshots.pop(key, None)
-                self.errors.pop(key, None)
-                self.reset_schedules[key].clear()
-                self.policies[key].reconnect()
-                self.policies[key].begin(time.monotonic(), True)
+                self.usage.start_login(key, time.monotonic())
                 self.submit(key, "fetch", lambda: session.connect(epoch, path))
             return
         if key in {"grok", "grokbot"}:
@@ -733,11 +703,7 @@ class UsagePane(QWidget):
             if accepted:
                 session = self.sessions[key]
                 epoch = session.reset()
-                self.snapshots.pop(key, None)
-                self.errors.pop(key, None)
-                self.reset_schedules[key].clear()
-                self.policies[key].reconnect()
-                self.policies[key].begin(time.monotonic(), True)
+                self.usage.start_login(key, time.monotonic())
                 if key == "grokbot":
                     self.submit(key, "fetch", lambda: session.connect(epoch, source, cookie))
                 else:
@@ -745,13 +711,7 @@ class UsagePane(QWidget):
             return
 
         session = self.sessions[key]
-        if not add_mode:
-            self.policies[key].disconnect()
-            epoch = session.reset()
-            self.snapshots.pop(key, None)
-            self.reset_schedules[key].clear()
-        else:
-            epoch = session.epoch
+        epoch = session.epoch if add_mode else self.usage.prepare_login(key)
 
         dialog = LoginDialog(key, self)
         if dialog.exec() != QDialog.Accepted:
@@ -762,12 +722,7 @@ class UsagePane(QWidget):
         transaction, code = dialog.transaction, dialog.code
         dialog.transaction = dialog.code = None
         dialog.deleteLater()
-        if add_mode:
-            self.snapshots.pop(key, None)
-            self.errors.pop(key, None)
-            self.reset_schedules[key].clear()
-        self.policies[key].reconnect()
-        self.policies[key].begin(time.monotonic(), True)
+        self.usage.start_login(key, time.monotonic(), clear=add_mode)
         self.submit(
             key,
             "fetch",
@@ -781,14 +736,8 @@ class UsagePane(QWidget):
     def switch_account(self, key: str, account_id: str | None) -> None:
         if key not in CONFIGS or not account_id or key in self.tasks:
             return
-        session = self.sessions[key]
-        if not session.switch_account(account_id):
+        if not self.usage.switch_account(key, account_id):
             return
-        # Clear stale data & backoff for the new account; keep notifications isolated per account.
-        self.snapshots.pop(key, None)
-        self.errors.pop(key, None)
-        self.reset_schedules[key].clear()
-        self.policies[key].reconnect()
         self.refresh(key, True)
         self.render()
 
@@ -806,7 +755,7 @@ class UsagePane(QWidget):
             text=active.alias,
         )
         if ok:
-            session.rename_account(active.id, alias)
+            self.usage.accounts[key].rename_account(active.id, alias)
             self.render()
 
     def remove_active_account(self, key: str) -> None:
@@ -825,56 +774,28 @@ class UsagePane(QWidget):
             != QMessageBox.Yes
         ):
             return
-        self.notifications.reset_account_states(key, active.id)
-        session.remove_account(active.id)
-        self.snapshots.pop(key, None)
-        self.errors.pop(key, None)
-        self.reset_schedules[key].clear()
-        if session.tokens is not None:
-            self.policies[key].reconnect()
+        if self.usage.remove_account(key, active.id):
             self.refresh(key, True)
-        else:
-            self.policies[key].disconnect()
         self.render()
 
     def disconnect(self, key):
-        self.policies[key].disconnect()
-        self.snapshots.pop(key, None)
-        self.reset_schedules[key].clear()
-        if key in CONFIGS:
-            for acc in self.sessions[key].list_accounts():
-                self.notifications.reset_account_states(key, acc.id)
-        else:
-            self.notifications.reset_account_states(key, "default")
-        try:
-            self.sessions[key].reset(delete=True)
-            self.errors.pop(key, None)
-        except ProviderError as exc:
-            self.errors[key] = exc.code
+        self.usage.disconnect(key)
         self.render()
 
     def refresh(self, key, manual=False, *, bypass_backoff: bool | None = None):
         if self.debug_config.enabled:
             return
-        if key in self.tasks or self.sessions[key].tokens is None:
+        if self.closed or key in self.tasks:
             return
         now = time.monotonic()
-        if manual and self.prefs.refresh_mode == "smart":
-            if self.smart_policy.promote_active():
-                AppLog.event("Refresh", f"Manual refresh ({key}) promoted smart mode to active")
-        policy = self.policies[key]
-        if policy.begin(now, manual, bypass_backoff=bypass_backoff) is None:
+        operation = self.usage.begin(key, self.prefs, now, manual, bypass_backoff=bypass_backoff)
+        if operation is None:
             return
-        # Push next automatic tick forward by a full interval so out-of-band fetches never double-fire.
-        policy.defer_auto(now, self._effective_interval())
-        self._last_any_fetch_mono = now
         if manual:
             self._refresh_feedback_until = max(
                 self._refresh_feedback_until, now + MIN_REFRESH_FEEDBACK_SECONDS
             )
-        session = self.sessions[key]
-        epoch = session.epoch
-        self.submit(key, "fetch", lambda: session.fetch(epoch))
+        self.submit(key, "fetch", operation)
 
     def refresh_all(self, manual: bool = True):
         for key in self.sessions:
@@ -885,14 +806,9 @@ class UsagePane(QWidget):
         if self.closed or self.debug_config.enabled:
             return
         self._maybe_fetch_codex_announcement()
-        now = time.monotonic()
-        if self.prefs.refresh_mode == "smart":
-            if self.smart_policy.promote_active():
-                interval = self._effective_interval()
-                for policy in self.policies.values():
-                    policy.reschedule(now, interval)
-                self._sync_quick_controls()
-        if now - self._last_any_fetch_mono < 10.0:
+        refresh = self.usage.window_opened(self.prefs, time.monotonic())
+        self._sync_quick_controls()
+        if not refresh:
             return
         for key in self.sessions:
             self.refresh(key, manual=True, bypass_backoff=True)
@@ -902,9 +818,8 @@ class UsagePane(QWidget):
         if self.closed or self.debug_config.enabled:
             return
         AppLog.event("Refresh", "System resumed from sleep; triggering usage refresh")
-        for key in self.sessions:
-            if self.sessions[key].tokens is not None and not self.policies[key].halted:
-                self.refresh(key, manual=True, bypass_backoff=False)
+        for key in self.usage.wake_targets():
+            self.refresh(key, manual=True, bypass_backoff=False)
 
     def _maybe_fetch_codex_announcement(self) -> None:
         if (
@@ -936,54 +851,12 @@ class UsagePane(QWidget):
         if self.closed or self.debug_config.enabled:
             return
         now = time.monotonic()
-        if (
-            self.errors.get("grok")
-            and self.sessions["grok"].tokens is not None
-            and "grok" not in self.tasks
-        ):
-            revision = self.sessions["grok"].auth_store.revision()
-            if revision is not None and revision != self.grok_auth_revision:
-                self.grok_auth_revision = revision
-                self.policies["grok"].reconnect()
-        bot = self.sessions["grokbot"]
-        if (
-            self.errors.get("grokbot")
-            in {"AUTH_REQUIRED", "LOCAL_AUTH_MISSING", "INVALID_SESSION", "STORAGE_ERROR"}
-            and bot.tokens is not None
-            and bot.source == "cursor"
-            and "grokbot" not in self.tasks
-            and now - self.policies["grokbot"].last_start >= 10
-        ):
-            revision = bot.revision()
-            if revision is not None and revision != self.grokbot_auth_revision:
-                self.grokbot_auth_revision = revision
-                self.policies["grokbot"].reconnect()
-
-        for key in self.sessions:
-            # Precision reset verification (+1s/+10s/+30s past reset_at_utc) respects backoff.
-            if self.reset_schedules[key].pop_due(now):
-                AppLog.event("Refresh", f"{key} precision reset verification triggered")
+        for key, verify in self.usage.tick(self.tasks, now):
+            if verify:
                 self.refresh(key, manual=True, bypass_backoff=False)
             else:
                 self.refresh(key)
         self.render()
-
-    @staticmethod
-    def _primary_utilization(snapshot) -> float | None:
-        values = [q.used_percent for q in snapshot.limits if q.used_percent is not None]
-        return max(values) if values else None
-
-    @staticmethod
-    def _nearest_reset(snapshot) -> datetime | None:
-        resets = [q.reset_at_utc for q in snapshot.limits if q.reset_at_utc is not None]
-        return min(resets) if resets else None
-
-    def _account_id_for(self, key: str) -> str:
-        if key in CONFIGS:
-            active = self.sessions[key].active_account()
-            if active is not None:
-                return active.id
-        return "default"
 
     @Slot(object)
     def completed(self, result):
@@ -994,83 +867,12 @@ class UsagePane(QWidget):
             return
         key = task.key
         if task.kind == "restore":
-            if error:
-                self.errors[key] = error.code
-                AppLog.error("Auth", f"{key} credential restore failed: {error.code}")
-            elif value:
-                self.policies[key].reconnect()
+            if self.usage.restored(key, task.epoch, value, error):
                 self.refresh(key)
-        else:
-            policy = self.policies[key]
-            partial = (
-                key in {"grok", "grokbot", "antigravity"}
-                and not error
-                and value.limits
-                and all(q.used_percent is None for q in value.limits)
-            )
-            now_mono = time.monotonic()
-            now_utc = datetime.now(UTC)
-
-            if not error and not partial:
-                util = self._primary_utilization(value)
-                if util is not None and self.prefs.refresh_mode == "smart":
-                    if self.smart_policy.update({key: util}):
-                        AppLog.event(
-                            "Refresh",
-                            f"Smart mode transitioned to {self.smart_policy.current_mode} "
-                            f"({self._effective_interval()}s)",
-                        )
-            interval = self._effective_interval()
-            policy.finish(
-                policy.generation,
-                now_mono,
-                error.code if error else "USAGE_UNAVAILABLE" if partial else None,
-                error.retry_after if error else None,
-                0.0 if error else random.uniform(0, 5) if partial else 0.0,
-                jitter_fraction=random.uniform(0.0, MAX_JITTER_FRACTION) if error else 0.0,
-                interval=interval,
-            )
-            if error:
-                self.errors[key] = error.code
-                AppLog.warning("Refresh", f"{key} refresh failed: {error.code}")
-                if key == "grok":
-                    self.grok_auth_revision = self.sessions["grok"].auth_store.revision()
-                if key == "grokbot":
-                    self.grokbot_auth_revision = self.sessions[key].revision()
-                if error.code in {
-                    "STORAGE_ERROR",
-                    "REQUEST_REJECTED",
-                    "LOCAL_AUTH_MISSING",
-                    "INVALID_SESSION",
-                    "AGY_NOT_FOUND",
-                }:
-                    policy.halted = True
-            elif partial:
-                self.errors[key] = "USAGE_UNAVAILABLE"
-                if key == "grok":
-                    self.grok_auth_revision = self.sessions["grok"].auth_store.revision()
-                elif key == "grokbot":
-                    self.grokbot_auth_revision = self.sessions[key].revision()
-                previous = self.snapshots.get(key)
-                same_period = previous and [
-                    (q.key, q.reset_at_utc) for q in previous.limits
-                ] == [(q.key, q.reset_at_utc) for q in value.limits]
-                if not same_period or not any(q.used_percent is not None for q in previous.limits):
-                    self.snapshots[key] = value
-            else:
-                previous = self.snapshots.get(key)
-                self.errors.pop(key, None)
-                self.snapshots[key] = value
-                self.notifications.check_snapshot(
-                    key,
-                    PROVIDER_NAMES.get(key, key.title()),
-                    self._account_id_for(key),
-                    value,
-                    previous,
-                )
-                self.reset_schedules[key].update(self._nearest_reset(value), now_utc, now_mono)
-                if key == "codex":
-                    self._maybe_fetch_codex_announcement()
+        elif self.usage.finish(
+            key, task.epoch, value, error, self.prefs, time.monotonic(), datetime.now(UTC)
+        ) and key == "codex":
+            self._maybe_fetch_codex_announcement()
         self._sync_quick_controls()
         self.render()
 

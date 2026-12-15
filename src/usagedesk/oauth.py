@@ -12,15 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from .i18n import tr
-
-
-class ProviderError(Exception):
-    """Only fixed, non-sensitive error codes may cross the worker/UI boundary."""
-
-    def __init__(self, code: str, retry_after: float | None = None):
-        super().__init__(code)
-        self.code = code
-        self.retry_after = retry_after
+from .ports import ProviderError as ProviderError
 
 
 @dataclass(frozen=True)

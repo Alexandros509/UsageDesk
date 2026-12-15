@@ -16,7 +16,7 @@ class AccountRecord:
     id: str
     provider: str
     label: str
-    tokens: dict
+    tokens: dict = field(repr=False)
     alias: str = ""
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
@@ -116,3 +116,31 @@ def serialize_vault_payload(
         "active_id": resolved_active,
         "accounts": [acc.to_dict() for acc in accounts],
     }
+
+
+def upsert_account(
+    accounts: list[AccountRecord], provider: str, tokens: dict, alias: str,
+    *, adding: bool, target_id: str | None = None, account_id: str | None = None,
+) -> AccountRecord:
+    """Explicit additions match identity. Routine updates only target the selected record."""
+    email, subject = tokens.get("email"), tokens.get("account_id")
+    label = email or subject or f"{provider.title()} #{len(accounts) + 1}"
+    if adding:
+        record = next((a for a in accounts if
+                       (subject and a.tokens.get("account_id") == subject)
+                       or (email and a.tokens.get("email") == email)), None)
+    else:
+        idx = resolve_token_rotation_index(accounts, account_id=target_id) if target_id else None
+        record = accounts[idx] if idx is not None else None
+    if record is None:
+        default = not accounts and not (adding and alias)
+        key = account_id or ("default" if default else uuid4().hex)
+        record = AccountRecord(key, provider, label, tokens, alias)
+        accounts.append(record)
+    else:
+        record.tokens = tokens
+        if adding or not record.label:
+            record.label = label
+        if alias:
+            record.alias = alias
+    return record

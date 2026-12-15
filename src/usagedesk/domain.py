@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
-from .i18n import tr
+from .messages import tr
 
 MAX_RETRY_AFTER = 3600.0
 BASE_BACKOFF_DELAY = 60.0
@@ -334,3 +334,10 @@ class RefreshPolicy:
         self.failures = 0
         self.last_start = float("-inf")
         self.retry_at = self.next_auto = 0.0
+
+
+def retain_previous(previous: list[QuotaLimit], incoming: list[QuotaLimit]) -> bool:
+    """An incomplete reading may only borrow values from the same reset windows."""
+    return any(q.used_percent is not None for q in previous) and [
+        (q.key, q.reset_at_utc) for q in previous
+    ] == [(q.key, q.reset_at_utc) for q in incoming]

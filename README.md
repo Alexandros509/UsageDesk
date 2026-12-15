@@ -12,10 +12,10 @@
 *Claude · Codex · Grok · Grok Bot · Antigravity의 실시간 사용량과 초기화 시각을 도형 코딩 게이지와 페이스 그래프로 확인하고, 자주 쓰는 앱·문서·웹 링크를 같은 Windows 바에서 즉시 여는 독립 데스크톱 유틸리티입니다.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.2.0--alpha.4-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-0.2.0--alpha.5-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20562%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20570%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -74,13 +74,13 @@
 
 ---
 
-[변경 기록](CHANGELOG.md) · [최신 공개 시험판 0.2.0-alpha.4](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-alpha.4) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
+[변경 기록](CHANGELOG.md) · [최신 공개 시험판 0.2.0-alpha.5](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-alpha.5) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
 
 **Windows x64** · 서명되지 않은 포터블 ZIP 전체를 풀고 `UsageDesk\UsageDesk.exe`를 실행하세요. 구버전은 a34를 거쳐 SemVer 업데이트를 확인하거나 최신판을 바로 내려받을 수 있습니다. 앱은 GitHub 다운로드 페이지까지 안내합니다. 고정을 유지하려면 앱을 종료하고 같은 경로에 폴더 전체를 교체하세요. 폴더 항목을 읽지 못하는 구버전으로 돌아갈 때는 먼저 설정을 백업하세요.
 
 **로컬 빌드** · `dist\current\UsageDesk.exe`를 작업 표시줄에 한 번 고정하세요. `build.ps1`은 6가지 실행 검사 후 이 경로를 갱신하고 이전 사본을 dist에 보관합니다. 실행 중이면 종료 후 `.\.venv\Scripts\python.exe scripts/promote_build.py`를 실행하세요. 서비스별 버튼은 앱 실행 중에만 표시됩니다.
 
-[동작 확인표](docs/verification-alpha4.md) · **화면과 실행 → 작업 표시줄**에서 다른 표시 방식과 함께 켜거나 작업 표시줄만 사용할 수 있습니다. Windows 기본 버튼은 운영체제의 정렬과 미리보기를 따릅니다. **트레이 왼쪽 밀착**은 주 화면에 별도 창으로 표시합니다. 크기·아이콘 간격·트레이 간격·자동 숨김·전체 화면 동작을 설정할 수 있습니다. 여백이 부족하면 작업 표시줄 위로 이동합니다. Explorer 버전과 작업 표시줄 변경 도구에 따라 여백 추정에 차이가 있을 수 있습니다. 마우스를 올려 한도를 확인하고 클릭해 상세 정보를 엽니다.
+[동작 확인표](docs/verification-alpha5.md) · **화면과 실행 → 작업 표시줄**에서 다른 표시 방식과 함께 켜거나 작업 표시줄만 사용할 수 있습니다. Windows 기본 버튼은 운영체제의 정렬과 미리보기를 따릅니다. **트레이 왼쪽 밀착**은 주 화면에 별도 창으로 표시합니다. 크기·아이콘 간격·트레이 간격·자동 숨김·전체 화면 동작을 설정할 수 있습니다. 여백이 부족하면 작업 표시줄 위로 이동합니다. Explorer 버전과 작업 표시줄 변경 도구에 따라 여백 추정에 차이가 있을 수 있습니다. 마우스를 올려 한도를 확인하고 클릭해 상세 정보를 엽니다.
 
 **여러 화면 함께 쓰기** · **화면과 실행 → 서비스 배치 → 동시에 표시**에서 전체 바, 미니 도킹바, 집중 캡슐, 트레이 한 칸, 플로팅 버튼, 작업 표시줄을 각각 켜고 끈 후 **저장**하세요. 각 메뉴의 미리보기 아래에서도 켜고 끌 수 있습니다. 기본값을 바꿔도 다른 화면은 유지됩니다. 전부 끄면 기본 트레이 메뉴에서 설정을 다시 열 수 있습니다.
 
@@ -220,6 +220,10 @@ AI 코딩·리서치 작업을 하다 보면 Claude, Codex, Grok, Grok Bot, Anti
 
 ## 🏗️ 아키텍처 & Powered By
 
+**alpha.5**에서는 사용량과 계정 관리에 도메인 주도 설계(DDD)와 헥사고날 구조를 적용했습니다. [UsageService](src/usagedesk/usage_service.py)가 조회 시점과 재시도를 결정하고, 계정 전환 전 요청의 결과를 걸러낸 뒤 [포트](src/usagedesk/ports.py)를 통해 알림을 전달합니다. [usage_adapters.py](src/usagedesk/usage_adapters.py)에서 실제 서비스와 저장소를 연결합니다. 핵심 규칙은 Qt·Windows·네트워크 없이 테스트할 수 있습니다.
+
+기존 단일 계정과 다중 계정 저장 형식을 모두 읽습니다. 설정을 옮기거나 계정을 다시 등록할 필요가 없습니다. [기능별 회귀 검증 기록](docs/verification-alpha5.md)을 확인하세요.
+
 **alpha.4**에서는 주간 한도가 소진됐을 때 5시간 한도에 적용할 규칙을 [quota_rules.py](src/usagedesk/quota_rules.py)로 모았습니다. 이 모듈은 Python 표준 라이브러리만 사용합니다. 제공자가 보낸 원래 값은 보존합니다. 한도를 제공하지 않은 경우에는 미제공으로 표시합니다.
 
 [usage_rows.py](src/usagedesk/usage_rows.py)는 사용량 카드의 Qt 위젯을 관리합니다. 데이터가 그대로면 기존 행을 유지하고 남은 시간과 페이스 그래프의 시각만 갱신합니다. 계정 선택 목록도 이름이나 구성이 바뀔 때만 다시 채웁니다. 전체 바와 소형 화면은 같은 입력을 중복 계산하지 않습니다.
@@ -228,21 +232,30 @@ AI 코딩·리서치 작업을 하다 보면 Claude, Codex, Grok, Grok Bot, Anti
 
 ```mermaid
 flowchart TB
-    UI["Presentation (PySide6 Qt 6)<br/>bar.py · bar_canvas.py · studio.py · display_editor.py · display_preview.py · settings_search.py · compact.py · orbit.py · quota_paint.py · ui.py · usage_ui.py · usage_rows.py · pace.py · data_settings_ui.py · language_ui.py · welcome_ui.py · shapes.py · appearance.py"]
-    CORE["Application rules and formatting<br/>domain.py · display_options.py · quota_view.py · formatting.py · notifications.py · accounts.py"]
-    INFRA["Providers & Windows Adapters<br/>taskstrip.py · display_store.py · providers.py · oauth.py · grok.py · grokbot.py · antigravity.py · credentials.py(DPAPI) · appbar.py · monitors.py · hotkeys.py · cpu.py"]
-
-    RULES["Quota rules (standard library only)<br/>quota_rules.py"]
-    UI --> RULES
-    CORE --> RULES
-    UI -->|"renders state & triggers actions"| CORE
-    UI -->|"delegates async I/O workers"| INFRA
-    INFRA -->|"normalizes quotas & applies backoff/redaction"| CORE
+    UI["Qt views & workers<br/>usage_ui.py · usage_rows.py"]
+    APP["UsageService<br/>usage_service.py"]
+    DOMAIN["Domain rules<br/>domain.py · accounts.py · quota_rules.py"]
+    PORTS["Ports<br/>ports.py"]
+    WIRE["Desktop wiring<br/>usage_adapters.py"]
+    ADAPTERS["Sessions · notifications · logs<br/>providers.py · grok.py · grokbot.py · antigravity.py"]
+    STORAGE["AccountRepository → CredentialStore<br/>account_repository.py · credentials.py"]
+    STRIP["Taskbar view<br/>taskstrip.py"]
+    UI --> APP
+    UI --> WIRE
+    WIRE --> APP
+    WIRE --> ADAPTERS
+    APP --> DOMAIN
+    APP --> PORTS
+    ADAPTERS -. implement .-> PORTS
+    ADAPTERS --> STORAGE
+    STORAGE --> PORTS
+    STRIP --> WINDOWS["Windows probe<br/>windows_shell.py"]
+    STRIP --> PLAN["Placement rules<br/>taskbar_layout.py"]
 ```
 
 바·플로팅 버튼·미리보기는 `quota_view.py`에서 한도 선택과 표시 문구를, `quota_paint.py`에서 Qt 그리기를 공유합니다. 테스트에서 모듈 간 상대 임포트의 순환을 검사합니다. 0.2.0-alpha.4 포터블 폴더 실측(인벤토리 생성 전) 71.5 MiB 중 PySide6는 43.6 MiB입니다.
 
-표시 규칙은 `display_options.py`, QSettings 저장은 `display_store.py`, Windows 트레이 위치 계산은 `taskstrip.py`에서 담당합니다. 전체 바와 미리보기는 같은 `BarCanvas`로 그립니다.
+표시 규칙은 `display_options.py`, QSettings 저장은 `display_store.py`, Windows 트레이 감지는 `windows_shell.py`, 배치 계산은 `taskbar_layout.py`에서 담당합니다. 전체 바와 미리보기는 같은 `BarCanvas`로 그립니다.
 
 ```text
 UsageDesk/
@@ -261,7 +274,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # Windows DPAPI 암호화 저장소 & 원자적 설정 저장
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows 데스크톱 통합
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # pytest 자동 테스트 562개 (도메인·탄력성·알림·진단·페이스·UI·다중 모니터·i18n)
+├── tests/                   # pytest 자동 테스트 570개 (도메인·탄력성·알림·진단·페이스·UI·다중 모니터·i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, 제3자 라이선스 원문
 └── .github/workflows/       # Windows CI (버전 일치 검증 · Ruff · pytest)
@@ -276,7 +289,7 @@ UsageDesk/
 | **`httpx`** | 타임아웃·리다이렉트 제어 및 `Retry-After` / Cloudflare 챌린지 감지를 갖춘 서비스 직접 호출 |
 | **Windows DPAPI & Win32 API (`pywin32`)** | 현재 사용자 범위 자격 증명 암호화, 독립 상·하단 AppBar 도킹, `WM_POWERBROADCAST` 절전 복귀 감지, 전역 단축키, `HKCU\...\Run` 자동 시작 |
 | **PyInstaller** | 외부 PATH DLL 오염을 차단한 결정론적 Windows x64 포터블 폴더 번들 생성 |
-| **`pytest` + `Ruff` + GitHub Actions** | 562개 자동 테스트, 한/영 UI AST·실행 검사, 버전 일치 검증, 린트 자동화 |
+| **`pytest` + `Ruff` + GitHub Actions** | 570개 자동 테스트, 한/영 UI AST·실행 검사, 버전 일치 검증, 린트 자동화 |
 
 ---
 
@@ -348,7 +361,7 @@ UsageDesk/
 | 방식 | 대상 | 명령 / 경로 | 안내 |
 | --- | --- | --- | --- |
 | **소스 빠른 시작** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | `uv.lock` 기준으로 Python 3.13과 의존성을 프로젝트 내부 `.venv`에 격리 설치합니다. |
-| **포터블 알파 EXE 빌드** | 로컬 배포 / EXE 실행 | `.\build.ps1` | `dist\0.2.0-alpha.4\UsageDesk\`에 포터블 폴더를 생성하고 자동 스모크 테스트까지 검증합니다. **EXE만 옮기지 말고 폴더 전체를 이동**하세요. |
+| **포터블 알파 EXE 빌드** | 로컬 배포 / EXE 실행 | `.\build.ps1` | `dist\0.2.0-alpha.5\UsageDesk\`에 포터블 폴더를 생성하고 자동 스모크 테스트까지 검증합니다. **EXE만 옮기지 말고 폴더 전체를 이동**하세요. |
 | **릴리스 아카이브 패키징** | 배포 검수 / 무결성 확인 | `python scripts/package_release.py` | EXE ZIP · 대응 소스 ZIP · `SHA256SUMS` 체크섬을 함께 생성합니다. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | **디버그 UI 시뮬레이터** | 실제 계정 없이 UI/알림/그래프 테스트 | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | 일반 설정 하단에 슬라이더 시뮬레이터가 열려 바·페이스 그래프·배지를 실시간으로 시험할 수 있습니다. |
 
@@ -437,14 +450,14 @@ UsageDesk/
 
 ## ✅ 자동 검증 현황 & 🛠️ 핵심 기술 결정
 
-### 정량 검증 결과 (`0.2.0-alpha.4` 기준)
+### 정량 검증 결과 (`0.2.0-alpha.5` 기준)
 
 | 검증 항목 | 결과 | 검증 범위 |
 | --- | --- | --- |
-| **`pytest` 단위 · 통합 테스트** | **562 passed (0 failed)** | 스마트 갱신, 백오프, OAuth 회전 레이스, 알림 엔진, 마스킹·로그 순환, 진단 리포트, 페이스 그래프(평일/DST), 링 분할·색상 모드, 다중 계정, 다중 모니터, AppBar, 런처, 단축키 |
+| **`pytest` 단위 · 통합 테스트** | **570 passed (0 failed)** | 스마트 갱신, 백오프, OAuth 회전 레이스, 알림 엔진, 마스킹·로그 순환, 진단 리포트, 페이스 그래프(평일/DST), 링 분할·색상 모드, 다중 계정, 다중 모니터, AppBar, 런처, 단축키 |
 | **한/영 국제화 AST + 실행 검사** | **PASS (한/영 100% 일치)** | 모든 `tr()` 문자열 리터럴 등록 검증 및 영어 프로세스 실위젯 전수 한글 누수 검사 |
 | **Ruff 린트 (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | `E4/E7/E9/F/I/UP/B` 규칙 전체 통과 |
-| **버전 일치 검사** | **PASS (`0.2.0-alpha.4`)** | `pyproject.toml` ↔ `usagedesk.__version__` 일치 자동 검증 (CI 포함) |
+| **버전 일치 검사** | **PASS (`0.2.0-alpha.5`)** | `pyproject.toml` ↔ `usagedesk.__version__` 일치 자동 검증 (CI 포함) |
 | **GUI & 포터블 EXE 스모크 테스트** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` 및 `build.ps1` → `smoke_package.py` 기동·정상 종료 검증 |
 | **GitHub Actions Windows CI** | **구성 완료** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — Push/PR마다 자동 실행 |
 
