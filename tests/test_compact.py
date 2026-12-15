@@ -335,6 +335,7 @@ def test_strip_switch_and_popup(window):
 def test_strip_hover_and_dismiss(window):
     from PySide6.QtCore import QEvent, QPointF
     from PySide6.QtGui import QEnterEvent
+    from PySide6.QtTest import QSignalSpy
 
     widget, app = window
     bar = widget.bar
@@ -342,12 +343,18 @@ def test_strip_hover_and_dismiss(window):
                                      taskbar_style='dock', taskbar_services=('codex', 'claude')))
     app.processEvents()
     strip = bar.compact.strip
+    # Keep a synthetic pointer over one stationary strip, independent of shell polling.
+    strip.timer.stop()
+    assert strip.delay.interval() == 220
     for key in ('claude', 'codex'):
         button = strip.buttons[key]
         app.sendEvent(button, QEnterEvent(QPointF(), QPointF(), QPointF()))
         assert strip.delay.isActive()
-        QTest.qWait(280)
-        assert strip.tip.isVisible() and strip.tip.accessibleName() == button.toolTip()
+        fired = QSignalSpy(strip.delay.timeout)
+        assert fired.wait(2000)
+        assert strip.tip.isVisible()
+        assert not strip.delay.isActive()
+        assert strip.tip.accessibleName() == button.toolTip()
         assert '5h' in strip.tip.accessibleName() and '7d' in strip.tip.accessibleName()
         assert strip.tip.grab().toImage().pixelColor(6, 20).alpha() == 255
         assert not strip.geometry().intersects(strip.tip.geometry())
