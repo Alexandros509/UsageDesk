@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from .i18n import tr
+from .quota_rules import effective_usage, exhausted_weekly
 
 PROVIDER_NAMES: dict[str, str] = {
     "claude": "Claude",
@@ -170,8 +171,7 @@ def limit_color_hex(
 
     Preserves distinct hue families per limit/provider even at warning/critical levels.
     """
-    exhausted = exhausted_weekly(quota, provider, snapshot) is not None
-    used = 100.0 if exhausted else float(quota.used_percent or 0.0)
+    used = effective_usage(quota, provider, snapshot).used or 0.0
     tier = _tier_index(used)
     shape = limit_shape(quota, provider, model_index)
 
@@ -208,56 +208,9 @@ def limit_color_hex(
     return ("#28b446", "#ff9500", "#ff3b30")[tier]
 
 
-def exhausted_weekly(quota, provider: str | None, snapshot):
-    """Account-wide weekly exhaustion limits the five-hour subscription pool."""
-    if snapshot is None:
-        return None
-    if provider == "antigravity":
-        if quota.window_seconds != 18000 or quota.used_percent is None:
-            return None
-        pool = snapshot.quota_groups.get(quota.key)
-        if not pool:
-            return None
-        return next(
-            (
-                q
-                for q in snapshot.limits
-                if q.window_seconds == 604800
-                and snapshot.quota_groups.get(q.key) == pool
-                and q.used_percent is not None
-                and q.used_percent >= 100
-            ),
-            None,
-        )
-    if provider == "codex":
-        if quota.window_seconds != 18000 or quota.used_percent is None:
-            return None
-        return next(
-            (
-                q
-                for q in snapshot.limits
-                if q.window_seconds == 604800
-                and q.used_percent is not None
-                and q.used_percent >= 100
-            ),
-            None,
-        )
-    if provider != "claude" or quota.key != "five_hour":
-        return None
-    return next(
-        (
-            q
-            for q in snapshot.limits
-            if q.key == "seven_day" and q.used_percent is not None and q.used_percent >= 100
-        ),
-        None,
-    )
-
-
 def display_percent(quota, options, *, provider=None, snapshot=None):
-    if exhausted_weekly(quota, provider, snapshot) is not None:
-        return 0 if options.quota_display == "remaining" else 100
-    return quota.remaining_percent if options.quota_display == "remaining" else quota.used_percent
+    usage = effective_usage(quota, provider, snapshot)
+    return usage.remaining if options.quota_display == "remaining" else usage.used
 
 
 def percentage_text(quota, options, provider=None, snapshot=None) -> str:

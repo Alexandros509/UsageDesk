@@ -487,3 +487,50 @@ def test_grok_partial_billing_preserves_same_period_value_and_renders_reset(tmp_
         pane.pool.waitForDone()
         pane.deleteLater()
         app.processEvents()
+
+
+def test_card_updates_weekly_exhaustion_reset_and_disconnect(tmp_path, monkeypatch):
+    from datetime import timedelta
+    from unittest.mock import Mock
+
+    from PySide6.QtWidgets import QProgressBar
+
+    app = QApplication.instance() or QApplication([])
+    pane = UsagePane(tmp_path, autoload=False)
+    pane.timer.stop()
+    clock = Mock()
+    now = datetime.now(UTC)
+    clock.now.return_value = now
+    monkeypatch.setattr('usagedesk.usage_ui.datetime', clock)
+    snap = Snapshot(now, [QuotaLimit('five_hour', '5h', 23, now+timedelta(minutes=61), 18000),
+                          QuotaLimit('seven_day', '7d', 100, None, 604800)])
+    pane.snapshots['claude'] = snap
+    layout = pane.cards['claude'][1]
+
+    def row(i):
+        return layout.itemAt(i).widget()
+
+    try:
+        pane.render()
+        assert isinstance(row(1), QProgressBar) and row(1).value() == 100
+        assert '주간 한도 소진' in row(0).text()
+        assert '1시간 1분' in row(2).text()
+        clock.now.return_value += timedelta(seconds=1)
+        pane.render()
+        assert '1시간 0분' in row(2).text()
+        snap.limits[1] = replace(snap.limits[1], used_percent=99)
+        snap.notes.append('note')
+        pane.render()
+        assert row(1).value() == 23 and row(layout.count()-1).text() == 'note'
+        monkeypatch.setattr(pane, '_quota_display_mode', lambda: 'remaining')
+        clock.now.return_value = now + timedelta(minutes=61)
+        pane.render()
+        assert row(1).value() == 77 and '초기화 확인 대기' in row(2).text()
+        pane.snapshots.clear()
+        pane.render()
+        assert layout.count() == 1 and row(0).text() == '—'
+    finally:
+        pane.shutdown()
+        pane.pool.waitForDone()
+        pane.deleteLater()
+        app.processEvents()

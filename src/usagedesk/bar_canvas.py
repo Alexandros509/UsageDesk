@@ -21,7 +21,6 @@ from .display_options import visible_limits
 from .formatting import (
     PROVIDER_NAMES,
     SPRING_DURATION,
-    exhausted_weekly,
     fill_range,
     interpolate_fill,
     percentage_text,
@@ -32,6 +31,7 @@ from .formatting import (
     weekly_explanation,
 )
 from .i18n import tr
+from .quota_rules import effective_usage
 from .shapes import paint_quota_gauge
 
 
@@ -392,6 +392,7 @@ class BarCanvas(QWidget):
                 )
             )
             left = rect.left() + 5
+            used_val = effective_usage(quota, provider, snapshot).used
             if self.options.icons:
                 gauge_rect = QRectF(left, (rect.height() - 19) / 2, 19, 19)
                 if quota.badge_text is not None:
@@ -407,8 +408,6 @@ class BarCanvas(QWidget):
                         text_color=foreground,
                     )
                 else:
-                    exhausted = exhausted_weekly(quota, provider, snapshot) is not None
-                    used_val = 100.0 if exhausted else quota.used_percent
                     start_f = end_f = None
                     if used_val is not None:
                         if self._transition_start is not None:
@@ -428,8 +427,6 @@ class BarCanvas(QWidget):
             if self.options.percentages:
                 shown_text = text
                 if self._transition_start is not None and quota.badge_text is None:
-                    exhausted = exhausted_weekly(quota, provider, snapshot) is not None
-                    used_val = 100.0 if exhausted else quota.used_percent
                     if used_val is not None:
                         t_clamped = min(
                             1.0, max(0.0, (time.monotonic() - self._transition_start) / SPRING_DURATION)

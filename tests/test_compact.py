@@ -713,3 +713,60 @@ def test_unchanged_refresh_reuses_pairs_until_connection_changes(window, monkeyp
     pane.sessions['grokbot'].tokens = None
     bar.refresh()
     assert 'grokbot' not in bar.compact.strip.buttons
+
+
+def test_card_reuses_rows_and_advances_pace_without_duplicate_clicks(window):
+    from usagedesk.pace import PaceGraphWidget
+
+    pane = window[0].usage
+    layout = pane.cards['claude'][1]
+    pane.render()
+    first = layout.itemAt(0).widget()
+    clicked = []
+    pane.toggle_quota_display_requested.connect(lambda: clicked.append(True))
+    for _ in range(5):
+        pane.render()
+    assert layout.itemAt(0).widget() is first
+    QTest.mouseClick(first, Qt.LeftButton)
+    assert clicked == [True]
+    pane.set_preferences(replace(pane.prefs, graph_style='pace'))
+    graph = layout.itemAt(0).widget()
+    assert isinstance(graph, PaceGraphWidget)
+    now = datetime.now(UTC)
+    graph.now = now - timedelta(days=1)
+    pane.render()
+    assert layout.itemAt(0).widget() is graph and graph.now >= now
+    pane.snapshots['claude'].warnings.append('warning')
+    pane.render()
+    assert layout.itemAt(layout.count()-1).widget().text() == 'warning'
+    pane.set_preferences(replace(pane.prefs, pace_weekdays_only=True))
+    assert layout.itemAt(0).widget().weekdays_only
+
+
+def test_account_picker_does_not_reset_on_timer_and_updates_on_edit(window):
+    from usagedesk.accounts import AccountRecord
+
+    pane = window[0].usage
+    session = pane.sessions['claude']
+    session.accounts = [AccountRecord('a', 'claude', 'A', {}), AccountRecord('b', 'claude', 'B', {})]
+    combo = pane.account_bars['claude'][1]
+    pane.render()
+    resets = []
+    combo.model().modelReset.connect(lambda: resets.append(True))
+    session.active_account_id = 'b'
+    pane.render()
+    assert not resets and combo.currentData() == 'b'
+    session.accounts[1].alias = 'Work'
+    pane.render()
+    assert combo.currentText() == 'Work'
+    session.accounts.clear()
+    pane.render()
+    assert combo.count() == 0
+
+
+def test_missing_five_hour_value_stays_unknown_during_weekly_exhaustion():
+    from usagedesk.quota_rules import effective_usage
+
+    five = quota('five_hour', None, 18000)
+    snap = Snapshot(datetime.now(UTC), [five, quota('seven_day', 100, 604800)])
+    assert effective_usage(five, 'claude', snap) == (None, None, False)

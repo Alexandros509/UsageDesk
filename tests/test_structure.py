@@ -1,4 +1,5 @@
 import ast
+import sys
 from graphlib import TopologicalSorter
 from pathlib import Path
 from runpy import run_path
@@ -37,7 +38,7 @@ def test_pin_path_survives_version_change(tmp_path):
 
 
 def test_quota_and_display_rules_keep_platform_imports_out():
-    for name in ('display_options', 'quota_view', 'domain', 'formatting'):
+    for name in ('display_options', 'quota_view', 'domain', 'formatting', 'quota_rules'):
         source = ROOT / 'src' / 'usagedesk' / (name + '.py')
         for node in ast.walk(ast.parse(source.read_text(encoding='utf-8'))):
             modules = []
@@ -46,3 +47,12 @@ def test_quota_and_display_rules_keep_platform_imports_out():
             elif isinstance(node, ast.ImportFrom):
                 modules = [node.module or '']
             assert not any(m.startswith(('PySide6', 'win32', 'ctypes', 'httpx')) for m in modules), name
+
+
+def test_quota_domain_has_no_runtime_adapters():
+    path = ROOT / 'src' / 'usagedesk' / 'quota_rules.py'
+    for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+        if isinstance(node, ast.ImportFrom):
+            assert node.level == 0 and node.module in sys.stdlib_module_names
+        elif isinstance(node, ast.Import):
+            assert all(item.name.split('.')[0] in sys.stdlib_module_names for item in node.names)

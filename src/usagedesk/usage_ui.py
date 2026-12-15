@@ -5,7 +5,17 @@ import subprocess
 import time
 from datetime import UTC, datetime
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import (
+    QObject,
+    QRunnable,
+    QSignalBlocker,
+    Qt,
+    QThreadPool,
+    QTimer,
+    QUrl,
+    Signal,
+    Slot,
+)
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -19,7 +29,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
-    QProgressBar,
     QPushButton,
     QScrollArea,
     QTabWidget,
@@ -36,18 +45,12 @@ from .domain import (
     ResetVerificationSchedule,
     SmartRefreshPolicy,
 )
-from .formatting import (
-    PROVIDER_NAMES,
-    exhausted_weekly,
-    format_clock_time,
-    limit_color_hex,
-)
+from .formatting import PROVIDER_NAMES, format_clock_time
 from .grok import GROK_CLI, GrokSession
 from .grokbot import DASHBOARD_URL, GrokBotSession, session_cookie
 from .i18n import tr
 from .notifications import NotificationCoordinator
 from .oauth import CONFIGS, MANUAL_REDIRECT, LoopbackLogin, ProviderError, Transaction
-from .pace import PaceGraphWidget, build_pace_points
 from .preferences import (
     AppPreferences,
     CodexAnnouncementService,
@@ -56,6 +59,7 @@ from .preferences import (
     build_debug_snapshots,
 )
 from .providers import AccountSession
+from .usage_rows import UsageRows, label
 
 MESSAGES = {
     "AGY_NOT_FOUND": tr("Antigravity CLI를 찾지 못했습니다. agy.exe 설치 경로를 선택하세요."),
@@ -108,28 +112,6 @@ AUTH_ACTION_ERRORS = frozenset({
     "STORAGE_ERROR",
 })
 MIN_REFRESH_FEEDBACK_SECONDS = 0.8
-
-
-def label(text=""):
-    widget = QLabel(text)
-    widget.setTextFormat(Qt.PlainText)
-    widget.setWordWrap(True)
-    return widget
-
-
-class ClickableLabel(QLabel):
-    clicked = Signal()
-
-    def __init__(self, text="", parent=None):
-        super().__init__(text, parent)
-        self.setTextFormat(Qt.PlainText)
-        self.setWordWrap(True)
-        self.setCursor(Qt.PointingHandCursor)
-
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            self.clicked.emit()
-        super().mouseReleaseEvent(event)
 
 
 class LoginDialog(QDialog):
@@ -577,7 +559,7 @@ class UsagePane(QWidget):
             status = label(tr("계정 미연결"))
             card_layout.addWidget(status)
             data = QWidget()
-            data_layout = QVBoxLayout(data)
+            data_layout = UsageRows(data, key, self.toggle_quota_display_requested.emit)
             data_layout.setContentsMargins(0, 0, 0, 0)
             card_layout.addWidget(data)
             row = QHBoxLayout()
@@ -1100,6 +1082,24 @@ class UsagePane(QWidget):
             return owner.bar.options.quota_display
         return "used"
 
+    def _sync_account_bar(self, key):
+        holder, combo, _, rename, remove = self.account_bars[key]
+        session = self.sessions[key]
+        accounts = session.list_accounts()
+        holder.setVisible(bool(accounts))
+        items = [(account.display_name, account.id) for account in accounts]
+        active = session.active_account() if items else None
+        # Preserve an open account picker when only the refresh clock ticks.
+        with QSignalBlocker(combo):
+            if items != [(combo.itemText(i), combo.itemData(i)) for i in range(combo.count())]:
+                combo.clear()
+                for name, account_id in items:
+                    combo.addItem(name, account_id)
+            if active is not None:
+                combo.setCurrentIndex(max(0, combo.findData(active.id)))
+        rename.setEnabled(active is not None)
+        remove.setEnabled(active is not None)
+
     def render(self):
         now = datetime.now(UTC)
         now_mono = time.monotonic()
@@ -1108,22 +1108,8 @@ class UsagePane(QWidget):
         use_pace = self.prefs.graph_style == "pace"
 
         for key, (status, layout, buttons) in self.cards.items():
-            # Sync multi-account bar for Claude & Codex.
             if key in self.account_bars:
-                acc_holder, combo, _add, rename_btn, remove_btn = self.account_bars[key]
-                accounts = self.sessions[key].list_accounts()
-                acc_holder.setVisible(bool(accounts))
-                if accounts:
-                    active = self.sessions[key].active_account()
-                    combo.blockSignals(True)
-                    combo.clear()
-                    for rec in accounts:
-                        combo.addItem(rec.display_name, rec.id)
-                    if active is not None:
-                        combo.setCurrentIndex(max(0, combo.findData(active.id)))
-                    combo.blockSignals(False)
-                    rename_btn.setEnabled(active is not None)
-                    remove_btn.setEnabled(active is not None)
+                self._sync_account_bar(key)
 
             policy = self.policies[key]
             snapshot = self.snapshots.get(key)
@@ -1186,90 +1172,8 @@ class UsagePane(QWidget):
             if len(buttons) > 3:
                 buttons[3].setVisible(bool(error and error in AUTH_ACTION_ERRORS))
 
-            while layout.count():
-                item = layout.takeAt(0)
-                w = item.widget()
-                if w is not None:
-                    w.hide()
-                    w.setParent(None)
-                    w.deleteLater()
-            if not snapshot:
-                layout.addWidget(label("—"))
-                continue
-
-            if use_pace:
-                pts = build_pace_points(key, snapshot)
-                if pts:
-                    layout.addWidget(
-                        PaceGraphWidget(
-                            pts,
-                            show_remaining=show_remaining,
-                            weekdays_only=self.prefs.pace_weekdays_only,
-                            now=now,
-                        )
-                    )
-
-            model_idx = 0
-            for quota in snapshot.limits:
-                percent = quota.used_percent
-                exhausted = exhausted_weekly(quota, key, snapshot) is not None
-                shown_used = 100.0 if exhausted else percent
-                shown_rem = 0.0 if exhausted else quota.remaining_percent
-                if percent is None:
-                    row_text = tr("{p0} · 사용률 미제공", p0=quota.label)
-                elif exhausted:
-                    row_text = tr(
-                        "{p0} · 사용 {p1:g}% · 남음 {p2:g}% (주간 한도 소진)",
-                        p0=quota.label,
-                        p1=shown_used,
-                        p2=shown_rem,
-                    )
-                else:
-                    row_text = tr(
-                        "{p0} · 사용 {p1:g}% · 남음 {p2:g}%",
-                        p0=quota.label,
-                        p1=shown_used,
-                        p2=shown_rem,
-                    )
-                if quota.detail:
-                    row_text += f" · {quota.detail}"
-                lbl = ClickableLabel(row_text)
-                lbl.setToolTip(tr("클릭하여 사용량/잔량 표시 전환"))
-                lbl.clicked.connect(self.toggle_quota_display_requested.emit)
-                layout.addWidget(lbl)
-
-                if shown_used is not None and not use_pace:
-                    bar = QProgressBar()
-                    bar.setValue(round(min(shown_rem if show_remaining else shown_used, 100)))
-                    bar.setTextVisible(False)
-                    color_hex = limit_color_hex(quota, key, snapshot, model_index=model_idx)
-                    if quota.key.startswith(("weekly_scoped:", "seven_day_")) and quota.key != "seven_day":
-                        model_idx += 1
-                    bar.setStyleSheet(
-                        f"QProgressBar::chunk {{ background-color: {color_hex}; border-radius: 3px; }}"
-                    )
-                    layout.addWidget(bar)
-                if quota.reset_at_utc:
-                    seconds = (quota.reset_at_utc - now).total_seconds()
-                    remaining = (
-                        tr("초기화 확인 대기")
-                        if seconds <= 0
-                        else tr(
-                            "{p0}시간 {p1}분 남음",
-                            p0=int(seconds) // 3600,
-                            p1=int(seconds) % 3600 // 60,
-                        )
-                    )
-                    formatted_reset = format_clock_time(
-                        quota.reset_at_utc, time_format, include_date=True
-                    )
-                    layout.addWidget(
-                        label(tr("초기화 {p0} · {p1}", p0=formatted_reset, p1=remaining))
-                    )
-                else:
-                    layout.addWidget(label(tr("초기화 시간 미제공")))
-            for note in snapshot.notes + list(dict.fromkeys(snapshot.warnings)):
-                layout.addWidget(label(note))
+            layout.sync(snapshot, now, show_remaining, use_pace,
+                        self.prefs.pace_weekdays_only, time_format)
         self.changed.emit()
 
     def shutdown(self):
