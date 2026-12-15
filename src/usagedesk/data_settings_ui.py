@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .bar import NoWheelComboBox, configure_popup
+from .display_editor import NoWheelComboBox, configure_popup
 from .formatting import format_clock_time
 from .i18n import tr
 from .notifications import (
@@ -253,6 +253,8 @@ class DataSettingsPage(QWidget):
         try:
             self.owner.apply_data_preferences(prefs, ncfg)
             self.load_from_owner()
+            if hasattr(self.owner, "search"):
+                self.owner.search.capture(5)
             self.status_label.setText(tr("데이터·알림 설정을 저장했습니다."))
         except OSError as exc:
             self.status_label.setText(str(exc))

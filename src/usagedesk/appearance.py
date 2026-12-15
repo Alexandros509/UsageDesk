@@ -166,6 +166,10 @@ def build_window_stylesheet(dark: bool) -> str:
             font-size: 10px;
             font-weight: 600;
         }}
+        QPushButton#foldSection {{
+            text-align: left; border: none; background: transparent;
+            padding: 2px 4px; font-weight: 600;
+        }}
         QPushButton#navSectionLabel {{
             border: none;
             text-align: left;

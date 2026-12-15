@@ -1,0 +1,134 @@
+"""Read and persist validated display preferences through QSettings."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QPoint, QSettings
+
+from .display_options import BAR_MODES, DisplayOptions
+from .formatting import (
+    DEFAULT_ELEMENT_COLORS,
+    RING_COLOR_MODES,
+    RING_STYLES,
+)
+from .i18n import tr
+from .quota_view import SERVICES
+
+
+def _valid_hex(value, default: str) -> str:
+    if (
+        isinstance(value, str)
+        and len(value) == 7
+        and value.startswith("#")
+        and all(c in "0123456789abcdefABCDEF" for c in value[1:])
+    ):
+        return value.lower()
+    return default
+
+
+class DisplayStore:
+    def __init__(self, directory):
+        self.settings = QSettings(str(directory / "display.ini"), QSettings.IniFormat)
+
+    def load(self):
+        def choice(key, allowed, default):
+            value = self.settings.value(key, default)
+            return value if value in allowed else default
+
+        def boolean(key, default="true"):
+            return str(self.settings.value(key, default)).lower() == "true"
+
+        def pixels(key, allowed, default):
+            raw = str(self.settings.value(key, default))
+            return int(raw) if raw in {str(v) for v in allowed} else default
+
+        icons, percentages = boolean("icons"), boolean("percentages")
+        def selection(key):
+            values = self.settings.value(key, [])
+            if isinstance(values, str):
+                values = [values]
+            return tuple(v for v in values if isinstance(v, str)) if isinstance(values, list) else ()
+        legacy_tray = self.settings.value("placement") == "tray"
+        monitor = self.settings.value('monitor_id', '')
+        if not isinstance(monitor, str) or len(monitor) != 64 or any(c not in '0123456789abcdef' for c in monitor):
+            monitor = ''
+        focus = self.settings.value('focus_key', '')
+        if not isinstance(focus, str) or len(focus) > 200:
+            focus = ''
+        order = selection('orbit_order')
+        def saved(key, default):
+            return selection(key) if self.settings.contains(key) else default
+        return DisplayOptions(
+            choice("size", ("compact", "standard", "prominent"), "standard"),
+            choice("theme", ("translucent", "background", "mono"), "translucent"),
+            choice("appearance", ("system", "light", "dark"), "system"),
+            icons,
+            percentages or not icons,
+            choice("mode", ("smart", "custom"), "smart"),
+            selection("selected"),
+            selection("programs"),
+            choice("length", ("auto", "wide", "full"), "auto"),
+            choice("placement", ("floating", "top", "bottom"), "floating"),
+            choice("quota_display", ("used", "remaining"), "used"),
+            choice("reset_display", ("off", "inline"), "off"),
+            legacy_tray or boolean("tray_mode", "false"),
+            boolean("hide_unselected", "false"),
+            boolean("cpu_ai", "false"),
+            boolean("cpu_programs", "false"),
+            choice('monitor_mode', ('last', 'primary', 'selected'), 'last'),
+            monitor,
+            boolean('return_to_monitor'),
+            boolean('provider_names'),
+            choice("ring_style", RING_STYLES, "split_plus"),
+            choice("ring_color_mode", RING_COLOR_MODES, "severity"),
+            _valid_hex(self.settings.value("color_5h"), DEFAULT_ELEMENT_COLORS["5h"]),
+            _valid_hex(self.settings.value("color_7d"), DEFAULT_ELEMENT_COLORS["7d"]),
+            _valid_hex(self.settings.value("color_model"), DEFAULT_ELEMENT_COLORS["model"]),
+            _valid_hex(self.settings.value("color_extra"), DEFAULT_ELEMENT_COLORS["extra"]),
+            choice('surface_mode', BAR_MODES, 'classic'),
+            choice('resume_surface', ('classic', 'mini', 'capsule', 'orbit'), 'classic'),
+            focus,
+            order if sorted(order) == sorted(SERVICES) else tuple(SERVICES),
+            saved('orbit_services', tuple(SERVICES)),
+            saved('taskbar_services', ('auto',)),
+            boolean('taskbar_enabled', 'false'),
+            boolean('resume_taskbar', 'false'),
+            boolean('orbit_hover'),
+            choice('orbit_layout', ('auto', 'horizontal', 'vertical', 'fan'), 'auto'),
+            saved('orbit_numbers', ('horizontal', 'vertical')),
+            choice('taskbar_style', ('native', 'dock'), 'native'),
+            pixels('dock_size', (24, 28, 30, 34), 30),
+            pixels('dock_gap', (2, 4, 6, 10), 6),
+            pixels('dock_margin', (0, 4, 8, 16, 24), 8),
+            boolean('dock_shrink', 'false'), boolean('dock_hide'), boolean('dock_fullscreen'),
+        )
+
+    def save(self, options):
+        for key in (
+            "size", "theme", "appearance", "icons", "percentages", "mode", "length",
+            "placement", "quota_display", "reset_display", "tray_mode", "hide_unselected",
+            "cpu_ai", "cpu_programs", "monitor_mode", "monitor_id", "return_to_monitor",
+            "provider_names", "ring_style", "ring_color_mode",
+            "color_5h", "color_7d", "color_model", "color_extra",
+            'surface_mode', 'resume_surface', 'focus_key',
+            'taskbar_enabled', 'resume_taskbar', 'orbit_hover', 'orbit_layout',
+            'taskbar_style', 'dock_size', 'dock_gap', 'dock_margin', 'dock_shrink', 'dock_hide', 'dock_fullscreen',
+        ):
+            self.settings.setValue(key, getattr(options, key))
+        for key in ('orbit_order', 'orbit_services', 'taskbar_services', 'orbit_numbers'):
+            self.settings.setValue(key, list(getattr(options, key)))
+        self.settings.setValue("selected", list(options.selected))
+        self.settings.setValue("programs", list(options.programs))
+        self.sync()
+
+    def position(self):
+        point = self.settings.value("position")
+        return point if isinstance(point, QPoint) else None
+
+    def save_position(self, point):
+        self.settings.setValue("position", point)
+        self.sync()
+
+    def sync(self):
+        self.settings.sync()
+        if self.settings.status() != QSettings.NoError:
+            raise OSError(tr('표시 설정을 저장할 수 없습니다.'))

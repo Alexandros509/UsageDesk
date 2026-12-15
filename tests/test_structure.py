@@ -34,3 +34,15 @@ def test_pin_path_survives_version_change(tmp_path):
     with pytest.raises(ValueError, match='unmanaged'):
         promote(tmp_path, version)
     assert exe.read_text() == version
+
+
+def test_quota_and_display_rules_keep_platform_imports_out():
+    for name in ('display_options', 'quota_view', 'domain', 'formatting'):
+        source = ROOT / 'src' / 'usagedesk' / (name + '.py')
+        for node in ast.walk(ast.parse(source.read_text(encoding='utf-8'))):
+            modules = []
+            if isinstance(node, ast.Import):
+                modules = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                modules = [node.module or '']
+            assert not any(m.startswith(('PySide6', 'win32', 'ctypes', 'httpx')) for m in modules), name

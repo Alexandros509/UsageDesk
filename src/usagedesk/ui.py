@@ -35,10 +35,12 @@ from PySide6.QtWidgets import (
 
 from . import __version__
 from .applog import AppLog
-from .bar import DisplayEditor, DisplayOptions, UsageBar
+from .bar import UsageBar
 from .cpu import CpuMonitor
 from .data_settings_ui import DataSettingsPage
 from .diagnostics import DiagnosticsPage
+from .display_editor import DisplayEditor
+from .display_options import DisplayOptions
 from .formatting import PROVIDER_NAMES, STATUS_PAGE_URLS
 from .hotkeys import HotkeyPage, Hotkeys, default_hotkeys
 from .i18n import tr
@@ -63,6 +65,7 @@ from .preferences import (
     UpdateInfo,
     check_latest_release,
 )
+from .settings_search import SettingsSearch
 from .storage import ConfigError, ConfigStore
 from .usage_ui import UsagePane
 from .welcome_ui import WelcomeDialog
@@ -374,7 +377,7 @@ class MainWindow(QMainWindow):
             sec.setAccessibleName(title_text)
 
             def show_section(expanded):
-                sec.setText(("▾  " if expanded else "▸  ") + title_text)
+                sec.setText(("-  " if expanded else "+  ") + title_text)
                 for index, _ in items:
                     self._nav_buttons[index].setVisible(expanded)
 
@@ -544,6 +547,9 @@ class MainWindow(QMainWindow):
         self.diagnostics_page = DiagnosticsPage(self)
         self.tabs.addTab(self.diagnostics_page, tr("연결 진단"))
         self.reset_display_editor()
+        self.search = SettingsSearch(self)
+        header_layout.addWidget(self.search)
+        content_layout.insertWidget(1, self.search.results)
         self.tabs.currentChanged.connect(self.settings_tab_changed)
         self._sync_nav_header(self.tabs.currentIndex())
         QApplication.instance().aboutToQuit.connect(self.hotkeys.close)
@@ -624,6 +630,8 @@ class MainWindow(QMainWindow):
             self.hotkey_page.status.setText(hotkey_error)
         self.reset_display_editor()
         self.data_page.load_from_owner()
+        self.search.capture(2)
+        self.search.capture(5)
         self.render()
         if hotkey_error:
             return hotkey_error
@@ -1014,6 +1022,8 @@ class MainWindow(QMainWindow):
             old.deleteLater()
         self.display_editor = DisplayEditor(self)
         self.display_layout.addWidget(self.display_editor)
+        if hasattr(self, "search"):
+            self.search.capture(4)
 
     def _sync_nav_header(self, index: int) -> None:
         if index in self._nav_sections:
@@ -1028,9 +1038,11 @@ class MainWindow(QMainWindow):
     def settings_tab_changed(self, index):
         self._sync_nav_header(index)
         if index == 4:
-            self.reset_display_editor()
-        elif index == 5 and hasattr(self, "data_page"):
-            self.data_page.load_from_owner()
+            editor = self.display_editor
+            if editor.value() == editor.baseline and not getattr(self.search, "jumping", False):
+                self.reset_display_editor()
+            else:
+                editor.preview.refresh()
 
     def open_settings(self, index=4):
         self.open_tab(index)

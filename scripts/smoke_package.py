@@ -17,7 +17,7 @@ for mode in ("classic", "mini", "capsule", "tray", "taskbar", "orbit"):
     data.mkdir(parents=True)
     (data / "display.ini").write_text(
         f"[General]\nsurface_mode={mode}\ntray_mode={'true' if mode == 'tray' else 'false'}\n"
-        + ("taskbar_enabled=true\ntaskbar_services=claude, codex\n" if mode == "orbit" else ""),
+        + ("taskbar_enabled=true\ntaskbar_style=dock\ntaskbar_services=claude, codex\n" if mode == "orbit" else "taskbar_services=claude, codex\n" if mode == "taskbar" else ""),
         encoding="utf-8",
     )
     process = subprocess.Popen(

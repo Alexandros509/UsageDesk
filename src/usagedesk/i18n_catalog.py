@@ -964,3 +964,23 @@ EN.update({
     '플로팅 버튼 위치와 펼침': 'Floating button positions and expansion',
     '작업 표시줄 아이콘의 순서는 Windows에서 직접 드래그해 바꿉니다. 위·오른쪽·아래·왼쪽은 플로팅 버튼에만 적용됩니다.': 'Drag taskbar icons in Windows to reorder them. Top, right, bottom and left apply only to the floating button.',
 })
+
+EN.update({
+    '서비스': 'Service', '서비스 배치': 'Services', '호 위치': 'Arc position',
+    '작업 표시줄 사용': 'Enable taskbar', 'Windows 기본 버튼': 'Windows buttons',
+    '트레이 왼쪽 밀착': 'Dock beside tray', '아이콘 크기': 'Icon size', '아이콘 사이': 'Icon spacing',
+    '트레이 간격': 'Tray gap', '공간 부족 시': 'When space runs out',
+    '표시줄 바로 위': 'Move above the taskbar', '아이콘 축소 후 위로': 'Shrink first, then move above',
+    '전체 화면에서 숨기기': 'Hide in full screen', '작업 표시줄 자동 숨김 연동': 'Follow taskbar auto-hide',
+    '주 화면의 트레이 왼쪽에 별도 창으로 표시합니다. 공간이 부족하면 작업 표시줄 위로 이동합니다.':
+        'A separate strip sits left of the primary tray. It moves above the taskbar when space runs out.',
+    '실시간 미리보기': 'Live preview', '펼침': 'Expand', '왼쪽 위': 'Top left', '오른쪽 위': 'Top right',
+    '중앙': 'Center', '왼쪽 아래': 'Bottom left', '오른쪽 아래': 'Bottom right',
+    '앱이 많을 때': 'Crowded', '자동 숨김': 'Auto-hide', '전체 화면': 'Full screen',
+    '설정 검색': 'Search settings', '변경만 보기': 'Changes only', '저장 전 변경 사항': 'Unsaved changes',
+    '켜짐': 'On', '꺼짐': 'Off', '변경 사항 없음': 'No changes', '검색 결과 없음': 'No matches',
+})
+
+EN.update({'한도와 색상': 'Quotas and colors'})
+
+EN.update({'사용 안 함': 'Off'})

@@ -263,3 +263,97 @@ def test_orbit_cursor_only(window):
     assert grok.label == 'Grok' and not grok.five and grok.week
     pane.errors['grokbot'] = 'AUTH_REQUIRED'
     assert not service_pairs(pane.snapshots, pane.errors, {})['grokbot'].week
+
+
+def test_strip_geometry_and_overflow():
+    from PySide6.QtCore import QRect
+
+    from usagedesk.taskstrip import Shell, layout
+    screen = QRect(0, 0, 1600, 900)
+    shell = Shell(QRect(0, 852, 1600, 48), 1400, 900)
+    o = DisplayOptions(taskbar_style='dock')
+    target = layout(screen, shell, 4, o)
+    assert target.right()+1 == 1400-8 and target.width() == 138 and target.height() == 30
+    assert shell.bar.contains(target)
+    crowded = replace(shell, occupied=1280)
+    assert layout(screen, crowded, 4, o).bottom() < shell.bar.top()
+    small = layout(screen, crowded, 4, replace(o, dock_shrink=True))
+    assert shell.bar.contains(small) and small.left() >= crowded.occupied
+    assert layout(screen, replace(shell, hidden=True), 4, o) is None
+    assert layout(screen, replace(shell, fullscreen=True), 4, o) is None
+    assert layout(screen, shell, 0, o) is None
+
+
+def test_strip_storage_and_fallback(tmp_path):
+    store = DisplayStore(tmp_path)
+    o = DisplayOptions(taskbar_style='dock', dock_size=34, dock_gap=10, dock_margin=0,
+                       dock_hide=False, dock_fullscreen=False, dock_shrink=True)
+    store.save(o)
+    assert DisplayStore(tmp_path).load() == o
+    store.settings.setValue('taskbar_style', '?')
+    store.settings.setValue('dock_margin', '-1')
+    store.settings.setValue('dock_size', '5000')
+    assert store.load() == replace(o, taskbar_style='native', dock_size=30, dock_margin=8)
+
+
+def test_strip_switch_and_popup(window):
+    widget, app = window
+    bar = widget.bar
+    options = replace(bar.options, surface_mode='orbit', taskbar_enabled=True,
+                      taskbar_style='dock', taskbar_services=('codex', 'claude'))
+    assert bar.apply_options(options)
+    app.processEvents()
+    c = bar.compact
+    strip = c.strip
+    assert set(strip.buttons) == {'claude', 'codex'} and not c.windows
+    assert '5h' in strip.buttons['codex'].toolTip()
+    strip.buttons['codex'].click()
+    assert c.popup.key == 'service:codex'
+    c.popup.hide()
+    assert bar.apply_options(replace(options, taskbar_style='native'))
+    assert c.strip is None and set(c.windows) == {'claude', 'codex'}
+    assert not strip.timer.isActive()
+
+
+def test_live_preview_does_not_change_active_surface(window):
+    widget, app = window
+    widget.open_settings(4)
+    app.processEvents()
+    editor = widget.display_editor
+    original = widget.bar.options
+    for mode in ('mini', 'capsule', 'tray', 'classic', 'orbit', 'taskbar'):
+        editor.surface_mode.setCurrentIndex(editor.surface_mode.findData(mode))
+        app.processEvents()
+        assert editor.preview.image.pixmap().width() > 100
+        assert editor.preview.bar.options.surface_mode == mode
+        assert widget.bar.options == original and not widget.bar.compact.windows
+    editor.tabs.setCurrentIndex(1)
+    center = editor.preview.image.pixmap().toImage()
+    editor.preview.position.setCurrentIndex(8)
+    assert editor.preview.image.pixmap().toImage() != center
+    editor.tabs.setCurrentIndex(3)
+    editor.taskbar_style.setCurrentIndex(1)
+    first = editor.preview.image.pixmap().toImage()
+    editor.dock_gap.setCurrentIndex(0)
+    assert first != editor.preview.image.pixmap().toImage()
+
+
+def test_search_navigation_and_draft_filter(window):
+    widget, app = window
+    widget.show()
+    app.processEvents()
+    search = widget.search
+    search.query.setText('트레이 왼쪽 밀착')
+    assert search.targets
+    search.first()
+    editor = widget.display_editor
+    assert widget.tabs.currentIndex() == 4 and editor.tabs.currentIndex() == 3
+    editor.taskbar_style.setCurrentIndex(1)
+    widget.tabs.setCurrentIndex(2)
+    search.changed.setChecked(True)
+    assert any(t[2] is editor.taskbar_style for t in search.targets)
+    search.first()
+    assert widget.display_editor is editor
+    editor.validate()
+    search.changed.setChecked(True)
+    assert not search.targets

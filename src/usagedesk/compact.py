@@ -37,8 +37,6 @@ from .quota_view import (
     service_pairs,
 )
 
-BAR_MODES = ('orbit', 'classic', 'mini', 'capsule', 'tray', 'taskbar')
-
 
 class ToolButton(QPushButton):
     def __init__(self, controller, symbol, label, action):
@@ -460,6 +458,7 @@ class CompactSurfaces(QObject):
         self.services = {}
         self.ribbon = None
         self.popup = None
+        self.strip = None
         self.windows = {}
         self.last_signature = None
         self.taskbar_error = False
@@ -570,7 +569,7 @@ class CompactSurfaces(QObject):
         if self.bar.options.tray_mode or mode in ('tray', 'taskbar'):
             self.bar.hide()
             # A saved tray-only mode must not strand the app if Explorer has no tray.
-            if not getattr(self.bar.owner, 'tray_available', True) and not self.windows:
+            if not getattr(self.bar.owner, 'tray_available', True) and not self.windows and not (self.strip and self.strip.buttons):
                 self.bar.owner.open_tab(0)
             return
         if mode == 'orbit':
@@ -639,6 +638,16 @@ class CompactSurfaces(QObject):
                          getattr(self.bar.pane.sessions.get(provider), 'tokens', None) is not None)
             if provider in selected or ('auto' in selected and connected):
                 by_provider[provider] = [pair]
+        if self.bar.options.taskbar_style == 'dock':
+            from .taskstrip import TaskStrip
+            for provider in list(self.windows):
+                self.dispose_window(provider)
+            if self.strip is None:
+                self.strip = TaskStrip(self)
+            self.strip.sync(by_provider)
+            self.taskbar_error = False
+            return
+        self.close_strip()
         for provider in list(self.windows):
             if provider not in by_provider:
                 self.dispose_window(provider)
@@ -671,7 +680,19 @@ class CompactSurfaces(QObject):
         window.close()
         window.deleteLater()
 
+    def close_strip(self):
+        if self.strip:
+            from shiboken6 import isValid
+            if not isValid(self.strip):
+                self.strip = None
+                return
+            self.strip.timer.stop()
+            self.strip.hide()
+            self.strip.deleteLater()
+            self.strip = None
+
     def close_taskbar(self):
+        self.close_strip()
         for provider in list(self.windows):
             self.dispose_window(provider)
 

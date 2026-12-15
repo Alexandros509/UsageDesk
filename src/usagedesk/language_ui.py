@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__
-from .bar import NoWheelComboBox, configure_popup
+from .display_editor import NoWheelComboBox, configure_popup
 from .i18n import appearance, initialize, language, save_language, tr
 from .preferences import DebugSimulationConfig
 

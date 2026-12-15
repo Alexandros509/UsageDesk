@@ -192,6 +192,7 @@ class HotkeyPage(QWidget):
         self.edits = {}
         for action, title in ACTIONS.items():
             edit = QKeySequenceEdit(QKeySequence(manager.config["keys"][action]))
+            edit.setAccessibleName(title)
             edit.setMaximumSequenceLength(1)
             edit.setClearButtonEnabled(True)
             self.edits[action] = edit
@@ -244,4 +245,6 @@ class HotkeyPage(QWidget):
         except (OSError, ValueError) as exc:
             self.status.setText(str(exc))
         else:
+            if hasattr(self.window(), 'search'):
+                self.window().search.capture(2)
             self.status.setText(tr('저장했습니다. 설정 화면을 벗어나면 적용됩니다.'))

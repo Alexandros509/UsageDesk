@@ -203,7 +203,37 @@ class Expansion(QWidget):
             super().keyPressEvent(event)
 
 
-class Orbit(QWidget):
+class Dial(QWidget):
+    def paintEvent(self, event):
+        bar = self.controller.bar
+        with QPainter(self) as p:
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            p.scale(.6, .6)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor('#0b1426'))
+            p.drawEllipse(QRectF(0, 0, 100, 100))
+            p.drawPixmap(QRect(20,20,60,60), self.logo)
+            for i, key in enumerate(bar.options.orbit_order):
+                if key not in bar.options.orbit_services:
+                    continue
+                pair = self.controller.services[key]
+                for radius, quota in ((43, pair.week), (34.6, pair.five)):
+                    if quota is None and (pair.snapshot or (key == 'grokbot' and radius < 40)):
+                        continue
+                    rect = QRectF(50-radius, 50-radius, radius*2, radius*2)
+                    start = (130-i*90)*16
+                    color = QColor(COLORS[key])
+                    color.setAlpha(66)
+                    p.setPen(QPen(color, 7, Qt.SolidLine, Qt.FlatCap))
+                    p.drawArc(rect, start, -80*16)
+                    amount = value(pair, quota, bar.options)
+                    if amount is not None:
+                        color.setAlpha(255)
+                        p.setPen(QPen(color, 7, Qt.SolidLine, Qt.FlatCap))
+                        p.drawArc(rect, start, -round(80*16*min(100,max(0,amount))/100))
+
+class Orbit(Dial):
     def __init__(self, controller):
         super().__init__(controller.bar, Qt.Tool | Qt.FramelessWindowHint |
                          Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint)
@@ -244,35 +274,6 @@ class Orbit(QWidget):
                 item.refresh()
         if self.preview.isVisible():
             self.show_preview()
-
-    def paintEvent(self, event):
-        bar = self.controller.bar
-        with QPainter(self) as p:
-            p.setRenderHint(QPainter.Antialiasing)
-            p.setRenderHint(QPainter.SmoothPixmapTransform)
-            p.scale(.6, .6)
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor('#0b1426'))
-            p.drawEllipse(QRectF(0, 0, 100, 100))
-            p.drawPixmap(QRect(20,20,60,60), self.logo)
-            for i, key in enumerate(bar.options.orbit_order):
-                if key not in bar.options.orbit_services:
-                    continue
-                pair = self.controller.services[key]
-                for radius, quota in ((43, pair.week), (34.6, pair.five)):
-                    if quota is None and (pair.snapshot or (key == 'grokbot' and radius < 40)):
-                        continue
-                    rect = QRectF(50-radius, 50-radius, radius*2, radius*2)
-                    start = (130-i*90)*16
-                    color = QColor(COLORS[key])
-                    color.setAlpha(66)
-                    p.setPen(QPen(color, 7, Qt.SolidLine, Qt.FlatCap))
-                    p.drawArc(rect, start, -80*16)
-                    amount = value(pair, quota, bar.options)
-                    if amount is not None:
-                        color.setAlpha(255)
-                        p.setPen(QPen(color, 7, Qt.SolidLine, Qt.FlatCap))
-                        p.drawArc(rect, start, -round(80*16*min(100,max(0,amount))/100))
 
     def show_preview(self):
         if self.zone is None or self.expansion or self.press is not None or not self.controller.bar.options.orbit_hover:
