@@ -1,0 +1,49 @@
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
+
+from .formatting import resolve_limit_color_hex
+from .quota_view import value
+from .shapes import paint_double_gauge
+
+
+def ui_font(size, bold=False):
+    font = QFont('Segoe UI')
+    font.setPixelSize(size)
+    font.setWeight(QFont.DemiBold if bold else QFont.Normal)
+    return font
+
+
+def panel(widget, radius):
+    fg, bg, border = widget.controller.bar.colors()
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(QPen(border, 1))
+    painter.setBrush(bg)
+    painter.drawRoundedRect(QRectF(widget.rect()).adjusted(.5, .5, -.5, -.5), radius, radius)
+    painter.end()
+
+
+def service_image(bar, pair):
+    return bar.service_images['grok' if pair.key == 'service:grokbot' else pair.provider]
+
+
+def paint_pair(painter, rect, pair, bar):
+    foreground, _, border = bar.colors()
+    def color(quota, default):
+        if quota is None:
+            return QColor(default)
+        options = bar.options
+        return QColor(resolve_limit_color_hex(
+            quota, pair.provider, pair.snapshot,
+            color_mode='mono' if options.theme == 'mono' else options.ring_color_mode,
+            custom_colors={'5h': options.color_5h, '7d': options.color_7d,
+                           'model': options.color_model, 'extra': options.color_extra},
+            mono_hex=foreground.name(),
+        ))
+    paint_double_gauge(
+        painter, QRectF(rect), value(pair, pair.five, bar.options), value(pair, pair.week, bar.options),
+        five_present=pair.five is not None, week_present=pair.week is not None,
+        five_color=color(pair.five, '#63d9bc'), week_color=color(pair.week, '#a3b8f5'),
+        track_color=border, image=service_image(bar, pair),
+    )
+    painter.setPen(foreground)

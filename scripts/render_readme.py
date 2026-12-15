@@ -22,6 +22,7 @@ data.mkdir(parents=True)
 parser = argparse.ArgumentParser()
 parser.add_argument('--language', choices=('ko', 'en'), default='ko')
 args = parser.parse_args()
+from usagedesk import __version__  # noqa: E402
 from usagedesk.i18n import initialize, save_language  # noqa: E402
 
 save_language(data, args.language, "light")
@@ -44,6 +45,8 @@ window.usage.timer.stop()
 window.usage.pool.waitForDone()
 app.processEvents()
 window.entries = [
+    LauncherEntry("Projects" if args.language == "en" else "프로젝트", r"C:\UsageDeskDemo\Projects",
+                  r"C:\UsageDeskDemo\Projects", is_folder=True),
     LauncherEntry("Project Dashboard", r"C:\UsageDeskDemo\dashboard.html", r"C:\UsageDeskDemo"),
     LauncherEntry(("Python tools" if args.language == "en" else "Python 작업 도구"), r"C:\UsageDeskDemo\tool.py", r"C:\UsageDeskDemo"),
     LauncherEntry(("Documents and resources" if args.language == "en" else "문서와 자료 모음"), r"C:\UsageDeskDemo\guide.pdf", r"C:\UsageDeskDemo"),
@@ -147,7 +150,7 @@ from usagedesk.diagnostics import (  # noqa: E402
 
 synthetic_diag = DiagnosticReport(
     timestamp=now,
-    app_version="0.1.0a27",
+    app_version=__version__,
     os_version="Windows 11 x64 (synthetic)",
     python_version="3.13",
     architecture="AMD64",

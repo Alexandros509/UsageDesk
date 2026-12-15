@@ -6,9 +6,10 @@ from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QApplication, QScrollArea, QWidget
 
-from .bar import keep_on_screen
-from .compact import brief, paint_pair, pair_tooltip, panel, service_image, tr, ui_font, value
-from .monitors import screen_id
+from .i18n import tr
+from .monitors import keep_on_screen, screen_id
+from .quota_paint import paint_pair, panel, service_image, ui_font
+from .quota_view import brief, pair_tooltip, value
 
 COLORS = {'claude': '#ffa373', 'codex': '#60dfcb', 'antigravity': '#77adff', 'grokbot': '#d1b0ff'}
 

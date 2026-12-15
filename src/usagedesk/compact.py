@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QCursor, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QCursor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractButton,
     QApplication,
@@ -22,35 +22,22 @@ from PySide6.QtWidgets import (
 from .applog import AppLog
 from .formatting import (
     PROVIDER_NAMES,
-    display_percent,
-    limit_shape,
     percentage_text,
     reset_countdown,
-    resolve_limit_color_hex,
 )
 from .i18n import tr
 from .monitors import screen_id
-from .shapes import paint_double_gauge
+from .quota_paint import paint_pair, panel, ui_font
+from .quota_view import (
+    SERVICES,
+    brief,
+    pair_quotas,
+    pair_tooltip,
+    percent,
+    service_pairs,
+)
 
-SERVICES = {'claude': 'Claude', 'codex': 'Codex', 'antigravity': 'Gemini', 'grokbot': 'Grok'}
 BAR_MODES = ('orbit', 'classic', 'mini', 'capsule', 'tray', 'taskbar')
-
-
-def ui_font(size, bold=False):
-    font = QFont('Segoe UI')
-    font.setPixelSize(size)
-    font.setWeight(QFont.DemiBold if bold else QFont.Normal)
-    return font
-
-
-def panel(widget, radius):
-    fg, bg, border = widget.controller.bar.colors()
-    painter = QPainter(widget)
-    painter.setRenderHint(QPainter.Antialiasing)
-    painter.setPen(QPen(border, 1))
-    painter.setBrush(bg)
-    painter.drawRoundedRect(QRectF(widget.rect()).adjusted(.5, .5, -.5, -.5), radius, radius)
-    painter.end()
 
 
 class ToolButton(QPushButton):
@@ -94,124 +81,6 @@ class ToolButton(QPushButton):
                 p.drawLine(-7, y, x - 2, y)
                 p.drawLine(x + 2, y, 7, y)
                 p.drawEllipse(QPointF(x, y), 2, 2)
-
-
-def brief(pair, quota, options):
-    number = value(pair, quota, options)
-    if number is None:
-        return '—'
-    if 0 < number < 1:
-        return '<1%'
-    if 99 < number < 100:
-        return '>99%'
-    return f'{number:.0f}%'
-
-
-@dataclass(frozen=True)
-class QuotaPair:
-    key: str
-    provider: str
-    label: str
-    five: object = None
-    week: object = None
-    extras: tuple = ()
-    snapshot: object = None
-    status: str = ''
-
-
-def pair_quotas(provider, snapshot, limits, status=''):
-    """Pair only the same account/pool; keep model limits and credits as extras."""
-    pools = {}
-    for quota in limits:
-        pool = snapshot.quota_groups.get(quota.key, 'account') if provider == 'antigravity' else 'account'
-        row = pools.setdefault(pool, {'five': None, 'week': None, 'extras': []})
-        slot = ('five' if quota.window_seconds == 18000 else
-                'week' if quota.window_seconds == 604800
-                and limit_shape(quota, provider) not in ('rounded_square', 'chamfered_square') else None)
-        if slot and row[slot] is None:
-            row[slot] = quota
-        else:
-            row['extras'].append(quota)
-    if not pools:
-        pools['account'] = {'five': None, 'week': None, 'extras': []}
-    result = []
-    for pool, row in pools.items():
-        label = PROVIDER_NAMES[provider]
-        if provider == 'antigravity' and pool != 'account':
-            quota = row['five'] or row['week'] or row['extras'][0]
-            label += ' · ' + quota.label.rsplit(' · ', 1)[0]
-        result.append(QuotaPair(f'{provider}:{pool}', provider, label, row['five'], row['week'],
-                                tuple(row['extras']), snapshot, status))
-    return result
-
-
-def service_pairs(pane):
-    """Independent of classic bar filtering. Never substitute CLI data for Cursor."""
-    result = {}
-    for provider, label in SERVICES.items():
-        snapshot = pane.snapshots.get(provider)
-        status = pane.cards[provider][0].text() if provider in pane.cards else ''
-        if provider == 'grokbot' and (snapshot is None or pane.errors.get(provider) in {
-                'AUTH_REQUIRED', 'LOCAL_AUTH_MISSING', 'INVALID_SESSION', 'STORAGE_ERROR'}):
-            snapshot = None
-            status = tr('사용량에서 Cursor를 다시 연결하세요.')
-        limits = snapshot.limits if snapshot else []
-        if provider == 'antigravity':
-            limits = [q for q in limits if q.label.split(' · ')[0].casefold() == 'gemini']
-        pair = pair_quotas(provider, snapshot, limits, status)[0]
-        if provider == 'grokbot':
-            pair = replace(pair, five=None, extras=())
-        result[provider] = replace(pair, key='service:' + provider, label=label)
-    return result
-
-
-def service_image(bar, pair):
-    return bar.service_images['grok' if pair.key == 'service:grokbot' else pair.provider]
-
-
-def value(pair, quota, options):
-    return None if quota is None else display_percent(quota, options, provider=pair.provider, snapshot=pair.snapshot)
-
-
-def percent(pair, quota, options):
-    return '—' if quota is None else percentage_text(quota, options, pair.provider, pair.snapshot)
-
-
-def pair_tooltip(pair, options):
-    mode = tr('잔량') if options.quota_display == 'remaining' else tr('사용량')
-    lines = [pair.label, mode]
-    for period, quota in (('5h', pair.five), ('7d', pair.week)):
-        if quota is None:
-            lines.append(f'{period} · ' + tr('한도 미제공'))
-        else:
-            lines.append(f'{period} · {percent(pair, quota, options)} · {reset_countdown(quota)}')
-    for quota in pair.extras:
-        lines.append(f'{quota.label} · {percentage_text(quota, options, pair.provider, pair.snapshot)}')
-    if pair.status:
-        lines.append(pair.status)
-    return '\n'.join(lines)
-
-
-def paint_pair(painter, rect, pair, bar):
-    foreground, _, border = bar.colors()
-    def color(quota, default):
-        if quota is None:
-            return QColor(default)
-        options = bar.options
-        return QColor(resolve_limit_color_hex(
-            quota, pair.provider, pair.snapshot,
-            color_mode='mono' if options.theme == 'mono' else options.ring_color_mode,
-            custom_colors={'5h': options.color_5h, '7d': options.color_7d,
-                           'model': options.color_model, 'extra': options.color_extra},
-            mono_hex=foreground.name(),
-        ))
-    paint_double_gauge(
-        painter, QRectF(rect), value(pair, pair.five, bar.options), value(pair, pair.week, bar.options),
-        five_present=pair.five is not None, week_present=pair.week is not None,
-        five_color=color(pair.five, '#63d9bc'), week_color=color(pair.week, '#a3b8f5'),
-        track_color=border, image=service_image(bar, pair),
-    )
-    painter.setPen(foreground)
 
 
 class QuotaChip(QAbstractButton):
@@ -648,7 +517,9 @@ class CompactSurfaces(QObject):
         if getattr(self.bar.owner, 'quitting', False):
             return
         self.pairs = self.collect()
-        self.services = service_pairs(self.bar.pane)
+        pane = self.bar.pane
+        statuses = {key: card[0].text() for key, card in pane.cards.items() if key in SERVICES}
+        self.services = service_pairs(pane.snapshots, pane.errors, statuses)
         signature = (repr(self.pairs), repr(self.services), self.bar.options, int(datetime.now(UTC).timestamp()) // 60,
                      bool(getattr(self.bar.owner, 'tray', None)))
         if signature == self.last_signature:

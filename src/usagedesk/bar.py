@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
 
 from .appbar import TopDock
 from .appearance import build_window_stylesheet, dark_windows, theme_tokens
-from .compact import BAR_MODES, SERVICES, CompactSurfaces
+from .compact import BAR_MODES, CompactSurfaces
 from .domain import QuotaLimit
 from .formatting import (
     DEFAULT_ELEMENT_COLORS,
@@ -69,7 +69,8 @@ from .formatting import display_percent as display_percent
 from .formatting import reset_countdown as reset_countdown
 from .formatting import short_label as short_label
 from .i18n import tr
-from .monitors import choose_screen, screen_at, screen_id, screen_label
+from .monitors import choose_screen, keep_on_screen, screen_at, screen_id, screen_label
+from .quota_view import SERVICES
 from .shapes import paint_quota_gauge
 
 WM_POWERBROADCAST = 0x0218
@@ -328,14 +329,6 @@ def program_label(name, metrics):
                    or name[index - 1].islower() and name[index].isupper())
         candidates.append((width + (0 if natural else 10), first + "\n" + second))
     return min(candidates, key=lambda candidate: candidate[0])[1] if candidates else name
-
-
-def keep_on_screen(rect, available):
-    """Clamp against a work area in Qt logical pixels, including negative origins."""
-    return QPoint(
-        max(available.left(), min(rect.x(), available.right() - rect.width() + 1)),
-        max(available.top(), min(rect.y(), available.bottom() - rect.height() + 1)),
-    )
 
 
 class NoWheelComboBox(QComboBox):

@@ -1,0 +1,36 @@
+import ast
+from graphlib import TopologicalSorter
+from pathlib import Path
+from runpy import run_path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_internal_imports_are_acyclic():
+    graph = TopologicalSorter()
+    for path in (ROOT / 'src' / 'usagedesk').glob('*.py'):
+        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+            if isinstance(node, ast.ImportFrom) and node.level == 1:
+                deps = [node.module] if node.module else [alias.name for alias in node.names]
+                graph.add(path.stem, *(dep.split('.')[0] for dep in deps))
+    graph.prepare()
+
+
+def test_pin_path_survives_version_change(tmp_path):
+    promote = run_path(str(ROOT / 'scripts' / 'promote_build.py'))['promote']
+    for version in ('0.1.0a34', '0.2.0-alpha.1'):
+        bundle = tmp_path / version / 'UsageDesk'
+        bundle.mkdir(parents=True)
+        (bundle / 'UsageDesk.exe').write_text(version)
+        (bundle / '_internal').mkdir()
+        (bundle / '_internal' / version).touch()
+        exe = promote(tmp_path, version)
+        assert exe == tmp_path / 'current' / 'UsageDesk.exe'
+        assert exe.read_text() == version
+        assert [p.name for p in (exe.parent / '_internal').iterdir()] == [version]
+    (exe.parent / '.usagedesk-build').unlink()
+    with pytest.raises(ValueError, match='unmanaged'):
+        promote(tmp_path, version)
+    assert exe.read_text() == version

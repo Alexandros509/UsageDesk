@@ -23,3 +23,9 @@ finally {
 }
 & '.\.venv\Scripts\python.exe' scripts/smoke_package.py
 if ($LASTEXITCODE -ne 0) { throw 'Packaged application smoke test failed.' }
+if (Get-Process -Name UsageDesk -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $PSScriptRoot 'dist\current\UsageDesk.exe') }) {
+    Write-Warning 'Close UsageDesk and run .\.venv\Scripts\python.exe scripts/promote_build.py to refresh dist/current.'
+} else {
+    & '.\.venv\Scripts\python.exe' scripts/promote_build.py
+    if ($LASTEXITCODE -ne 0) { throw 'Could not refresh dist/current.' }
+}

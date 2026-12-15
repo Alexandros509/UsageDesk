@@ -6,6 +6,7 @@ import json
 import sys
 from ctypes import wintypes
 
+from PySide6.QtCore import QPoint
 from PySide6.QtGui import QGuiApplication
 
 from .i18n import tr
@@ -74,3 +75,11 @@ def choose_screen(screens, primary, mode, identifier, position=None, current=Non
     if identifier:
         return next((s for s in screens if screen_id(s) == identifier), primary)
     return screen_at(position, screens) or (current if current in screens else primary)
+
+
+def keep_on_screen(rect, available):
+    """Clamp against a work area in Qt logical pixels, including negative origins."""
+    return QPoint(
+        max(available.left(), min(rect.x(), available.right() - rect.width() + 1)),
+        max(available.top(), min(rect.y(), available.bottom() - rect.height() + 1)),
+    )

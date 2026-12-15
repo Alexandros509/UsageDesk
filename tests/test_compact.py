@@ -9,9 +9,9 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from usagedesk.bar import DisplayDialog, DisplayOptions, DisplayStore
-from usagedesk.compact import pair_quotas, pair_tooltip, value
 from usagedesk.domain import QuotaLimit
 from usagedesk.providers import Snapshot
+from usagedesk.quota_view import pair_quotas, pair_tooltip, value
 from usagedesk.storage import ConfigStore
 from usagedesk.ui import MainWindow
 
@@ -253,13 +253,13 @@ def test_orbit_and_taskbar(window):
 
 
 def test_orbit_cursor_only(window):
-    from usagedesk.compact import service_pairs
+    from usagedesk.quota_view import service_pairs
     widget, _ = window
     pane = widget.usage
     pane.snapshots['grok'] = pane.snapshots['claude']
-    assert service_pairs(pane)['grokbot'].week is None
+    assert service_pairs(pane.snapshots, pane.errors, {})['grokbot'].week is None
     pane.snapshots['grokbot'] = pane.snapshots['codex']
-    grok = service_pairs(pane)['grokbot']
+    grok = service_pairs(pane.snapshots, pane.errors, {})['grokbot']
     assert grok.label == 'Grok' and not grok.five and grok.week
     pane.errors['grokbot'] = 'AUTH_REQUIRED'
-    assert not service_pairs(pane)['grokbot'].week
+    assert not service_pairs(pane.snapshots, pane.errors, {})['grokbot'].week

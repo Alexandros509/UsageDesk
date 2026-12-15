@@ -6,9 +6,10 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 
 from .applog import AppLog
-from .compact import brief, paint_pair, ui_font
 from .formatting import reset_countdown
 from .i18n import tr
+from .quota_paint import paint_pair, ui_font
+from .quota_view import brief
 
 
 def preview(pair, controller):
