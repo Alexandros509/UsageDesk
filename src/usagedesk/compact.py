@@ -1,0 +1,644 @@
+"""Compact quota surfaces sharing the existing snapshots, selections and display rules."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+
+from PySide6.QtCore import QObject, QPoint, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QCursor, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .applog import AppLog
+from .formatting import (
+    PROVIDER_NAMES,
+    display_percent,
+    limit_shape,
+    percentage_text,
+    reset_countdown,
+    resolve_limit_color_hex,
+)
+from .i18n import tr
+from .monitors import screen_id
+from .shapes import paint_double_gauge
+
+BAR_MODES = ('classic', 'mini', 'capsule', 'tray', 'taskbar')
+
+
+def surface_style(bar, *, compact=False):
+    fg, bg, border = bar.colors()
+    return (f'QLabel {{color:{fg.name()};background:transparent;}} '
+            f'QPushButton {{color:{fg.name()};background:{bg.name()};'
+            f'border:1px solid {border.name()};border-radius:6px;'
+            f'padding:{0 if compact else 6}px;min-width:{22 if compact else 0}px;'
+            f'min-height:{28 if compact else 0}px;}} '
+            f'QPushButton:hover {{background:{bg.lighter(125).name()};}} '
+            f'QPushButton:focus {{border:1px solid {fg.name()};}}')
+
+
+@dataclass(frozen=True)
+class QuotaPair:
+    key: str
+    provider: str
+    label: str
+    five: object = None
+    week: object = None
+    extras: tuple = ()
+    snapshot: object = None
+    status: str = ''
+
+
+def pair_quotas(provider, snapshot, limits, status=''):
+    """Pair only the same account/pool; keep model limits and credits as extras."""
+    pools = {}
+    for quota in limits:
+        pool = snapshot.quota_groups.get(quota.key, 'account') if provider == 'antigravity' else 'account'
+        row = pools.setdefault(pool, {'five': None, 'week': None, 'extras': []})
+        slot = ('five' if quota.window_seconds == 18000 else
+                'week' if quota.window_seconds == 604800
+                and limit_shape(quota, provider) not in ('rounded_square', 'chamfered_square') else None)
+        if slot and row[slot] is None:
+            row[slot] = quota
+        else:
+            row['extras'].append(quota)
+    if not pools:
+        pools['account'] = {'five': None, 'week': None, 'extras': []}
+    result = []
+    for pool, row in pools.items():
+        label = PROVIDER_NAMES[provider]
+        if provider == 'antigravity' and pool != 'account':
+            quota = row['five'] or row['week'] or row['extras'][0]
+            label += ' · ' + quota.label.rsplit(' · ', 1)[0]
+        result.append(QuotaPair(f'{provider}:{pool}', provider, label, row['five'], row['week'],
+                                tuple(row['extras']), snapshot, status))
+    return result
+
+
+def value(pair, quota, options):
+    return None if quota is None else display_percent(quota, options, provider=pair.provider, snapshot=pair.snapshot)
+
+
+def percent(pair, quota, options):
+    return '—' if quota is None else percentage_text(quota, options, pair.provider, pair.snapshot)
+
+
+def pair_tooltip(pair, options):
+    mode = tr('잔량') if options.quota_display == 'remaining' else tr('사용량')
+    lines = [pair.label, mode]
+    for period, quota in (('5h', pair.five), ('7d', pair.week)):
+        if quota is None:
+            lines.append(f'{period} · ' + tr('한도 미제공'))
+        else:
+            lines.append(f'{period} · {percent(pair, quota, options)} · {reset_countdown(quota)}')
+    for quota in pair.extras:
+        lines.append(f'{quota.label} · {percentage_text(quota, options, pair.provider, pair.snapshot)}')
+    if pair.status:
+        lines.append(pair.status)
+    return '\n'.join(lines)
+
+
+def paint_pair(painter, rect, pair, bar):
+    foreground, _, border = bar.colors()
+    def color(quota, default):
+        if quota is None:
+            return QColor(default)
+        options = bar.options
+        return QColor(resolve_limit_color_hex(
+            quota, pair.provider, pair.snapshot,
+            color_mode='mono' if options.theme == 'mono' else options.ring_color_mode,
+            custom_colors={'5h': options.color_5h, '7d': options.color_7d,
+                           'model': options.color_model, 'extra': options.color_extra},
+            mono_hex=foreground.name(),
+        ))
+    paint_double_gauge(
+        painter, QRectF(rect), value(pair, pair.five, bar.options), value(pair, pair.week, bar.options),
+        five_present=pair.five is not None, week_present=pair.week is not None,
+        five_color=color(pair.five, '#63d9bc'), week_color=color(pair.week, '#a3b8f5'),
+        track_color=border, image=bar.service_images[pair.provider],
+    )
+    painter.setPen(foreground)
+
+
+class QuotaChip(QAbstractButton):
+    def __init__(self, controller, pair, *, expanded=False, parent=None):
+        super().__init__(parent)
+        self.controller, self.pair, self.expanded = controller, pair, expanded
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setMinimumHeight(68 if expanded else 38)
+        if expanded:
+            self.setMinimumWidth(200)
+            self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        else:
+            self.setFixedWidth(112)
+        self.setCursor(Qt.PointingHandCursor)
+        self.update_pair(pair)
+
+    def update_pair(self, pair):
+        self.pair = pair
+        self.setToolTip(pair_tooltip(pair, self.controller.bar.options))
+        self.setAccessibleName(self.toolTip())
+        self.update()
+
+    def paintEvent(self, _event):
+        bar = self.controller.bar
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        fg, bg, border = bar.colors()
+        if self.underMouse() or self.hasFocus():
+            painter.setPen(QPen(border, 1))
+            painter.setBrush(bg.lighter(120))
+            painter.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 7, 7)
+        side = 44 if self.expanded else 31
+        paint_pair(painter, QRectF(3, (self.height() - side) / 2, side, side), self.pair, bar)
+        left = side + 10
+        font = QFont('Segoe UI', 9 if self.expanded else 8)
+        painter.setFont(font)
+        painter.setPen(fg)
+        if bar.options.provider_names or self.expanded:
+            label = painter.fontMetrics().elidedText(self.pair.label, Qt.ElideRight, self.width() - left - 5)
+            painter.drawText(QRect(left, 1, self.width() - left - 3, 20), Qt.AlignVCenter, label)
+        text = f'5h {percent(self.pair, self.pair.five, bar.options)}  /  7d {percent(self.pair, self.pair.week, bar.options)}'
+        if not self.expanded:
+            text = f'{percent(self.pair, self.pair.five, bar.options)} / {percent(self.pair, self.pair.week, bar.options)}'
+        top = 21 if self.expanded else 18 if bar.options.provider_names else 9
+        painter.drawText(QRect(left, top, self.width() - left - 3, 19), Qt.AlignVCenter, text)
+        if self.expanded:
+            text = ' / '.join(f'{period} {reset_countdown(q)}'
+                              for period, q in (('5h', self.pair.five), ('7d', self.pair.week)) if q)
+            if not text:
+                text = self.pair.status or tr('한도 미제공')
+            painter.setFont(QFont('Segoe UI', 8))
+            painter.drawText(QRect(left, 42, self.width() - left - 3, 20), Qt.AlignVCenter,
+                             painter.fontMetrics().elidedText(text, Qt.ElideRight, self.width() - left - 5))
+
+
+def clear_layout(layout):
+    while layout.count():
+        item = layout.takeAt(0)
+        if item.widget():
+            item.widget().hide()
+            item.widget().deleteLater()
+
+
+class QuotaContent(QWidget):
+    def __init__(self, controller, parent=None):
+        super().__init__(parent)
+        self.controller = controller
+        self.setAttribute(Qt.WA_StyledBackground)
+        self.rows = QVBoxLayout(self)
+        self.rows.setContentsMargins(12, 12, 12, 12)
+        self.rows.setSpacing(5)
+        self.keys = None
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), self.controller.bar.colors()[1])
+
+    def refresh(self, pairs, *, details=False):
+        bar = self.controller.bar
+        self.setStyleSheet(surface_style(bar))
+        signature = (tuple(repr(p) for p in pairs), bar.options, details)
+        if signature == self.keys:
+            return
+        self.keys = signature
+        clear_layout(self.rows)
+        heading = QLabel((tr('잔량') if bar.options.quota_display == 'remaining' else tr('사용량'))
+                         + ' · ' + tr('안쪽 5h · 바깥 주간'))
+        heading.setWordWrap(True)
+        self.rows.addWidget(heading)
+        if not pairs:
+            label = QLabel(tr('연결된 서비스가 없습니다. 사용량 창에서 계정을 연결하세요.'))
+            label.setWordWrap(True)
+            self.rows.addWidget(label)
+        for pair in pairs:
+            chip = QuotaChip(self.controller, pair, expanded=True, parent=self)
+            chip.clicked.connect(lambda checked=False, key=pair.key: self.controller.show_popup(key))
+            self.rows.addWidget(chip)
+            if details:
+                for quota in pair.extras:
+                    label = QLabel(f'{quota.label} · {percentage_text(quota, bar.options, pair.provider, pair.snapshot)}')
+                    label.setWordWrap(True)
+                    self.rows.addWidget(label)
+                if pair.status:
+                    label = QLabel(pair.status)
+                    label.setWordWrap(True)
+                    self.rows.addWidget(label)
+        footer = QHBoxLayout()
+        for text, callback in ((tr('전체 서비스'), lambda: self.controller.show_popup()),
+                               (tr('사용량 열기'), lambda: self.controller.bar.owner.open_tab(0)),
+                               (tr('표시 설정'), self.controller.bar.settings_dialog)):
+            button = QPushButton(text)
+            button.clicked.connect(callback)
+            footer.addWidget(button)
+        holder = QWidget()
+        holder.setLayout(footer)
+        self.rows.addWidget(holder)
+
+
+class QuotaPopup(QWidget):
+    def __init__(self, controller):
+        super().__init__(controller.bar.owner, Qt.Popup)
+        self.controller = controller
+        self.setAttribute(Qt.WA_StyledBackground)
+        self.key = None
+        self.setWindowTitle('UsageDesk')
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.content = QuotaContent(controller)
+        self.scroll.setWidget(self.content)
+        root.addWidget(self.scroll)
+        self.setFixedWidth(368)
+
+    def refresh(self):
+        pairs = self.controller.pairs
+        if self.key:
+            selected = [p for p in pairs if p.key == self.key]
+            if selected:
+                pairs = selected
+            else:
+                self.key = None
+        self.content.refresh(pairs, details=bool(self.key))
+        self.content.adjustSize()
+        area = self.screen().availableGeometry()
+        self.setFixedHeight(min(max(130, self.content.sizeHint().height() + 4), area.height() - 24))
+
+
+class CompactRibbon(QWidget):
+    def __init__(self, controller):
+        super().__init__(controller.bar.owner, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.controller = controller
+        self.setAttribute(Qt.WA_StyledBackground)
+        self.setWindowTitle(tr('UsageDesk · 미니 표시'))
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.row = QHBoxLayout(self)
+        self.row.setContentsMargins(5, 3, 5, 3)
+        self.row.setSpacing(2)
+        self.signature = None
+        self.chips = []
+        self.drag_offset = None
+
+    def refresh(self):
+        c, bar = self.controller, self.controller.bar
+        pairs = c.pairs
+        capsule = bar.options.surface_mode == 'capsule'
+        if capsule and pairs:
+            pairs = [c.focused_pair()]
+        screen = bar.target_screen()
+        maximum = screen.availableGeometry().width() - 24
+        slots = max(1, (maximum - 108) // 112)
+        hidden = len(pairs) > slots
+        pairs = pairs[:slots]
+        signature = (tuple(p.key for p in pairs), capsule, hidden, bar.options.provider_names)
+        if signature != self.signature:
+            self.signature = signature
+            clear_layout(self.row)
+            self.chips = []
+            grip = QLabel(':')
+            grip.setFixedWidth(13)
+            grip.setAttribute(Qt.WA_TransparentForMouseEvents)
+            self.row.addWidget(grip)
+            for pair in pairs:
+                chip = QuotaChip(c, pair, parent=self)
+                chip.clicked.connect(lambda checked=False, key=pair.key: c.show_popup(key, self.mapToGlobal(QPoint(0, 0))))
+                self.chips.append(chip)
+                self.row.addWidget(chip)
+            if not pairs:
+                button = QPushButton(tr('계정 연결'))
+                button.clicked.connect(lambda: bar.owner.open_tab(0))
+                self.row.addWidget(button)
+            for text, tip, callback in (
+                ('>' if capsule else '+', tr('다음 서비스') if capsule else tr('전체 서비스'),
+                 c.cycle_focus if capsule else c.show_popup),
+                ('v', tr('트레이 한 칸으로 접기'), bar.tray_only),
+                ('...', tr('표시 설정'), bar.settings_dialog),
+            ):
+                button = QPushButton(text)
+                button.setAccessibleName(tip)
+                button.setToolTip(tip)
+                button.setFixedSize(24, 30)
+                button.clicked.connect(callback)
+                self.row.addWidget(button)
+            # Children added to an already visible parent are shown asynchronously;
+            # include them before measuring the newly selected display mode.
+            for index in range(self.row.count()):
+                self.row.itemAt(index).widget().show()
+        for chip, pair in zip(self.chips, pairs, strict=True):
+            chip.update_pair(pair)
+        self.setStyleSheet(surface_style(bar, compact=True))
+        # QWidget.sizeHint can retain the previous mode's empty layout cache.
+        self.row.invalidate()
+        self.setFixedSize(min(maximum, self.row.sizeHint().width()), 46)
+        self.reposition()
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        _, bg, border = self.controller.bar.colors()
+        painter.setPen(QPen(border, 1))
+        painter.setBrush(bg)
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 10, 10)
+
+    def reposition(self):
+        bar = self.controller.bar
+        area = bar.target_screen().availableGeometry()
+        saved = bar.store.position()
+        if bar.options.placement in ('top', 'bottom') or saved is None:
+            point = QPoint(area.right() - self.width() - 8,
+                           area.top() + 8 if bar.options.placement == 'top' else area.bottom() - self.height() - 8)
+        else:
+            point = saved
+        self.move(max(area.left(), min(point.x(), area.right() - self.width() + 1)),
+                  max(area.top(), min(point.y(), area.bottom() - self.height() + 1)))
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.drag_offset = event.globalPosition().toPoint() - self.pos()
+        elif event.button() == Qt.RightButton:
+            self.controller.bar.owner.tray_menu.popup(event.globalPosition().toPoint())
+
+    def mouseMoveEvent(self, event):
+        if self.drag_offset is not None:
+            self.move(event.globalPosition().toPoint() - self.drag_offset)
+
+    def mouseReleaseEvent(self, event):
+        if self.drag_offset is not None:
+            self.drag_offset = None
+            try:
+                screen = QApplication.screenAt(self.frameGeometry().center())
+                if screen:
+                    options = replace(self.controller.bar.options, monitor_mode='last', monitor_id=screen_id(screen),
+                                      placement='floating')
+                    self.controller.bar.store.save(options)
+                    self.controller.bar.options = options
+                self.controller.bar.store.save_position(self.pos())
+            except OSError:
+                self.setToolTip(tr('미니바 위치를 저장할 수 없습니다.'))
+
+
+def set_taskbar_identity(hwnd, provider):
+    """Per-window AUMID gives each service a native, independently grouped button."""
+    from win32com.propsys import propsys, pscon
+
+    store = propsys.SHGetPropertyStoreForWindow(hwnd, propsys.IID_IPropertyStore)
+    store.SetValue(pscon.PKEY_AppUserModel_ID, propsys.PROPVARIANTType(f'UsageDesk.Quota.{provider}'))
+    # These live quota windows have no independent persistent launcher.
+    store.SetValue(pscon.PKEY_AppUserModel_PreventPinning, propsys.PROPVARIANTType(True))
+    store.Commit()
+
+
+class ServiceWindow(QWidget):
+    def __init__(self, controller, provider):
+        super().__init__(None, Qt.Window)
+        self.controller, self.provider = controller, provider
+        self.setAttribute(Qt.WA_QuitOnClose, False)
+        self.setWindowTitle('UsageDesk · ' + PROVIDER_NAMES[provider])
+        self.resize(380, 230)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.content = QuotaContent(controller)
+        self.scroll.setWidget(self.content)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.addWidget(self.scroll)
+        self.disposing = False
+        if QApplication.platformName() == 'windows':
+            try:
+                set_taskbar_identity(int(self.winId()), provider)
+            except Exception:
+                self.disposing = True
+                self.close()
+                self.deleteLater()
+                raise
+
+    def refresh(self, pairs):
+        self.content.refresh(pairs, details=True)
+        self.setWindowIcon(self.controller.icon(pairs[0]))
+        first = pairs[0]
+        self.setWindowTitle(f'UsageDesk · {PROVIDER_NAMES[self.provider]} · '
+                            f'5h {percent(first, first.five, self.controller.bar.options)} / '
+                            f'7d {percent(first, first.week, self.controller.bar.options)}')
+
+    def closeEvent(self, event):
+        if self.disposing or getattr(self.controller.bar.owner, 'quitting', False):
+            event.accept()
+        else:
+            event.ignore()
+            self.showMinimized()
+
+
+class CompactSurfaces(QObject):
+    def __init__(self, bar, select_limits):
+        super().__init__(bar)
+        self.bar, self.select_limits = bar, select_limits
+        self.pairs = []
+        self.ribbon = None
+        self.popup = None
+        self.windows = {}
+        self.last_signature = None
+        self.taskbar_error = False
+        self.mode = None
+        QApplication.instance().aboutToQuit.connect(self.shutdown)
+        bar.destroyed.connect(self.shutdown)
+
+    def collect(self):
+        pairs = []
+        for provider in PROVIDER_NAMES:
+            snapshot = self.bar.pane.snapshots.get(provider)
+            session = self.bar.pane.sessions.get(provider)
+            if snapshot is None and getattr(session, 'tokens', None) is None:
+                continue
+            if self.bar.options.hide_unselected and self.bar.options.mode == 'custom' and not any(
+                    key.startswith(provider + '/') for key in self.bar.options.selected):
+                continue
+            limits = self.select_limits(snapshot, provider, self.bar.options)
+            status = self.bar.pane.cards[provider][0].text() if provider in self.bar.pane.cards else ''
+            pairs.extend(pair_quotas(provider, snapshot, limits, status))
+        return pairs
+
+    def focused_pair(self):
+        return next((p for p in self.pairs if p.key == self.bar.options.focus_key), self.pairs[0])
+
+    def icon(self, pair):
+        icon = QIcon()
+        for size in (16, 24, 32, 48, 64):
+            pixmap = QPixmap(size, size)
+            pixmap.fill(Qt.transparent)
+            painter = QPainter(pixmap)
+            paint_pair(painter, QRectF(0, 0, size, size), pair, self.bar)
+            painter.end()
+            icon.addPixmap(pixmap)
+        return icon
+
+    def tray_icon(self, pair):
+        icon = QIcon()
+        remaining = min((q.remaining_percent for q in (pair.five, pair.week)
+                         if q and q.remaining_percent is not None), default=101)
+        for size in (16, 24, 32, 48):
+            pixmap = self.bar.owner.windowIcon().pixmap(size, size)
+            if remaining <= 20 and not pixmap.isNull():
+                painter = QPainter(pixmap)
+                painter.setRenderHint(QPainter.Antialiasing)
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(QColor('#ef4444' if remaining <= 10 else '#f59e0b'))
+                dot = size * .3
+                painter.drawEllipse(QRectF(size - dot, 0, dot, dot))
+                painter.end()
+            icon.addPixmap(pixmap)
+        return icon
+
+    def refresh(self):
+        if getattr(self.bar.owner, 'quitting', False):
+            return
+        self.pairs = self.collect()
+        signature = (repr(self.pairs), self.bar.options, int(datetime.now(UTC).timestamp()) // 60,
+                     bool(getattr(self.bar.owner, 'tray', None)))
+        if signature == self.last_signature:
+            return
+        self.last_signature = signature
+        mode = self.bar.options.surface_mode
+        if self.bar.options.tray_mode:
+            mode = 'tray'
+        if mode != self.mode:
+            self.mode = mode
+            if self.popup:
+                self.popup.hide()
+        if self.popup and self.popup.isVisible():
+            self.popup.refresh()
+        if self.ribbon:
+            if mode in ('mini', 'capsule'):
+                self.ribbon.refresh()
+            else:
+                self.ribbon.hide()
+        tray = getattr(self.bar.owner, 'tray', None)
+        if tray:
+            if mode == 'tray' and self.pairs:
+                # A single service supplies the icon; independent pools are never averaged.
+                pair = min(self.pairs, key=lambda p: min(
+                    (q.remaining_percent for q in (p.five, p.week) if q and q.remaining_percent is not None), default=101))
+                tray.setIcon(self.tray_icon(pair))
+                tray.setToolTip('UsageDesk\n' + pair_tooltip(pair, self.bar.options))
+            else:
+                tray.setIcon(self.bar.owner.windowIcon())
+                tray.setToolTip(tr('UsageDesk · 클릭하여 사용량 확인'))
+        if mode == 'taskbar':
+            self.sync_taskbar()
+            if self.taskbar_error and tray:
+                tray.setToolTip(tr('작업 표시줄 버튼을 만들 수 없습니다. 트레이 메뉴에서 표시 방식을 바꿔 주세요.'))
+        else:
+            self.close_taskbar()
+            self.taskbar_error = False
+
+    def show(self):
+        self.last_signature = None
+        self.refresh()
+        mode = self.bar.options.surface_mode
+        if self.bar.options.tray_mode or mode in ('tray', 'taskbar'):
+            self.bar.hide()
+            # A saved tray-only mode must not strand the app if Explorer has no tray.
+            if not getattr(self.bar.owner, 'tray_available', True) and not self.windows:
+                self.bar.owner.open_tab(0)
+            return
+        if mode in ('mini', 'capsule'):
+            self.bar.hide()
+            if self.ribbon is None:
+                self.ribbon = CompactRibbon(self)
+            self.ribbon.refresh()
+            self.ribbon.show()
+            self.ribbon.raise_()
+
+    def show_popup(self, key=None, point=None):
+        if isinstance(key, bool):
+            key = None
+        self.refresh()
+        if self.popup is None:
+            self.popup = QuotaPopup(self)
+        self.popup.key = key
+        self.popup.refresh()
+        tray = getattr(self.bar.owner, 'tray', None)
+        if point is None:
+            point = tray.geometry().topLeft() if tray and not tray.geometry().isEmpty() else QCursor.pos()
+        screen = QApplication.screenAt(point) or self.bar.target_screen()
+        area = screen.availableGeometry()
+        self.popup.setFixedWidth(min(368, max(250, area.width() - 16)))
+        self.popup.move(max(area.left(), min(point.x(), area.right() - self.popup.width() + 1)),
+                        max(area.top(), min(point.y() - self.popup.height() - 6, area.bottom() - self.popup.height() + 1)))
+        self.popup.show()
+        self.popup.raise_()
+
+    def cycle_focus(self):
+        if not self.pairs:
+            return
+        index = self.pairs.index(self.focused_pair())
+        key = self.pairs[(index + 1) % len(self.pairs)].key
+        options = replace(self.bar.options, focus_key=key)
+        try:
+            self.bar.store.save(options)
+        except OSError:
+            if self.ribbon:
+                self.ribbon.setToolTip(tr('표시 설정을 저장할 수 없습니다.'))
+            return
+        self.bar.options = options
+        self.last_signature = None
+        self.refresh()
+
+    def sync_taskbar(self):
+        by_provider = {}
+        for pair in self.pairs:
+            by_provider.setdefault(pair.provider, []).append(pair)
+        for provider in list(self.windows):
+            if provider not in by_provider:
+                self.dispose_window(provider)
+        if self.taskbar_error:
+            return
+        for provider, pairs in by_provider.items():
+            if provider not in self.windows:
+                try:
+                    window = ServiceWindow(self, provider)
+                except Exception as exc:
+                    self.close_taskbar()
+                    self.taskbar_error = True
+                    AppLog.warning('Display', f'Taskbar service windows unavailable: {type(exc).__name__}')
+                    tray = getattr(self.bar.owner, 'tray', None)
+                    if tray:
+                        tray.setToolTip(tr('작업 표시줄 버튼을 만들 수 없습니다. 트레이 메뉴에서 표시 방식을 바꿔 주세요.'))
+                    owner = self.bar.owner
+                    if hasattr(owner, 'statusBar'):
+                        owner.statusBar().showMessage(tr('작업 표시줄 버튼을 만들 수 없습니다. 트레이 메뉴에서 표시 방식을 바꿔 주세요.'))
+                    return
+                self.windows[provider] = window
+                window.refresh(pairs)
+                window.showMinimized()
+            else:
+                self.windows[provider].refresh(pairs)
+
+    def dispose_window(self, provider):
+        window = self.windows.pop(provider)
+        window.disposing = True
+        window.close()
+        window.deleteLater()
+
+    def close_taskbar(self):
+        for provider in list(self.windows):
+            self.dispose_window(provider)
+
+    def shutdown(self, *_):
+        self.close_taskbar()
+        for widget in (self.ribbon, self.popup):
+            if widget is not None:
+                try:
+                    widget.hide()
+                except RuntimeError:
+                    pass  # The QObject parent may already have destroyed the surface.

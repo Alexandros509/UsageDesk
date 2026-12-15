@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 
 from .appbar import TopDock
 from .appearance import build_window_stylesheet, dark_windows, theme_tokens
+from .compact import BAR_MODES, CompactSurfaces
 from .domain import QuotaLimit
 from .formatting import (
     DEFAULT_ELEMENT_COLORS,
@@ -146,6 +147,9 @@ class DisplayOptions:
     color_7d: str = DEFAULT_ELEMENT_COLORS["7d"]
     color_model: str = DEFAULT_ELEMENT_COLORS["model"]
     color_extra: str = DEFAULT_ELEMENT_COLORS["extra"]
+    surface_mode: str = 'classic'
+    resume_surface: str = 'classic'
+    focus_key: str = ''
 
 
 class DisplayStore:
@@ -170,6 +174,9 @@ class DisplayStore:
         monitor = self.settings.value('monitor_id', '')
         if not isinstance(monitor, str) or len(monitor) != 64 or any(c not in '0123456789abcdef' for c in monitor):
             monitor = ''
+        focus = self.settings.value('focus_key', '')
+        if not isinstance(focus, str) or len(focus) > 200:
+            focus = ''
         return DisplayOptions(
             choice("size", ("compact", "standard", "prominent"), "standard"),
             choice("theme", ("translucent", "background", "mono"), "translucent"),
@@ -197,6 +204,9 @@ class DisplayStore:
             _valid_hex(self.settings.value("color_7d"), DEFAULT_ELEMENT_COLORS["7d"]),
             _valid_hex(self.settings.value("color_model"), DEFAULT_ELEMENT_COLORS["model"]),
             _valid_hex(self.settings.value("color_extra"), DEFAULT_ELEMENT_COLORS["extra"]),
+            choice('surface_mode', BAR_MODES, 'classic'),
+            choice('resume_surface', ('classic', 'mini', 'capsule'), 'classic'),
+            focus,
         )
 
     def save(self, options):
@@ -206,6 +216,7 @@ class DisplayStore:
             "cpu_ai", "cpu_programs", "monitor_mode", "monitor_id", "return_to_monitor",
             "provider_names", "ring_style", "ring_color_mode",
             "color_5h", "color_7d", "color_model", "color_extra",
+            'surface_mode', 'resume_surface', 'focus_key',
         ):
             self.settings.setValue(key, getattr(options, key))
         self.settings.setValue("selected", list(options.selected))
@@ -407,6 +418,14 @@ class DisplayDialog(QDialog):
         form = QFormLayout(group)
         form.setSpacing(10)
         form.setLabelAlignment(Qt.AlignVCenter | Qt.AlignLeft)
+        self.resume_surface = options.resume_surface
+        self.surface_mode = self.combo(form, tr('표시 방식'), [
+            (tr('기존 전체 바'), 'classic'), (tr('미니 도킹바 · 이중 링'), 'mini'),
+            (tr('트레이 한 칸 · 클릭하여 전체 보기'), 'tray'),
+            (tr('집중 캡슐 · 선택한 서비스'), 'capsule'),
+            (tr('서비스별 작업 표시줄 버튼'), 'taskbar'),
+        ], 'tray' if options.tray_mode else options.surface_mode)
+        self.focus_key = options.focus_key
         self.theme = self.combo(form, tr('테마'), [
             (tr('컬러 · 반투명'), "translucent"), (tr('컬러 · 배경'), "background"),
             (tr('단색'), "mono"),
@@ -429,11 +448,28 @@ class DisplayDialog(QDialog):
         ], "tray" if options.tray_mode else options.placement)
         def placement_changed():
             selected = self.placement.currentData()
-            if selected != "tray":
+            if selected not in ('tray', 'taskbar'):
                 self.bar_placement = selected
-            self.length.setEnabled(selected == "floating")
+            elif selected == 'tray':
+                self.surface_mode.setCurrentIndex(self.surface_mode.findData('tray'))
+            self.length.setEnabled(selected == "floating" and self.surface_mode.currentData() == 'classic')
         self.placement.currentIndexChanged.connect(placement_changed)
         placement_changed()
+        def surface_changed():
+            mode = self.surface_mode.currentData()
+            visible = mode in ('classic', 'mini', 'capsule')
+            if visible:
+                self.resume_surface = mode
+                if self.placement.currentData() == 'tray':
+                    self.placement.setCurrentIndex(self.placement.findData(self.bar_placement))
+            self.placement.setEnabled(visible)
+            self.length.setEnabled(mode == 'classic' and self.placement.currentData() == 'floating')
+        self.surface_mode.currentIndexChanged.connect(surface_changed)
+        surface_changed()
+        hint = QLabel(tr('이중 링: 안쪽 5h · 바깥 주간. 작업 표시줄 모드는 서비스별 창 버튼을 표시합니다.'))
+        hint.setWordWrap(True)
+        hint.setProperty('muted', True)
+        form.addRow(hint)
         self.monitor_mode = self.combo(form, tr('표시 모니터'), [
             (tr('마지막 사용 모니터'), 'last'), (tr('항상 주 모니터'), 'primary'),
             (tr('지정 모니터'), 'selected'),
@@ -699,7 +735,7 @@ class DisplayDialog(QDialog):
             programs=tuple(k for k, c in self.program_checks.items() if c.isChecked())
             + self.unavailable_programs,
             length=self.length.currentData(), placement=self.bar_placement,
-            tray_mode=self.placement.currentData() == "tray",
+            tray_mode=self.surface_mode.currentData() == 'tray',
             hide_unselected=self.hide_unselected.isChecked(),
             cpu_ai=self.cpu_ai.isChecked(), cpu_programs=self.cpu_programs.isChecked(),
             quota_display=self.quota_display.currentData(),
@@ -715,6 +751,9 @@ class DisplayDialog(QDialog):
             color_7d=self._custom_colors["7d"],
             color_model=self._custom_colors["model"],
             color_extra=self._custom_colors["extra"],
+            surface_mode=self.surface_mode.currentData(),
+            resume_surface=self.resume_surface,
+            focus_key=self.focus_key,
         )
 
 
@@ -770,6 +809,7 @@ class UsageBar(QWidget):
             key: service_icon(key)
             for key in PROVIDER_NAMES
         }
+        self.compact = CompactSurfaces(self, visible_limits)
         self.pane.changed.connect(self.refresh)
         app = QApplication.instance()
         app.screenAdded.connect(self.screen_added)
@@ -892,6 +932,9 @@ class UsageBar(QWidget):
         return foreground, background, QColor("#444c5b" if dark else "#dce1e9")
 
     def refresh(self, *_):
+        self.compact.refresh()
+        if self.options.surface_mode != 'classic':
+            return
         # Keep pointer targets stable on the one-second controller tick.
         stale = tuple(
             (key, bool(self.pane.errors.get(key)) or
@@ -1150,7 +1193,10 @@ class UsageBar(QWidget):
         if not getattr(self.owner, "tray_available", True):
             QMessageBox.warning(self, tr('트레이 사용 불가'), tr('시스템 트레이를 사용할 수 없어 바를 유지합니다.'))
             return
-        options = replace(self.options, tray_mode=True)
+        options = replace(self.options, tray_mode=True, surface_mode='tray',
+                          resume_surface=self.options.surface_mode
+                          if self.options.surface_mode in ('classic', 'mini', 'capsule')
+                          else self.options.resume_surface)
         try:
             if self.isVisible():
                 self.store.save_position(self.pos())
@@ -1159,13 +1205,14 @@ class UsageBar(QWidget):
             QMessageBox.warning(self, tr('저장 실패'), tr('트레이 모드를 저장할 수 없습니다.'))
             return
         self.options = options
+        self.compact.show()
         self.dock.remove()
         self.hide()
         self.owner.hide()
 
     def restore_bar(self):
-        if self.options.tray_mode:
-            options = replace(self.options, tray_mode=False)
+        if self.options.tray_mode or self.options.surface_mode in ('tray', 'taskbar'):
+            options = replace(self.options, tray_mode=False, surface_mode=self.options.resume_surface)
             try:
                 self.store.save(options)
             except OSError:
@@ -1176,6 +1223,9 @@ class UsageBar(QWidget):
         self.show_bar()
 
     def show_bar(self):
+        if self.options.surface_mode != 'classic':
+            self.compact.show()
+            return
         if self.options.tray_mode and getattr(self.owner, "tray_available", True):
             self.dock.remove()
             self.hide()
@@ -1248,6 +1298,10 @@ class UsageBar(QWidget):
         self.dock.remove()
         self.options = options
         self._active_monitor_id = None
+        if options.surface_mode != 'classic':
+            self.hide()
+            self.compact.show()
+            return True
         target = self.target_screen()
         if target is not None and not options.tray_mode:
             self.place_on_screen(target)
@@ -1264,6 +1318,10 @@ class UsageBar(QWidget):
                 self.move(position)
             self.reposition()
         return True
+
+    def display_visible(self):
+        ribbon = self.compact.ribbon
+        return self.isVisible() or bool(ribbon and ribbon.isVisible()) or bool(self.compact.windows)
 
     def paintEvent(self, _event):
         painter = QPainter(self)

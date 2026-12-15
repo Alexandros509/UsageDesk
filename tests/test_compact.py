@@ -1,0 +1,185 @@
+"""Compact surfaces preserve quota pools, settings, and native-window lifecycle."""
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QPushButton
+
+from usagedesk.bar import DisplayDialog, DisplayOptions, DisplayStore
+from usagedesk.compact import pair_quotas, pair_tooltip, value
+from usagedesk.domain import QuotaLimit
+from usagedesk.providers import Snapshot
+from usagedesk.storage import ConfigStore
+from usagedesk.ui import MainWindow
+
+
+def quota(key, used, period, label=None):
+    return QuotaLimit(key, label or key, used, datetime.now(UTC) + timedelta(hours=2), period)
+
+
+def test_only_account_weekly_quota_is_paired_and_model_limits_are_retained():
+    limits = [quota('five_hour', 28, 18000), quota('seven_day', 54, 604800),
+              quota('seven_day_opus', 64, 604800)]
+    snapshot = Snapshot(datetime.now(UTC), limits)
+    pair, = pair_quotas('claude', snapshot, limits)
+    assert pair.five is limits[0] and pair.week is limits[1]
+    assert pair.extras == (limits[2],)
+
+
+def test_antigravity_groups_are_independent_and_weekly_exhaustion_stays_in_its_pool():
+    limits = [quota('agy/f5', 0, 18000, 'Gemini · 5h'),
+              quota('agy/f7', 100, 604800, 'Gemini · 7d'),
+              quota('agy/p5', 44, 18000, 'Claude/GPT · 5h'),
+              quota('agy/p7', 65, 604800, 'Claude/GPT · 7d')]
+    snapshot = Snapshot(datetime.now(UTC), limits,
+                        quota_groups={q.key: 'gemini' if '/f' in q.key else 'partner' for q in limits})
+    first, second = pair_quotas('antigravity', snapshot, limits)
+    options = DisplayOptions(quota_display='remaining')
+    assert first.key != second.key and first.label.endswith('Gemini')
+    assert value(first, first.five, options) == 0
+    assert value(second, second.five, options) == 56
+
+
+def test_missing_and_unknown_periods_remain_unknown():
+    weekly = quota('account', 0, 604800)
+    snapshot = Snapshot(datetime.now(UTC), [weekly])
+    pair, = pair_quotas('grok', snapshot, snapshot.limits)
+    assert pair.five is None and value(pair, pair.five, DisplayOptions()) is None
+    assert value(pair, weekly, DisplayOptions()) == 0
+    assert '5h · 한도 미제공' in pair_tooltip(pair, DisplayOptions())
+    unknown = quota('five_hour', None, 18000)
+    other, = pair_quotas('codex', Snapshot(datetime.now(UTC), [unknown]), [unknown])
+    assert other.five is not None and value(other, unknown, DisplayOptions()) is None
+
+
+@pytest.fixture
+def window(tmp_path):
+    app = QApplication.instance() or QApplication([])
+    widget = MainWindow(ConfigStore(tmp_path), tray_enabled=False)
+    widget.timer.stop()
+    widget.usage.timer.stop()
+    widget.usage.pool.waitForDone()
+    widget.tray_available = True
+    for provider in ('claude', 'codex'):
+        widget.usage.snapshots[provider] = Snapshot(datetime.now(UTC), [
+            quota('five_hour', 28, 18000), quota('seven_day', 54, 604800)])
+    widget.bar.refresh()
+    yield widget, app
+    widget.quitting = True
+    widget.bar.compact.shutdown()
+    widget.bar.dock.remove()
+    widget.hotkeys.close()
+    widget.usage.shutdown()
+    widget.usage.pool.waitForDone()
+    widget.pool.waitForDone()
+    widget.hide()
+    widget.deleteLater()
+    app.processEvents()
+
+
+def test_new_fields_roundtrip_and_old_settings_still_open(tmp_path):
+    store = DisplayStore(tmp_path)
+    assert store.load().surface_mode == 'classic'
+    options = DisplayOptions(surface_mode='capsule', focus_key='codex:account', resume_surface='mini')
+    store.save(options)
+    assert DisplayStore(tmp_path).load() == options
+    store.settings.setValue('surface_mode', 'corrupt-mode')
+    assert store.load().surface_mode == 'classic'
+
+
+def test_display_editor_exposes_all_modes_and_preserves_previous_placement(window):
+    widget, app = window
+    dialog = DisplayDialog(None, DisplayOptions(placement='bottom'), widget.usage.snapshots)
+    try:
+        for mode in ('classic', 'mini', 'capsule', 'tray', 'taskbar'):
+            dialog.surface_mode.setCurrentIndex(dialog.surface_mode.findData(mode))
+            result = dialog.value()
+            assert result.surface_mode == mode and result.placement == 'bottom'
+            assert result.tray_mode == (mode == 'tray')
+    finally:
+        dialog.deleteLater()
+        app.processEvents()
+
+
+def test_mini_collapses_and_restores_without_reserving_the_entire_screen(window):
+    widget, app = window
+    bar = widget.bar
+    assert bar.apply_options(replace(bar.options, surface_mode='mini', placement='bottom'))
+    app.processEvents()
+    ribbon = bar.compact.ribbon
+    assert ribbon.isVisible() and not bar.isVisible() and not bar.dock.registered
+    assert ribbon.width() < bar.target_screen().availableGeometry().width()
+    bar.tray_only()
+    assert not ribbon.isVisible() and bar.store.load().surface_mode == 'tray'
+    assert not widget.tray.icon().isNull()
+    bar.restore_bar()
+    assert bar.options.surface_mode == 'mini' and ribbon.isVisible()
+
+
+def test_capsule_focus_cycles_and_is_saved(window):
+    widget, app = window
+    bar = widget.bar
+    assert bar.apply_options(replace(bar.options, surface_mode='mini'))
+    app.processEvents()
+    mini_width = bar.compact.ribbon.width()
+    assert bar.apply_options(replace(bar.options, surface_mode='capsule'))
+    app.processEvents()
+    assert 180 <= bar.compact.ribbon.width() < mini_width
+    before = bar.compact.focused_pair().key
+    next_button = next(button for button in bar.compact.ribbon.findChildren(QPushButton)
+                       if button.accessibleName() == '다음 서비스')
+    QTest.mouseClick(next_button, Qt.LeftButton)
+    assert bar.compact.focused_pair().key != before
+    assert bar.store.load().focus_key == bar.compact.focused_pair().key
+
+
+def test_popup_details_and_native_windows_reuse_existing_snapshots(window):
+    widget, app = window
+    bar = widget.bar
+    assert bar.apply_options(replace(bar.options, surface_mode='tray', tray_mode=True,
+                                     appearance='dark'))
+    bar.compact.show_popup('claude:account')
+    app.processEvents()
+    assert bar.compact.popup.key == 'claude:account'
+    assert bar.compact.popup.isVisible()
+    background = bar.compact.popup.content.grab().toImage().pixelColor(1, 1)
+    # Translucent backgrounds blend with the viewport, but must keep dark contrast.
+    assert background.lightness() < 90
+    bar.compact.popup.hide()
+    assert bar.apply_options(replace(bar.options, surface_mode='taskbar', tray_mode=False))
+    app.processEvents()
+    assert set(bar.compact.windows) == {'claude', 'codex'}
+    for window in bar.compact.windows.values():
+        assert window.isMinimized() and not window.windowIcon().isNull()
+        window.close()
+        assert window.isMinimized()
+    assert bar.apply_options(replace(bar.options, surface_mode='mini'))
+    assert not bar.compact.windows
+
+
+def test_taskbar_identity_failure_is_reported_and_never_leaves_partial_windows(window, monkeypatch):
+    import usagedesk.compact as compact
+    widget, app = window
+    def fail(*args, **kwargs):
+        raise OSError('synthetic shell failure')
+    monkeypatch.setattr(compact, 'ServiceWindow', fail)
+    widget.bar.apply_options(replace(widget.bar.options, surface_mode='taskbar'))
+    app.processEvents()
+    assert widget.bar.compact.taskbar_error and not widget.bar.compact.windows
+    assert '작업 표시줄 버튼을 만들 수 없습니다' in widget.tray.toolTip()
+    widget.bar.compact.last_signature = None
+    widget.bar.compact.refresh()
+    assert '작업 표시줄 버튼을 만들 수 없습니다' in widget.tray.toolTip()
+
+
+def test_saved_tray_mode_keeps_a_visible_recovery_window_when_tray_is_unavailable(window):
+    widget, app = window
+    widget.tray_available = False
+    widget.bar.options = replace(widget.bar.options, surface_mode='tray', tray_mode=True)
+    widget.hide()
+    widget.bar.show_bar()
+    app.processEvents()
+    assert widget.isVisible() and widget.tabs.currentIndex() == 0

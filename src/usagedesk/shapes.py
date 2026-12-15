@@ -11,6 +11,38 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 
 
+def paint_double_gauge(painter, rect, five, week, *, five_present=True, week_present=True,
+                       five_color=None, week_color=None, track_color=None, image=None):
+    """Inner solid 5h and outer segmented weekly arcs; missing periods stay absent."""
+    painter.save()
+    five_color = five_color or QColor('#63d9bc')
+    week_color = week_color or QColor('#a3b8f5')
+    track_color = track_color or QColor('#46505f')
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setBrush(Qt.NoBrush)
+    size = min(rect.width(), rect.height())
+    for present, value, inset, width, color, segmented in (
+        (week_present, week, size * .08, size * .055, week_color, True),
+        (five_present, five, size * .24, size * .065, five_color, False),
+    ):
+        if not present:
+            continue
+        arc = rect.adjusted(inset, inset, -inset, -inset)
+        segments = [(i / 4 + .009, (i + 1) / 4 - .009) for i in range(4)] if segmented else [(0, 1)]
+        painter.setPen(QPen(track_color, max(.8, width), Qt.SolidLine, Qt.RoundCap))
+        for a, b in segments:
+            _draw_arc_fraction(painter, arc, a, b)
+        if value is not None:
+            end = max(0., min(1., value / 100))
+            painter.setPen(QPen(color, max(.8, width), Qt.SolidLine, Qt.RoundCap))
+            for a, b in segments:
+                _draw_arc_fraction(painter, arc, a, min(b, end))
+    if image is not None:
+        inset = size * (.36 if five_present else .29)
+        painter.drawPixmap(rect.adjusted(inset, inset, -inset, -inset).toRect(), image)
+    painter.restore()
+
+
 def circle_path(rect: QRectF) -> QPainterPath:
     """Clockwise circle starting at 12 o'clock."""
     path = QPainterPath()

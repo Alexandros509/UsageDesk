@@ -891,3 +891,25 @@ EN.update({
  '추가·크레딧': 'Extra · Credits',
  '링 색상 선택 · {p0}': 'Choose ring color · {p0}',
 })
+
+EN.update({
+ 'UsageDesk · 미니 표시': 'UsageDesk · Compact view',
+ 'UsageDesk · 클릭하여 사용량 확인': 'UsageDesk · Click to view usage',
+ '계정 연결': 'Connect account',
+ '기존 전체 바': 'Classic full bar',
+ '다음 서비스': 'Next service',
+ '미니 도킹바 · 이중 링': 'Mini dock · Double rings',
+ '미니바 위치를 저장할 수 없습니다.': 'Could not save the mini bar position.',
+ '서비스별 작업 표시줄 버튼': 'Taskbar button per service',
+ '연결된 서비스가 없습니다. 사용량 창에서 계정을 연결하세요.': 'No connected services. Connect an account in the usage window.',
+ '이중 링: 안쪽 5h · 바깥 주간. 작업 표시줄 모드는 서비스별 창 버튼을 표시합니다.': 'Double rings: inner 5h · outer weekly. Taskbar mode shows one window button per service.',
+ '작업 표시줄 버튼을 만들 수 없습니다. 트레이 메뉴에서 표시 방식을 바꿔 주세요.': 'Could not create taskbar buttons. Choose another display mode from the tray menu.',
+ '잔량': 'Remaining',
+ '전체 서비스': 'All services',
+ '집중 캡슐 · 선택한 서비스': 'Focus capsule · Selected service',
+ '트레이 한 칸 · 클릭하여 전체 보기': 'Single tray icon · Click to view all',
+ '트레이 한 칸으로 접기': 'Collapse to one tray icon',
+ '표시 방식': 'Display mode',
+ '한도 미제공': 'Limit not provided',
+ '안쪽 5h · 바깥 주간': 'Inner 5h · Outer weekly',
+})

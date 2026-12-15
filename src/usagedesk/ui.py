@@ -615,7 +615,7 @@ class MainWindow(QMainWindow):
         return self.isActiveWindow() and self.tabs.currentIndex() == 2
 
     def toggle_bar(self):
-        if self.bar.isVisible():
+        if self.bar.display_visible():
             self.bar.tray_only()
         else:
             self.bar.restore_bar()
@@ -1002,8 +1002,8 @@ class MainWindow(QMainWindow):
 
     def tray_activated(self, reason):
         if reason == QSystemTrayIcon.Trigger:
-            if self.bar.options.tray_mode:
-                self.open_tab(0)
+            if self.bar.options.tray_mode or self.bar.options.surface_mode != 'classic':
+                self.bar.compact.show_popup()
             else:
                 self.bar.show_bar()
         elif reason == QSystemTrayIcon.DoubleClick:
@@ -1022,6 +1022,7 @@ class MainWindow(QMainWindow):
         self.hotkeys.close()
         self.quitting = True
         self.bar.hide()
+        self.bar.compact.shutdown()
         self.usage.shutdown()
         if hasattr(self, "diagnostics_page"):
             self.diagnostics_page.shutdown()
