@@ -69,12 +69,12 @@ def themed_style(style: str) -> str:
 def theme_tokens(dark: bool) -> dict[str, str]:
     if dark:
         return {
-            "bg": "#09090b",
-            "sidebar": "#111114",
-            "surface": "#18181b",
+            "bg": "#15181f",
+            "sidebar": "#101319",
+            "surface": "#1e232d",
             "subtle": "#27272a",
             "subtle_hover": "#323238",
-            "border": "#27272a",
+            "border": "#303846",
             "border_strong": "#3f3f46",
             "text": "#fafafa",
             "muted": "#a1a1aa",
@@ -91,8 +91,8 @@ def theme_tokens(dark: bool) -> dict[str, str]:
             "input_bg": "#111114",
             "scroll_handle": "#3f3f46",
             "scroll_hover": "#52525b",
-            "nav_active_bg": "#27272a",
-            "nav_active_fg": "#fafafa",
+            "nav_active_bg": "#163831",
+            "nav_active_fg": "#63e6cc",
             "nav_hover_bg": "#1d1d21",
             "pill_bg": "#27272a",
             "pill_fg": "#d4d4d8",
@@ -120,8 +120,8 @@ def theme_tokens(dark: bool) -> dict[str, str]:
         "input_bg": "#ffffff",
         "scroll_handle": "#cbd5e1",
         "scroll_hover": "#94a3b8",
-        "nav_active_bg": "#f1f5f9",
-        "nav_active_fg": "#0f172a",
+        "nav_active_bg": "#d7f4ee",
+        "nav_active_fg": "#006b5c",
         "nav_hover_bg": "#f8fafc",
         "pill_bg": "#f1f5f9",
         "pill_fg": "#475569",
@@ -147,6 +147,15 @@ def build_window_stylesheet(dark: bool) -> str:
         }}
 
         /* Sidebar Navigation Rail (SnowUI Dashboard style) */
+        QFrame#studioHeader {{
+            background: {t["sidebar"]}; border-bottom:1px solid {t["border"]};
+        }}
+        QFrame#studioCard {{
+            border:1px solid {t["border_strong"]}; border-radius:12px; background:{t["surface"]};
+        }}
+        QLabel#cardCaption {{ font-weight:600; background:transparent; }}
+        QPushButton[scenario="true"] {{ padding:4px 10px; min-height:18px; }}
+        QPushButton[scenario="true"]:checked {{ background:#163831; color:#63e6cc; }}
         QFrame#sidebar {{
             background: {t["sidebar"]};
             border-right: 1px solid {t["border"]};
@@ -350,6 +359,9 @@ def build_window_stylesheet(dark: bool) -> str:
         QPushButton[variant="primary"]:pressed, QPushButton#saveDisplay:pressed {{
             background: {t["primary_pressed"]};
             border-color: {t["primary_pressed"]};
+        }}
+        QPushButton#saveDisplay {{
+            min-width:54px; background:#64e4ce; color:#102b27; border:1px solid #43cbb5;
         }}
         QPushButton[variant="danger"] {{
             background: {t["surface"]};

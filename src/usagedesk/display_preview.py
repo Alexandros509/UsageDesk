@@ -2,13 +2,14 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import QPoint, QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPixmap, QRegion
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QScrollArea,
     QSizePolicy,
     QVBoxLayout,
@@ -16,10 +17,11 @@ from PySide6.QtWidgets import (
 )
 
 from .compact import QuotaChip, ToolButton
+from .formatting import reset_countdown
 from .i18n import tr
 from .orbit import Dial, Item, placement
 from .quota_paint import paint_pair, ui_font
-from .quota_view import pair_quotas, service_pairs
+from .quota_view import brief, pair_quotas, service_pairs
 from .taskstrip import Shell, layout
 
 
@@ -71,14 +73,58 @@ class DisplayPreview(QWidget):
             'QScrollBar::handle:horizontal{background:#617590;border-radius:4px;min-width:32px}'
             'QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal{width:0}'
             'QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal{background:transparent}')
+        self.hits = {}
+        self.peek = None
+        self.pinned = False
         self.image = QLabel()
+        self.image.setMouseTracking(True)
+        self.image.installEventFilter(self)
         self.image.setStyleSheet('background:transparent;padding:0')
         self.scroll.setWidget(self.image)
         root.addWidget(self.scroll)
+        self.scenarios = QWidget()
+        scene_row = QHBoxLayout(self.scenarios)
+        scene_row.setContentsMargins(0, 0, 0, 0)
+        for index in (0, 2, 3, 1):
+            if index == 1:
+                scene_row.addStretch()
+            button = QPushButton(self.scene.itemText(index))
+            button.setProperty('scenario', True)
+            button.setCheckable(True)
+            button.setChecked(index == 0)
+            button.clicked.connect(lambda _, i=index: self.set_scene(i))
+            self.scene.currentIndexChanged.connect(lambda k, i=index, b=button: b.setChecked(i == k))
+            scene_row.addWidget(button)
+        root.addWidget(self.scenarios)
+        self.note = QLabel()
+        self.note.setWordWrap(True)
+        self.note.setProperty('muted', True)
+        root.addWidget(self.note)
         root.setSpacing(6)
         self.position.currentIndexChanged.connect(self.refresh)
         self.scene.currentIndexChanged.connect(self.refresh)
         self.expanded.toggled.connect(self.refresh)
+
+    def set_scene(self, index):
+        self.scene.setCurrentIndex(index)
+        for button in self.scenarios.findChildren(QPushButton):
+            button.setChecked(button.text() == self.scene.currentText())
+
+    def eventFilter(self, watched, event):
+        if watched is self.image:
+            if event.type() in (QEvent.MouseMove, QEvent.MouseButtonPress):
+                key = next((key for key, rect in self.hits.items() if rect.contains(event.position())), None)
+                if event.type() == QEvent.MouseButtonPress:
+                    self.pinned = bool(key and (key != self.peek or not self.pinned))
+                    self.peek = key if self.pinned else None
+                    self.refresh()
+                elif not self.pinned and key != self.peek:
+                    self.peek = key
+                    self.refresh()
+            elif event.type() == QEvent.Leave and not self.pinned and self.peek:
+                self.peek = None
+                self.refresh()
+        return super().eventFilter(watched, event)
 
     def refresh_data(self, *_):
         if not self.isVisible():
@@ -97,10 +143,19 @@ class DisplayPreview(QWidget):
         pane = bar.pane
         self.controller.services = service_pairs(pane.snapshots, pane.errors, {})
         mode = {1: 'orbit', 2: 'classic', 3: 'taskbar'}.get(editor.tabs.currentIndex(), o.surface_mode)
+        view = getattr(editor, 'view', '')
+        if editor.tabs.currentIndex() == 0 and view in ('classic', 'mini', 'capsule', 'tray'):
+            mode = view
         tasks = mode == 'taskbar' or o.taskbar_enabled
         self.expanded.setVisible(mode == 'orbit')
         self.position.setVisible(mode == 'orbit')
-        self.scene.setVisible(tasks)
+        self.hits.clear()
+        task_page = mode == 'taskbar'
+        self.scene.setVisible(tasks and not task_page)
+        self.scenarios.setVisible(task_page)
+        self.note.setVisible(task_page)
+        self.note.setText(tr('시계 옆 알림 영역 왼쪽에 표시합니다. Windows가 이 공간을 예약하지는 않습니다.')
+                          if o.taskbar_style == 'dock' else tr('앱 사이에서 드래그 정렬'))
         self.title.setText(tr('실시간 미리보기') + ('  ·  ' + tr('사용 안 함') if (
             mode == 'taskbar' and o.surface_mode != 'taskbar' and not o.taskbar_enabled) else ''))
         width = max(320, self.scroll.width()-4)
@@ -108,7 +163,7 @@ class DisplayPreview(QWidget):
         if tasks and mode != 'taskbar':
             height += 80
         elif mode == 'taskbar':
-            height = 96
+            height = min(286, max(132, self.window().height()//4))
         if mode == 'classic':
             bar.ensurePolished()
             bar.rebuild({})
@@ -122,6 +177,11 @@ class DisplayPreview(QWidget):
             p.setRenderHint(QPainter.SmoothPixmapTransform)
             p.setPen(QColor('#d2def3'))
             p.setFont(ui_font(12))
+            if task_page:
+                gradient = QLinearGradient(0, height, width, 0)
+                gradient.setColorAt(0, QColor('#111d2d'))
+                gradient.setColorAt(1, QColor('#294c69'))
+                p.fillRect(pix.rect(), gradient)
             if mode == 'classic':
                 p.drawPixmap(0, 2, transparent_grab(bar))
             elif mode == 'orbit':
@@ -216,9 +276,25 @@ class DisplayPreview(QWidget):
             p.drawEllipse(QPoint(tray+32, height-21), 4, 4)
             p.drawText(tray+46, height-17, '10:24')
             for x in range(16, tray-26 if scene == 1 and dock else 94, 34):
-                p.setBrush(QColor('#6898e0' if x == 16 else '#8493b0'))
                 p.setPen(Qt.NoPen)
-                p.drawRoundedRect(x, height-31, 20, 20, 4, 4)
+                if x == 16:
+                    p.setBrush(QColor('#5cc2fa'))
+                    for dx in (0, 10):
+                        for dy in (0, 10):
+                            p.drawRect(x+dx, height-31+dy, 9, 9)
+                elif x == 50:
+                    p.setBrush(Qt.NoBrush)
+                    p.setPen(QPen(QColor('#efc766'), 1.5))
+                    p.drawRoundedRect(x, height-27, 18, 13, 3, 3)
+                    p.drawLine(x+2, height-30, x+8, height-30)
+                elif x == 84:
+                    p.setPen(QPen(QColor('#65dcc8'), 1.4))
+                    p.drawEllipse(x, height-30, 18, 18)
+                    p.drawEllipse(x+6, height-30, 6, 18)
+                    p.drawLine(x, height-21, x+18, height-21)
+                else:
+                    p.setBrush(QColor('#8493b0'))
+                    p.drawRoundedRect(x, height-31, 20, 20, 4, 4)
         shell = Shell(strip, tray, tray if scene == 1 else 104, scene == 2, scene == 3)
         target = layout(QRect(0, 0, width, height), shell, len(keys), o) if dock else (
             QRect(116, height-35, 28, 28) if scene < 2 and keys else None)
@@ -226,12 +302,29 @@ class DisplayPreview(QWidget):
             size = target.height()
             for i, key in enumerate(keys):
                 x = target.x()+i*(size+(o.dock_gap if dock else 12))
-                paint_pair(p, QRectF(x, target.y(), size, size), self.controller.services[key], self.bar)
+                self.hits[key] = QRectF(x, target.y(), size, size)
+                paint_pair(p, self.hits[key], self.controller.services[key], self.bar)
                 if not dock:
                     p.fillRect(x+9, height-5, 10, 3, QColor('#84b6ff'))
         else:
             p.setPen(QColor('#b2bfd6'))
             p.drawText(QPoint(12, height-56), self.scene.currentText() if keys else tr('선택 없음'))
+        if self.peek in self.hits and height >= 150:
+            pair = self.controller.services[self.peek]
+            x = max(6, min(width-228, int(self.hits[self.peek].center().x())-110))
+            y = max(3, target.top()-119)
+            p.setPen(QColor('#54cfba'))
+            p.setBrush(QColor('#151e2e'))
+            p.drawRoundedRect(x, y, 220, 108, 12, 12)
+            paint_pair(p, QRectF(x+10, y+10, 34, 34), pair, self.bar)
+            p.setPen(QColor('#f4f8ff'))
+            p.setFont(ui_font(13, True))
+            p.drawText(x+60, y+31, pair.label+'  ·  '+(tr('잔량') if o.quota_display == 'remaining' else tr('사용량')))
+            for j, (label, quota) in enumerate((('5h', pair.five), ('7d', pair.week))):
+                top = y+68+j*24
+                p.drawText(x+12, top, label)
+                p.drawText(x+50, top, brief(pair, quota, o))
+                p.drawText(x+104, top, reset_countdown(quota) if quota else '—')
         p.restore()
 
     def showEvent(self, event):

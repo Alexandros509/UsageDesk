@@ -240,6 +240,7 @@ def spawn_code(code, seen=None):
 
 def test_actual_subprocess_command_is_only_usage_and_does_not_write_logs(tmp_path, cli):
     seen = []
+    original = os.environ.get("AGY_CLI_DISABLE_AUTO_UPDATE")
     body = read_usage(cli, threading.Event(), tmp_path / 'empty-workspace',
                       popen=spawn_code(f'print({json.dumps(report())!r})', seen))
     assert normalize_antigravity(body).limits
@@ -248,6 +249,8 @@ def test_actual_subprocess_command_is_only_usage_and_does_not_write_logs(tmp_pat
     assert '--disable-slash-commands=false' in arguments and arguments[-1] == os.devnull
     assert options['stdin'] == subprocess.DEVNULL and options['stderr'] == subprocess.DEVNULL
     assert options['cwd'] == str(tmp_path / 'empty-workspace')
+    assert options['env']['AGY_CLI_DISABLE_AUTO_UPDATE'] == 'true'
+    assert os.environ.get('AGY_CLI_DISABLE_AUTO_UPDATE') == original
 
 
 @pytest.mark.parametrize('kind,expected', [('timeout', 'TIMEOUT'), ('cancel', 'CANCELLED'),

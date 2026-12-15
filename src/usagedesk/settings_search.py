@@ -76,7 +76,7 @@ class SettingsSearch(QWidget):
         editor = self.owner.display_editor
         root = editor.tabs if index == 4 else self.owner.tabs.widget(index)
         for kind in (QCheckBox, QComboBox, QSlider, QKeySequenceEdit):
-            yield from root.findChildren(kind)
+            yield from (c for c in root.findChildren(kind) if not c.property("mirror"))
         if index == 4:
             yield from editor.color_buttons.values()
 
@@ -98,9 +98,16 @@ class SettingsSearch(QWidget):
         self.results.clear()
         self.targets = []
         self.results.setVisible(changed or bool(query))
+        count = sum(value(w) != old for fields in self.baselines.values() for w, old in fields.items())
+        edits = sum(value(w) != old for w, old in self.baselines.get(4, {}).items())
+        self.owner.display_editor.pending.setText(tr('저장 전 변경 {p0}개', p0=edits) if edits else '')
+        self.changed.setText(tr('변경만 보기') + (f'  ·  {count}' if count else ''))
         if not (changed or query):
             return
         editor = self.owner.display_editor
+        for i, (_, name) in self.owner.pages.items():
+            if not changed and query in name.casefold():
+                self.add(name, (i, -1, None))
         for index, (title, description) in self.owner._page_meta.items():
             if not changed and query in (title+' '+description).casefold():
                 self.add(title, (index, -1, None))
@@ -145,7 +152,19 @@ class SettingsSearch(QWidget):
         self.changed.setChecked(False)
         self.jumping = True
         try:
-            self.owner.tabs.setCurrentIndex(index)
+            if index == 4:
+                ed = self.owner.display_editor
+                if tab == 3:
+                    index = 11
+                elif tab == 1:
+                    index = 10 if ed.orbit_controls.isAncestorOf(control) else 12
+                elif control is ed.focus:
+                    index = 8
+                elif control and ed.visual.isAncestorOf(control):
+                    index = 13
+            if index == 5 and control and any(g.isAncestorOf(control) for g in self.owner.data_page.graph_sections):
+                index = 14
+            self.owner.navigate(index)
         finally:
             self.jumping = False
         if tab >= 0:

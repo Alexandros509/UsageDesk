@@ -39,7 +39,11 @@ font = Path(os.environ["WINDIR"]) / "Fonts" / "malgun.ttf"
 if font.is_file():
     QFontDatabase.addApplicationFont(str(font))
     app.setFont(QFont("Malgun Gothic", 10))
-window = MainWindow(ConfigStore(data), tray_enabled=False)
+from unittest.mock import patch  # noqa: E402
+
+with patch("usagedesk.hotkeys.WindowsKeys") as backend:
+    backend.return_value.register.return_value = True
+    window = MainWindow(ConfigStore(data), tray_enabled=False)
 window.timer.stop()
 window.usage.timer.stop()
 window.usage.pool.waitForDone()
@@ -117,20 +121,27 @@ app.processEvents()
 window.grab().save(str(output / ("display-settings" + ("-en" if args.language == "en" else "") + ".png")))
 editor = window.display_editor
 editor.surface_mode.setCurrentIndex(editor.surface_mode.findData("orbit"))
-editor.tabs.setCurrentIndex(1)
+window.navigate(12)
 app.processEvents()
 suffix = "-en" if args.language == "en" else ""
 window.grab().save(str(output / f"orbit-settings{suffix}.png"))
+window.navigate(11)
 editor.taskbar_enabled.setChecked(True)
 editor.task_auto.setChecked(False)
 for check in editor.task_checks.values():
     check.setChecked(True)
 editor.taskbar_style.setCurrentIndex(editor.taskbar_style.findData("dock"))
-editor.tabs.setCurrentIndex(3)
+from usagedesk.appearance import apply_theme  # noqa: E402
+
+apply_theme(app, "dark")
+editor.refresh_theme()
+window.resize(1080, 1340)
+window.navigate(11)
+editor.preview.peek = 'claude'
+editor.preview.refresh()
 app.processEvents()
 window.grab().save(str(output / f"taskbar-settings{suffix}.png"))
 editor.reject()
-from usagedesk.appearance import apply_theme  # noqa: E402
 
 apply_theme(app, "dark")
 window.resize(850, 600)

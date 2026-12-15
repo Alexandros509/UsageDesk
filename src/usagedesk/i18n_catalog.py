@@ -984,3 +984,26 @@ EN.update({
 EN.update({'한도와 색상': 'Quotas and colors'})
 
 EN.update({'사용 안 함': 'Off'})
+
+EN.update({
+    '전체 바': 'Full bar', '집중 캡슐': 'Focus capsule', '미니 도킹바': 'Mini dock', '트레이 한 칸': 'Single tray icon',
+    '사용량·계정': 'Usage & accounts', '일반·업데이트': 'General & updates', '그래프·시간': 'Graphs & time',
+    '모양·색상': 'Appearance', '단축키': 'Hotkeys', '기본 표시 방식': 'Default display',
+    '기본 표시 방식으로 선택': 'Set as default', '집중할 서비스': 'Focus service',
+    '표시할 서비스': 'Visible services', '밀착 위치와 간격': 'Dock spacing', '앱 사이에서 드래그 정렬': 'Drag between apps to reorder',
+    '시계 영역 옆에 모아서 표시': 'Group next to the clock',
+    '시계 옆 알림 영역 왼쪽에 표시합니다. Windows가 이 공간을 예약하지는 않습니다.': 'Shown beside the notification area. Windows does not reserve this space.',
+    '서비스 한도와 자주 쓰는 프로그램을 한 줄에 표시합니다.': 'Show limits and shortcuts in a single row.',
+    '이중 링과 수치를 작은 도킹바에 모읍니다.': 'Group double rings and values in a compact dock.',
+    '한 서비스에 집중하고 화살표로 다른 서비스를 확인합니다.': 'Focus on one service and use the arrow to switch.',
+    '알림 영역의 앱 아이콘을 누르면 전체 사용량이 열립니다.': 'Click the tray icon to see all quotas.',
+    '버튼 위치에 맞춰 펼침 방향을 바꿉니다.': 'Adapt the expansion to the position of the button.',
+    '서비스별 잔량을 표시할 위치와 방식을 선택합니다.': 'Choose where and how to display service quotas.',
+    '플로팅과 작업 표시줄의 표시 대상을 따로 고릅니다.': 'Choose floating and taskbar services independently.',
+    '게이지, 색상, 사용량 기준과 화면 모드를 조정합니다.': 'Adjust gauges, colors and display preferences.',
+    '사용량 상세 화면의 그래프와 시간 형식입니다.': 'Adjust usage graphs and the time format.',
+})
+
+EN.update({'예시 데이터': 'Sample data'})
+
+EN.update({'저장 전 변경 {p0}개': 'Unsaved changes · {p0}'})

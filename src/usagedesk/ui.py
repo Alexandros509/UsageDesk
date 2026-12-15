@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSystemTrayIcon,
     QTabWidget,
     QTextEdit,
@@ -67,6 +68,7 @@ from .preferences import (
 )
 from .settings_search import SettingsSearch
 from .storage import ConfigError, ConfigStore
+from .studio import nav_icon
 from .usage_ui import UsagePane
 from .welcome_ui import WelcomeDialog
 
@@ -313,7 +315,7 @@ class MainWindow(QMainWindow):
         self.tray_available = tray_enabled and QSystemTrayIcon.isSystemTrayAvailable()
         self.setWindowTitle(tr("UsageDesk {p0} · Claude / Codex / Grok 사용량", p0=__version__))
         available = QApplication.primaryScreen().availableGeometry()
-        self.resize(min(960, available.width() - 40), min(820, available.height() - 80))
+        self.resize(min(1040, available.width() - 40), min(920, available.height() - 80))
         self.setMinimumSize(720, 480)
         self.setAcceptDrops(True)
         assets_dir = Path(__file__).parent / "assets"
@@ -324,19 +326,28 @@ class MainWindow(QMainWindow):
         # SnowUI Dashboard + shadcn/ui shell: Left Navigation Sidebar + Top Header + Hidden QTabWidget
         shell = QWidget()
         shell.setObjectName("appShell")
-        shell_layout = QHBoxLayout(shell)
+        outer = QVBoxLayout(shell)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        top = QFrame()
+        top.setObjectName('studioHeader')
+        top_line = QHBoxLayout(top)
+        top_line.setContentsMargins(14, 8, 16, 8)
+        outer.addWidget(top)
+        shell_layout = QHBoxLayout()
+        outer.addLayout(shell_layout, 1)
         shell_layout.setContentsMargins(0, 0, 0, 0)
         shell_layout.setSpacing(0)
 
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(224)
+        sidebar.setFixedWidth(178)
         side_layout = QVBoxLayout(sidebar)
-        side_layout.setContentsMargins(14, 16, 14, 14)
+        side_layout.setContentsMargins(9, 10, 9, 10)
         side_layout.setSpacing(4)
 
         brand_row = QHBoxLayout()
-        brand_row.setContentsMargins(6, 2, 6, 12)
+        brand_row.setContentsMargins(2, 0, 2, 0)
         brand_row.setSpacing(10)
         brand_icon = QLabel()
         brand_pix = QPixmap(str(assets_dir / "usagedesk-icon.png"))
@@ -360,7 +371,10 @@ class MainWindow(QMainWindow):
         brand_text_col.addLayout(ver_row)
         brand_row.addWidget(brand_icon)
         brand_row.addLayout(brand_text_col, 1)
-        side_layout.addLayout(brand_row)
+        brand = QWidget()
+        brand.setFixedWidth(158)
+        brand.setLayout(brand_row)
+        top_line.addWidget(brand)
 
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
@@ -368,44 +382,63 @@ class MainWindow(QMainWindow):
 
         self._nav_sections = {}
 
-        def _add_nav_section(title_text: str, items: list[tuple[int, str]]) -> None:
+        self.pages = {
+            0: ('usage', tr('사용량·계정')), 1: ('programs', tr('내 프로그램')),
+            2: ('hotkeys', tr('단축키')), 3: ('general', tr('일반·업데이트')),
+            4: ('classic', tr('전체 바')), 5: ('data', tr('데이터·알림')),
+            6: ('diagnostics', tr('연결 진단')), 7: ('mini', tr('미니 도킹바')),
+            8: ('capsule', tr('집중 캡슐')), 9: ('tray', tr('트레이 한 칸')),
+            10: ('orbit', tr('플로팅 버튼')), 11: ('taskbar', tr('작업 표시줄')),
+            12: ('services', tr('서비스 배치')), 13: ('colors', tr('모양·색상')),
+            14: ('graph', tr('그래프·시간')),
+        }
+        self.studio_page = 0
+        self.sections = []
+        def section(title, indices):
             sec = QPushButton()
             sec.setObjectName("navSectionLabel")
             sec.setCheckable(True)
-            sec.setChecked(True)
             sec.setCursor(Qt.PointingHandCursor)
-            sec.setAccessibleName(title_text)
-
-            def show_section(expanded):
-                sec.setText(("-  " if expanded else "+  ") + title_text)
-                for index, _ in items:
-                    self._nav_buttons[index].setVisible(expanded)
-
-            sec.toggled.connect(show_section)
+            sec.setAccessibleName(title)
+            self.sections.append(sec)
             side_layout.addWidget(sec)
-            for tab_idx, label_text in items:
-                btn = QPushButton(label_text)
-                btn.setProperty("nav", True)
-                btn.setCheckable(True)
-                btn.setFocusPolicy(Qt.NoFocus)
-                btn.setCursor(Qt.PointingHandCursor)
-                btn.clicked.connect(lambda checked=False, idx=tab_idx: self.tabs.setCurrentIndex(idx))
-                self._nav_group.addButton(btn, tab_idx)
-                self._nav_buttons[tab_idx] = btn
-                self._nav_sections[tab_idx] = sec
-                side_layout.addWidget(btn)
-            show_section(True)
-
-        _add_nav_section(tr("사용량 관리"), [(0, tr("사용량")), (5, tr("데이터·알림")), (6, tr("연결 진단"))])
-        _add_nav_section(tr("화면과 실행"), [(4, tr("바 표시")), (1, tr("내 프로그램"))])
-        _add_nav_section(tr("환경 설정"), [(2, tr("단축키 설정")), (3, tr("일반 설정"))])
+            def expand(opened):
+                sec.setText(('-   ' if opened else '+   ') + title)
+                for i in indices:
+                    self._nav_buttons[i].setVisible(opened)
+                if opened:
+                    for other in self.sections:
+                        if other is not sec:
+                            other.setChecked(False)
+            for i in indices:
+                key, name = self.pages[i]
+                button = QPushButton(nav_icon(key), name)
+                button.setProperty('nav', True)
+                button.setCheckable(True)
+                button.setCursor(Qt.PointingHandCursor)
+                button.clicked.connect(lambda _, index=i: self.navigate(index))
+                self._nav_group.addButton(button, i)
+                self._nav_buttons[i] = button
+                self._nav_sections[i] = sec
+                side_layout.addWidget(button)
+            sec.toggled.connect(expand)
+            expand(False)
+        section(tr('사용량 관리'), (0, 14, 5, 6))
+        section(tr('화면과 실행'), (4, 7, 8, 9, 10, 11, 12, 13, 1))
+        section(tr('환경 설정'), (2, 3))
         side_layout.addStretch()
 
         self._bar_restore_btn = QPushButton(tr("사용량 바 표시"))
         self._bar_restore_btn.setObjectName("sidebarActionBtn")
         self._bar_restore_btn.setCursor(Qt.PointingHandCursor)
         side_layout.addWidget(self._bar_restore_btn)
-        shell_layout.addWidget(sidebar)
+        rail = QScrollArea()
+        rail.setFixedWidth(192)
+        rail.setFrameShape(QFrame.NoFrame)
+        rail.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        rail.setWidgetResizable(True)
+        rail.setWidget(sidebar)
+        shell_layout.addWidget(rail)
 
         main_content = QWidget()
         main_content.setObjectName("mainContent")
@@ -423,6 +456,9 @@ class MainWindow(QMainWindow):
         self._page_subtitle = QLabel("")
         self._page_subtitle.setObjectName("pageSubtitle")
         self._page_subtitle.setWordWrap(True)
+        self.crumb = QLabel()
+        self.crumb.setProperty('muted', True)
+        header_layout.addWidget(self.crumb)
         header_layout.addWidget(self._page_title)
         header_layout.addWidget(self._page_subtitle)
         content_layout.addWidget(header)
@@ -548,7 +584,7 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.diagnostics_page, tr("연결 진단"))
         self.reset_display_editor()
         self.search = SettingsSearch(self)
-        header_layout.addWidget(self.search)
+        top_line.addWidget(self.search, 1)
         content_layout.insertWidget(1, self.search.results)
         self.tabs.currentChanged.connect(self.settings_tab_changed)
         self._sync_nav_header(self.tabs.currentIndex())
@@ -1022,21 +1058,47 @@ class MainWindow(QMainWindow):
             old.deleteLater()
         self.display_editor = DisplayEditor(self)
         self.display_layout.addWidget(self.display_editor)
+        self.display_editor.go(self.pages[self.studio_page][0] if self.studio_page in (4,7,8,9,10,11,12,13) else 'classic')
         if hasattr(self, "search"):
             self.search.capture(4)
 
+    def navigate(self, index):
+        page = 4 if 7 <= index <= 13 else 5 if index == 14 else index
+        self.tabs.setCurrentIndex(page)
+        self._sync_nav_header(index)
+        if page == 4:
+            self.display_editor.go(self.pages[index][0])
+        if page == 5:
+            self.data_page.show_graph(index == 14)
+
     def _sync_nav_header(self, index: int) -> None:
+        self.studio_page = index
+        self.crumb.setText(self._nav_sections[index].accessibleName() + '   /   ' +
+                           (tr('바 표시') if index in (4, 7, 8, 9, 10, 11, 12, 13) else tr('설정')))
         if index in self._nav_sections:
             self._nav_sections[index].setChecked(True)
         btn = self._nav_buttons.get(index)
         if btn is not None and not btn.isChecked():
             btn.setChecked(True)
         title, subtitle = self._page_meta.get(index, ("UsageDesk", ""))
-        self._page_title.setText(title)
+        subtitle = {
+            4: tr('서비스 한도와 자주 쓰는 프로그램을 한 줄에 표시합니다.'),
+            7: tr('이중 링과 수치를 작은 도킹바에 모읍니다.'),
+            8: tr('한 서비스에 집중하고 화살표로 다른 서비스를 확인합니다.'),
+            9: tr('알림 영역의 앱 아이콘을 누르면 전체 사용량이 열립니다.'),
+            10: tr('버튼 위치에 맞춰 펼침 방향을 바꿉니다.'),
+            11: tr('서비스별 잔량을 표시할 위치와 방식을 선택합니다.'),
+            12: tr('플로팅과 작업 표시줄의 표시 대상을 따로 고릅니다.'),
+            13: tr('게이지, 색상, 사용량 기준과 화면 모드를 조정합니다.'),
+            14: tr('사용량 상세 화면의 그래프와 시간 형식입니다.'),
+        }.get(index, subtitle)
+        self._page_title.setText(self.pages[index][1])
         self._page_subtitle.setText(subtitle)
 
     def settings_tab_changed(self, index):
         self._sync_nav_header(index)
+        if index == 5:
+            self.data_page.show_graph(False)
         if index == 4:
             editor = self.display_editor
             if editor.value() == editor.baseline and not getattr(self.search, "jumping", False):
@@ -1048,7 +1110,7 @@ class MainWindow(QMainWindow):
         self.open_tab(index)
 
     def open_tab(self, index):
-        self.tabs.setCurrentIndex(index)
+        self.navigate(index)
         self.showNormal()
         self.raise_()
         self.activateWindow()

@@ -357,3 +357,87 @@ def test_search_navigation_and_draft_filter(window):
     editor.validate()
     search.changed.setChecked(True)
     assert not search.targets
+
+
+def test_studio_sidebar_all_pages_and_scenarios(window):
+    widget, app = window
+    widget.show()
+    widget.resize(1000, 800)
+    before = widget.bar.options
+    assert len(widget.pages) == 15
+    for i, (_, label) in widget.pages.items():
+        widget._nav_sections[i].setChecked(True)
+        widget._nav_buttons[i].click()
+        app.processEvents()
+        assert widget._page_title.text() == label and widget._nav_buttons[i].isChecked()
+        assert widget.bar.options == before
+        if i in (4, 7, 8, 9, 10, 11, 12, 13):
+            assert widget.display_editor.preview.isVisible()
+        if i == 14:
+            assert widget.data_page.graph_style.isVisible()
+            assert not widget.data_page.refresh_mode.isVisible()
+    widget.navigate(11)
+    app.processEvents()
+    editor = widget.display_editor
+    assert editor.styles[0].height() >= 90
+    editor.styles[1].click()
+    editor.enable_strip.click()
+    editor.task_auto.setChecked(False)
+    editor.task_toggles['claude'].setChecked(True)
+    assert editor.value().taskbar_style == 'dock'
+    assert editor.value().taskbar_enabled and 'claude' in editor.value().taskbar_services
+    preview = editor.preview
+    assert preview.hits
+    point = preview.hits['claude'].center().toPoint()
+    QTest.mouseClick(preview.image, Qt.LeftButton, pos=point)
+    assert preview.pinned and preview.peek == 'claude'
+    preview.set_scene(3)
+    assert not preview.hits
+    preview.set_scene(0)
+    assert preview.hits
+    widget.navigate(12)
+    assert editor.task_checks['claude'].isChecked()
+    assert widget.bar.options == before
+
+
+def test_floating_draft_commit_and_restart_preferences(window):
+    widget, app = window
+    widget.show()
+    widget.navigate(10)
+    app.processEvents()
+    editor = widget.display_editor
+    editor.activate.click()
+    editor.orbit_layout.setCurrentIndex(editor.orbit_layout.findData('fan'))
+    editor.number_checks['fan'].setChecked(True)
+    editor.hover.setChecked(False)
+    widget.navigate(12)
+    editor.slots[0].setCurrentIndex(2)
+    widget.navigate(11)
+    editor.styles[1].click()
+    editor.enable_strip.click()
+    editor.validate()
+    saved = DisplayStore(widget.store.directory).load()
+    assert saved.surface_mode == 'orbit' and saved.orbit_order[2] == 'claude'
+    assert saved.orbit_layout == 'fan' and 'fan' in saved.orbit_numbers and not saved.orbit_hover
+    assert saved.taskbar_style == 'dock' and saved.taskbar_enabled
+    assert widget.bar.compact.orbit.isVisible() and widget.bar.compact.strip.buttons
+
+
+def test_orbit_hover_zones_and_missing_monitor(window):
+    from PySide6.QtCore import QPoint
+    widget, app = window
+    bar = widget.bar
+    bar.store.settings.setValue('orbit_screen', 'removed')
+    bar.store.settings.setValue('orbit_offset', QPoint(-8000, 9000))
+    assert bar.apply_options(replace(bar.options, surface_mode='orbit'))
+    orbit = bar.compact.orbit
+    app.processEvents()
+    assert app.primaryScreen().availableGeometry().contains(orbit.geometry())
+    for point, key in ((QPoint(30, 30), 'all'), (QPoint(30, 5), 'claude'),
+                       (QPoint(55, 30), 'codex'), (QPoint(30, 55), 'antigravity'),
+                       (QPoint(5, 30), 'grokbot')):
+        QTest.mouseMove(orbit, point)
+        app.processEvents()
+        assert orbit.zone == key
+        orbit.show_preview()
+        assert len(orbit.preview.rows) == (4 if key == 'all' else 1)

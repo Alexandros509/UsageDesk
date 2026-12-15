@@ -6,7 +6,7 @@ see licenses/Usage4Claude-MIT.txt.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QProgressBar,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -32,6 +33,7 @@ from .notifications import (
     THRESHOLD_STEP,
     NotificationThresholdConfig,
 )
+from .pace import PaceGraphWidget, PacePoint
 from .preferences import AppPreferences
 
 
@@ -126,6 +128,16 @@ class DataSettingsPage(QWidget):
         viz_group = QGroupBox(tr("상세 그래프 및 시간 형식"))
         viz_form = QFormLayout(viz_group)
         viz_form.setSpacing(10)
+        now = datetime.now(UTC)
+        self.sample_graph = PaceGraphWidget([
+            PacePoint('circle', 42, now+timedelta(hours=3), 18000, '#28b4a0', '5h'),
+            PacePoint('circle', 64, now+timedelta(days=3), 604800, '#6791ec', '7d'),
+        ], now=now)
+        self.sample_bar = QProgressBar()
+        self.sample_bar.setValue(42)
+        self.sample_bar.setFormat('5h   42%')
+        viz_form.addRow(tr('예시 데이터'), self.sample_bar)
+        viz_form.addRow(self.sample_graph)
         self.graph_style = NoWheelComboBox()
         self.graph_style.addItem(tr("표준 막대 (진행률)"), "ring")
         self.graph_style.addItem(tr("페이스 그래프 (시간 대비 소모 속도)"), "pace")
@@ -165,6 +177,8 @@ class DataSettingsPage(QWidget):
         ann_layout.addWidget(self.codex_announcement)
         ann_layout.addWidget(ann_hint)
         layout.addWidget(self.codex_ann_group)
+        self.graph_sections = (viz_group, self.codex_ann_group)
+        self.alert_sections = (refresh_group, notif_group)
 
         layout.addStretch()
         scroll.setWidget(content)
@@ -187,8 +201,15 @@ class DataSettingsPage(QWidget):
         self.refresh_mode.currentIndexChanged.connect(self._sync_controls)
         self.notif_enabled.toggled.connect(self._sync_controls)
         self.graph_style.currentIndexChanged.connect(self._sync_controls)
+        self.pace_weekdays.toggled.connect(self._sync_controls)
         self.time_format.currentIndexChanged.connect(self._update_time_preview)
         self.load_from_owner()
+
+    def show_graph(self, graph):
+        for section in self.graph_sections:
+            section.setVisible(graph)
+        for section in self.alert_sections:
+            section.setVisible(not graph)
 
     def load_from_owner(self) -> None:
         prefs: AppPreferences = self.owner.prefs
@@ -224,7 +245,12 @@ class DataSettingsPage(QWidget):
             self.slider_eu,
         ):
             w.setEnabled(enabled)
-        self.pace_weekdays.setEnabled(self.graph_style.currentData() == "pace")
+        pace = self.graph_style.currentData() == "pace"
+        self.pace_weekdays.setEnabled(pace)
+        self.sample_graph.setVisible(pace)
+        self.sample_graph.weekdays_only = self.pace_weekdays.isChecked()
+        self.sample_graph.update()
+        self.sample_bar.parentWidget().layout().setRowVisible(self.sample_bar, not pace)
 
     def _update_time_preview(self) -> None:
         fmt = self.time_format.currentData() or "system"

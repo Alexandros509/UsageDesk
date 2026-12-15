@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Version-0.2.0--alpha.2-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20542%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20545%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -80,9 +80,9 @@
 
 **Local builds** · Pin `dist\current\UsageDesk.exe` once. After six startup checks, `build.ps1` refreshes that copy and retains the previous copy under dist. If it is running, exit it and run `.\.venv\Scripts\python.exe scripts/promote_build.py`. Service buttons exist while the app runs.
 
-**Bar display → Taskbar** · Enable it independently or choose taskbar-only mode. Windows buttons use native ordering and thumbnail previews. **Dock beside tray** shows a separate strip on the primary display. Adjust icon size, spacing, tray gap, automatic hiding and full-screen behavior. The strip estimates available space and moves above the taskbar when crowded. Explorer versions and third-party taskbars may report different bounds. Hover to see quotas and click for details.
+[Verification matrix (Korean)](docs/verification-alpha2.md) · **Display and launcher → Taskbar** · Enable it independently or choose taskbar-only mode. Windows buttons use native ordering and thumbnail previews. **Dock beside tray** shows a separate strip on the primary display. Adjust icon size, spacing, tray gap, automatic hiding and full-screen behavior. The strip estimates available space and moves above the taskbar when crowded. Explorer versions and third-party taskbars may report different bounds. Hover to see quotas and click for details.
 
-**Settings** · Search by field or option, review changes before saving, and expand a section to edit it. The Services tab maps four directions to services, with separate floating and taskbar selections. Preview expansion at nine screen positions and simulate crowded, hidden or full-screen taskbars. Changes to the preview do not move the active bar.
+**Settings** · Explore 15 pages in three sections. Search by field or option, review changes before saving, and expand a section to edit it. The Services tab maps four directions to services, with separate floating and taskbar selections. Preview expansion at nine screen positions and simulate crowded, hidden or full-screen taskbars. Changes to the preview do not move the active bar.
 
 ## 📌 Background, Comparison & Fit Check
 
@@ -92,8 +92,8 @@ Working across Claude, Codex, Grok, Grok Bot, and Antigravity means constantly o
 - **Instant visual clarity**: Shape-coded gauges (5h circle, 7d dashed circle, model rounded square, Extra Usage chamfered square with currency spend, Codex credits hexagon), 3-tier usage-based severity colors, 1-click spring-animated used/remaining toggle, and a weekly Pace Graph.
 - **Built-in refresh & auth resilience**: Adaptive Smart Refresh (`1m → 3m → 5m → 10m`), post-reset verification polls (`+1s / +10s / +30s`), Windows sleep-wake recovery refresh, `Retry-After`-aware exponential backoff, and race-safe OAuth token rotation.
 - **Quota bar + desktop launcher in one**: Pin EXE/BAT/Python scripts, HTML pages, PDFs, folders, documents, and web links next to your gauges, with floating / top- or bottom-docked AppBar / tray-only placement and multi-monitor restore.
-- **Floating button** is available in bar settings. Assign the four positions and choose taskbar services independently. Hover the center for all services or an arc for one. Click to expand and press Esc to close. Gemini uses the Gemini pool in Antigravity. Grok uses only the Cursor weekly limit.
-- **Space-saving display modes**: Choose Mini dock, Single tray icon, Focus capsule, or Taskbar button per service under **Bar display → Display mode**. Double rings show inner 5h and outer segmented weekly quotas; unavailable periods remain `—`. Drag the mini bar, collapse it with the tray icon, or cycle capsule services with the right arrow. Clicking the tray opens all quotas. Windows button mode creates one window button with a live ring icon per service; clicking opens its details. Windows controls button spacing, and these runtime windows cannot be pinned separately. Program shortcuts and CPU sections remain available in the classic full bar.
+- **Floating button** is under Display and launcher. Assign the four positions and choose taskbar services independently. Hover the center for all services or an arc for one. Click to expand and press Esc to close. Gemini uses the Gemini pool in Antigravity. Grok uses only the Cursor weekly limit.
+- **Space-saving display modes**: Choose Mini dock, Single tray icon, Focus capsule, or Taskbar button per service under **Display and launcher → Full bar → Display mode**. Double rings show inner 5h and outer segmented weekly quotas; unavailable periods remain `—`. Drag the mini bar, collapse it with the tray icon, or cycle capsule services with the right arrow. Clicking the tray opens all quotas. Windows button mode creates one window button with a live ring icon per service; clicking opens its details. Windows controls button spacing, and these runtime windows cannot be pinned separately. Program shortcuts and CPU sections remain available in the classic full bar.
 
 ### How does UsageDesk compare?
 
@@ -220,7 +220,7 @@ Core domain rules, formatting, notification evaluation, pace math, multi-account
 
 ```mermaid
 flowchart TB
-    UI["Presentation (PySide6 Qt 6)<br/>bar.py · bar_canvas.py · display_editor.py · display_preview.py · settings_search.py · compact.py · orbit.py · quota_paint.py · ui.py · usage_ui.py · data_settings_ui.py · language_ui.py · welcome_ui.py · shapes.py · appearance.py"]
+    UI["Presentation (PySide6 Qt 6)<br/>bar.py · bar_canvas.py · studio.py · display_editor.py · display_preview.py · settings_search.py · compact.py · orbit.py · quota_paint.py · ui.py · usage_ui.py · data_settings_ui.py · language_ui.py · welcome_ui.py · shapes.py · appearance.py"]
     CORE["Pure Core (Qt-free Python)<br/>domain.py · display_options.py · quota_view.py · formatting.py · notifications.py · pace.py · accounts.py · redactor.py · applog.py · preferences.py"]
     INFRA["Providers & Windows Adapters<br/>taskstrip.py · display_store.py · providers.py · oauth.py · grok.py · grokbot.py · antigravity.py · credentials.py(DPAPI) · appbar.py · monitors.py · hotkeys.py · cpu.py"]
 
@@ -250,7 +250,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # Windows DPAPI secret vault & atomic config storage
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows desktop integration
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # 542 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
+├── tests/                   # 545 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, third-party license texts
 └── .github/workflows/       # Windows CI (version sync check · Ruff · pytest)
@@ -265,7 +265,7 @@ UsageDesk/
 | **`httpx`** | Direct HTTPS provider queries with timeout control, `Retry-After`, and Cloudflare detection |
 | **Windows DPAPI & Win32 (`pywin32`)** | Current-user credential encryption, AppBar docking, `WM_POWERBROADCAST` wake detection, global hotkeys, `HKCU\...\Run` autostart |
 | **PyInstaller** | Deterministic Windows x64 portable folder bundle isolated from external PATH DLLs |
-| **`pytest` + `Ruff` + GitHub Actions** | 542 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
+| **`pytest` + `Ruff` + GitHub Actions** | 545 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
 
 ---
 
@@ -430,7 +430,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| **`pytest` Unit & Integration Suite** | **542 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
+| **`pytest` Unit & Integration Suite** | **545 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
 | **KO/EN i18n AST + Live UI Check** | **PASS (100% parity)** | Verifies every `tr()` literal exists in `i18n_catalog.py` and spawns an English process checking all live widgets for zero Korean leaks |
 | **Ruff Lint (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | Full `E4/E7/E9/F/I/UP/B` compliance |
 | **Version Sync Check** | **PASS (`0.2.0-alpha.2`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
