@@ -1126,6 +1126,15 @@ class MainWindow(QMainWindow):
         elif reason == QSystemTrayIcon.DoubleClick:
             self.open_tab(0)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, 'crumb'):
+            compact = event.size().height() < 560
+            self.crumb.setVisible(not compact)
+            self._page_subtitle.setVisible(not compact)
+            pad = 5 if compact else 14
+            self.crumb.parentWidget().layout().setContentsMargins(24, pad, 24, pad)
+
     def closeEvent(self, event):
         if not self.quitting:
             self.bar.show_bar()

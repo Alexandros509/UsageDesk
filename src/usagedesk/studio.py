@@ -194,7 +194,8 @@ def task_cards(editor, parent, task_layout, task_group, hint):
     box.setMinimumHeight(156)
     task_layout.removeWidget(task_group)
     task_layout.insertWidget(0, box)
-    columns = QHBoxLayout()
+    editor.style_row, editor.style_box = row, box
+    columns = editor.task_columns = QHBoxLayout()
     columns.setSpacing(12)
     task_layout.insertLayout(1, columns)
     services, left = card(tr('표시할 서비스'))
@@ -207,9 +208,9 @@ def task_cards(editor, parent, task_layout, task_group, hint):
                                parent.bar.service_images['grok' if key == 'grokbot' else key])
         editor.task_toggles[key] = toggle
         editor.task_auto.toggled.connect(toggle.setDisabled)
-    columns.addWidget(services, 1, Qt.AlignTop)
+    columns.addWidget(services, 0, Qt.AlignTop)
     right = QVBoxLayout()
-    columns.addLayout(right, 1)
+    columns.addLayout(right, 0)
     right.addWidget(task_group)
     task_group.setTitle(tr('밀착 위치와 간격'))
     form = task_group.layout()

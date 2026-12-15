@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Version-0.2.0--alpha.2-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20545%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20547%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -82,7 +82,7 @@
 
 [동작 확인표](docs/verification-alpha2.md) · **화면과 실행 → 작업 표시줄**에서 다른 표시 방식과 함께 켜거나 작업 표시줄만 사용할 수 있습니다. Windows 기본 버튼은 운영체제의 정렬과 미리보기를 따릅니다. **트레이 왼쪽 밀착**은 주 화면에 별도 창으로 표시합니다. 크기·아이콘 간격·트레이 간격·자동 숨김·전체 화면 동작을 설정할 수 있습니다. 여백이 부족하면 작업 표시줄 위로 이동합니다. Explorer 버전과 작업 표시줄 변경 도구에 따라 여백 추정에 차이가 있을 수 있습니다. 마우스를 올려 한도를 확인하고 클릭해 상세 정보를 엽니다.
 
-세 대분류 아래 15개 메뉴가 있습니다. **설정 검색과 변경만 보기**로 항목을 찾고 저장 전 차이를 확인하세요. 접이식 메뉴와 서비스 배치표에서 네 방향, 플로팅 및 작업 표시줄 대상을 따로 선택합니다. 실시간 미리보기에서는 화면의 아홉 위치에서 펼침을 확인하거나 앱이 많은 상황·자동 숨김·전체 화면을 시험할 수 있습니다. 미리보기 조작은 실행 중인 바를 옮기지 않습니다.
+세 대분류 아래 15개 메뉴가 있습니다. **설정 검색과 변경만 보기**로 항목을 찾고 저장 전 차이를 확인하세요. 접이식 메뉴와 서비스 배치표에서 네 방향, 플로팅 및 작업 표시줄 대상을 따로 선택합니다. 실시간 미리보기에서는 화면의 아홉 위치에서 펼침을 확인하거나 앱이 많은 상황·자동 숨김·전체 화면을 시험할 수 있습니다. 좁은 창에서는 전체 바와 미니 도킹바 미리보기를 여러 줄로 나누며, 높이가 부족하면 세로로 스크롤할 수 있습니다. 미리보기 조작은 실행 중인 바를 옮기지 않습니다.
 
 ## 📌 프로젝트 배경 · 비교 · 적합성
 
@@ -250,7 +250,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # Windows DPAPI 암호화 저장소 & 원자적 설정 저장
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows 데스크톱 통합
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # pytest 자동 테스트 545개 (도메인·탄력성·알림·진단·페이스·UI·다중 모니터·i18n)
+├── tests/                   # pytest 자동 테스트 547개 (도메인·탄력성·알림·진단·페이스·UI·다중 모니터·i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, 제3자 라이선스 원문
 └── .github/workflows/       # Windows CI (버전 일치 검증 · Ruff · pytest)
@@ -265,7 +265,7 @@ UsageDesk/
 | **`httpx`** | 타임아웃·리다이렉트 제어 및 `Retry-After` / Cloudflare 챌린지 감지를 갖춘 서비스 직접 호출 |
 | **Windows DPAPI & Win32 API (`pywin32`)** | 현재 사용자 범위 자격 증명 암호화, 독립 상·하단 AppBar 도킹, `WM_POWERBROADCAST` 절전 복귀 감지, 전역 단축키, `HKCU\...\Run` 자동 시작 |
 | **PyInstaller** | 외부 PATH DLL 오염을 차단한 결정론적 Windows x64 포터블 폴더 번들 생성 |
-| **`pytest` + `Ruff` + GitHub Actions** | 545개 자동 테스트, 한/영 UI AST·실행 검사, 버전 일치 검증, 린트 자동화 |
+| **`pytest` + `Ruff` + GitHub Actions** | 547개 자동 테스트, 한/영 UI AST·실행 검사, 버전 일치 검증, 린트 자동화 |
 
 ---
 
@@ -430,7 +430,7 @@ UsageDesk/
 
 | 검증 항목 | 결과 | 검증 범위 |
 | --- | --- | --- |
-| **`pytest` 단위 · 통합 테스트** | **545 passed (0 failed)** | 스마트 갱신, 백오프, OAuth 회전 레이스, 알림 엔진, 마스킹·로그 순환, 진단 리포트, 페이스 그래프(평일/DST), 링 분할·색상 모드, 다중 계정, 다중 모니터, AppBar, 런처, 단축키 |
+| **`pytest` 단위 · 통합 테스트** | **547 passed (0 failed)** | 스마트 갱신, 백오프, OAuth 회전 레이스, 알림 엔진, 마스킹·로그 순환, 진단 리포트, 페이스 그래프(평일/DST), 링 분할·색상 모드, 다중 계정, 다중 모니터, AppBar, 런처, 단축키 |
 | **한/영 국제화 AST + 실행 검사** | **PASS (한/영 100% 일치)** | 모든 `tr()` 문자열 리터럴 등록 검증 및 영어 프로세스 실위젯 전수 한글 누수 검사 |
 | **Ruff 린트 (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | `E4/E7/E9/F/I/UP/B` 규칙 전체 통과 |
 | **버전 일치 검사** | **PASS (`0.2.0-alpha.2`)** | `pyproject.toml` ↔ `usagedesk.__version__` 일치 자동 검증 (CI 포함) |

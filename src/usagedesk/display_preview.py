@@ -2,7 +2,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -26,10 +26,39 @@ from .taskstrip import Shell, layout
 
 
 def transparent_grab(widget):
-    pixmap = QPixmap(widget.size())
+    ratio = widget.devicePixelRatioF()
+    pixmap = QPixmap(widget.size()*ratio)
+    pixmap.setDevicePixelRatio(ratio)
     pixmap.fill(Qt.transparent)
     widget.render(pixmap, QPoint(), QRegion(), QWidget.DrawChildren)
     return pixmap
+
+
+def wrap_items(items, width):
+    """Preserve provider groups and the three action icons at normal text size."""
+    groups = []
+    for item in items:
+        kind = item[1]
+        if not groups or kind not in ('detail', 'settings', 'menu'):
+            groups.append([])
+        groups[-1].append(item)
+    rows = [[]]
+    x = 28
+    for group in groups:
+        length = sum(item[0].width() for item in group)
+        if rows[-1] and x + length > width-8:
+            rows.append([])
+            x = 28
+        for item in group:
+            rect = QRect(item[0])
+            if x+rect.width() > width-8 and rows[-1]:
+                rows.append([])
+                x = 28
+            rect.moveLeft(x)
+            rows[-1].append((rect, *item[1:]))
+            x += rect.width()
+        x += 6
+    return rows
 
 
 class DisplayPreview(QWidget):
@@ -37,6 +66,8 @@ class DisplayPreview(QWidget):
         super().__init__(editor)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.editor, self.select = editor, select
+        editor.tabs.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        editor.tabs.setMinimumHeight(86)
         self.bar = canvas(self)
         self.bar.hide()
         self.bar.owner, self.bar.pane = owner, owner.usage
@@ -51,8 +82,9 @@ class DisplayPreview(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
         self.title = QLabel(tr('실시간 미리보기'))
-        row.addWidget(self.title)
-        row.addStretch()
+        self.title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        row.addWidget(self.title, 1)
+        row.setSpacing(6)
         self.expanded = QCheckBox(tr('펼침'))
         self.expanded.setChecked(True)
         self.position = QComboBox()
@@ -66,7 +98,13 @@ class DisplayPreview(QWidget):
         root.addLayout(row)
         self.scroll = QScrollArea()
         self.scroll.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.scroll.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.resize_timer = QTimer(self, singleShot=True, interval=0)
+        self.resize_timer.timeout.connect(self.refresh)
+        self.scroll.viewport().installEventFilter(self)
+        editor.installEventFilter(self)
         self.scroll.setStyleSheet(
             'QScrollArea{border:0;background:#141e32;border-radius:10px}'
             'QScrollBar:horizontal{height:8px;background:#141e32;margin:0 5px}'
@@ -79,7 +117,8 @@ class DisplayPreview(QWidget):
         self.image = QLabel()
         self.image.setMouseTracking(True)
         self.image.installEventFilter(self)
-        self.image.setStyleSheet('background:transparent;padding:0')
+        self.image.setStyleSheet('background:transparent;padding:0;margin:0;border:0')
+        self.image.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         self.scroll.setWidget(self.image)
         root.addWidget(self.scroll)
         self.scenarios = QWidget()
@@ -111,7 +150,9 @@ class DisplayPreview(QWidget):
             button.setChecked(button.text() == self.scene.currentText())
 
     def eventFilter(self, watched, event):
-        if watched is self.image:
+        if event.type() == QEvent.Resize and watched in (self.editor, self.scroll.viewport()):
+            self.resize_timer.start()
+        if watched is getattr(self, 'image', None):
             if event.type() in (QEvent.MouseMove, QEvent.MouseButtonPress):
                 key = next((key for key, rect in self.hits.items() if rect.contains(event.position())), None)
                 if event.type() == QEvent.MouseButtonPress:
@@ -146,31 +187,68 @@ class DisplayPreview(QWidget):
         view = getattr(editor, 'view', '')
         if editor.tabs.currentIndex() == 0 and view in ('classic', 'mini', 'capsule', 'tray'):
             mode = view
-        tasks = mode == 'taskbar' or o.taskbar_enabled
+        tasks = mode == 'taskbar' or (o.taskbar_enabled and self.window().height() >= 560)
         self.expanded.setVisible(mode == 'orbit')
         self.position.setVisible(mode == 'orbit')
         self.hits.clear()
         task_page = mode == 'taskbar'
-        self.scene.setVisible(tasks and not task_page)
-        self.scenarios.setVisible(task_page)
-        self.note.setVisible(task_page)
         self.note.setText(tr('시계 옆 알림 영역 왼쪽에 표시합니다. Windows가 이 공간을 예약하지는 않습니다.')
                           if o.taskbar_style == 'dock' else tr('앱 사이에서 드래그 정렬'))
         self.title.setText(tr('실시간 미리보기') + ('  ·  ' + tr('사용 안 함') if (
             mode == 'taskbar' and o.surface_mode != 'taskbar' and not o.taskbar_enabled) else ''))
-        width = max(320, self.scroll.width()-4)
-        height = 150 if mode == 'orbit' else 54
+        width = max(1, self.scroll.viewport().width()-2)
+        if width < 100:
+            return
+        short = self.window().height() < 680
+        self.note.setVisible(task_page and not short)
+        self.scene.setVisible(tasks and (not task_page or short))
+        self.scenarios.setVisible(task_page and not short)
+        self.editor.task_columns.setDirection(
+            QHBoxLayout.TopToBottom if width < 680 else QHBoxLayout.LeftToRight)
+        for column in range(2):
+            self.editor.task_columns.setStretch(column, int(width >= 680))
+        self.editor.style_row.setDirection(
+            QHBoxLayout.TopToBottom if width < 480 else QHBoxLayout.LeftToRight)
+        self.editor.style_box.setMinimumHeight(256 if width < 480 else 156)
+        self.editor.style_box.updateGeometry()
+        height = (196 if not short else 142) if mode == 'orbit' else 54
+        self.orbit_height = height
+        self.rows = []
+        pairs = []
+        if mode in ('mini', 'capsule', 'tray'):
+            for key, snapshot in pane.snapshots.items():
+                if o.hide_unselected and o.mode == 'custom' and not any(
+                        s.startswith(key + '/') for s in o.selected):
+                    continue
+                pairs.extend(pair_quotas(key, snapshot, self.select(snapshot, key, o)))
+            if mode == 'capsule' and pairs:
+                pairs = [next((q for q in pairs if q.key == o.focus_key), pairs[0])]
+            if mode != 'tray':
+                slots = max(1, (width-112)//126)
+                self.rows = [pairs[i:i+slots] for i in range(0, len(pairs), slots)] or [[]]
+                height = 54*len(self.rows)
         if tasks and mode != 'taskbar':
             height += 80
         elif mode == 'taskbar':
-            height = min(286, max(132, self.window().height()//4))
+            height = min(286, max(202, self.window().height()//4))
         if mode == 'classic':
             bar.ensurePolished()
             bar.rebuild({})
-            width = max(width, bar.width())
-            height = max(height, bar.height()+4+(80 if tasks else 0))
-        self.scroll.setFixedHeight(height+12)
-        pix = QPixmap(width, height)
+            self.rows = wrap_items(bar.items, width) if bar.width() > width else [bar.items]
+            height = (bar.height()+7)*len(self.rows)+(80 if tasks else 0)
+        # Reserve the footer, a scrollable settings row and any preview controls.
+        available = max(44, editor.height()-214
+                        - (50 if editor.activate.isVisible() else 0)
+                        - (78 if self.scenarios.isVisible() else 0))
+        if task_page:
+            height = min(height, max(148, available-2))
+        if mode == 'orbit':
+            self.orbit_height = min(self.orbit_height, available-2)
+            height = self.orbit_height + (80 if tasks else 0)
+        self.scroll.setFixedHeight(min(height+2, available))
+        ratio = self.devicePixelRatioF()
+        pix = QPixmap(QSize(width, height)*ratio)
+        pix.setDevicePixelRatio(ratio)
         pix.fill(QColor('#141e32'))
         with QPainter(pix) as p:
             p.setRenderHint(QPainter.Antialiasing)
@@ -181,51 +259,60 @@ class DisplayPreview(QWidget):
                 gradient = QLinearGradient(0, height, width, 0)
                 gradient.setColorAt(0, QColor('#111d2d'))
                 gradient.setColorAt(1, QColor('#294c69'))
-                p.fillRect(pix.rect(), gradient)
+                p.fillRect(QRect(0, 0, width, height), gradient)
             if mode == 'classic':
-                p.drawPixmap(0, 2, transparent_grab(bar))
+                original = bar.items, bar.program_separator, bar.width()
+                for i, row in enumerate(self.rows):
+                    if bar.width() > width or len(self.rows) > 1:
+                        bar.items = row
+                        bar.program_separator = None
+                        bar.setFixedWidth(width)
+                    p.drawPixmap(0, 3+i*(bar.height()+7), transparent_grab(bar))
+                bar.items, bar.program_separator, original_width = original
+                bar.setFixedWidth(original_width)
             elif mode == 'orbit':
                 self.draw_orbit(p, width)
             elif mode in ('mini', 'capsule', 'tray'):
-                pairs = []
-                for key, snapshot in pane.snapshots.items():
-                    if o.hide_unselected and o.mode == 'custom' and not any(
-                            s.startswith(key + '/') for s in o.selected):
-                        continue
-                    pairs.extend(pair_quotas(key, snapshot, self.select(snapshot, key, o)))
                 if mode == 'tray':
                     pair = min(pairs, key=lambda item: min(
                         (q.remaining_percent for q in (item.five, item.week)
                          if q and q.remaining_percent is not None), default=101), default=None)
                     icon = bar.owner.bar.compact.tray_icon(pair) if pair else bar.owner.windowIcon()
-                    p.drawText(width-126, 33, '⌃')
+                    p.drawLine(width-126, 29, width-121, 24)
+                    p.drawLine(width-121, 24, width-116, 29)
                     p.drawPixmap(width-100, 14, icon.pixmap(24, 24))
                     p.drawText(width-60, 33, '10:24')
                 else:
-                    if mode == 'capsule':
-                        pairs = [next((q for q in pairs if q.key == o.focus_key), pairs[0])] if pairs else []
-                    self.draw_ribbon(p, pairs, width)
+                    for i, line in enumerate(self.rows):
+                        p.save()
+                        p.translate(0, i*54)
+                        self.draw_ribbon(p, line, width, i == len(self.rows)-1, mode)
+                        p.restore()
             if tasks:
                 self.draw_taskbar(p, width, height)
         self.image.setPixmap(pix)
-        self.image.setFixedSize(pix.size())
+        self.image.setFixedSize(width, height)
         self.updateGeometry()
         self.image.setToolTip(tr('안쪽 5h · 바깥 주간') if mode != 'classic' else '')
-        self.scroll.horizontalScrollBar().setSingleStep(44)
+        if task_page:
+            scroll = self.scroll.verticalScrollBar()
+            scroll.setValue(scroll.maximum())
 
-    def draw_ribbon(self, p, pairs, width):
+    def draw_ribbon(self, p, pairs, width, last, mode):
         x = 14
         p.setBrush(self.bar.colors()[1])
         p.setPen(self.bar.colors()[2])
         p.drawRoundedRect(0, 4, min(width-1, 116+126*len(pairs)), 46, 12, 12)
-        for pair in pairs[:max(1, (width-108)//126)]:
+        for pair in pairs:
             chip = QuotaChip(self.controller, pair, parent=self)
             chip.hide()
             chip.resize(126, 38)
             p.drawPixmap(x, 8, transparent_grab(chip))
             chip.deleteLater()
             x += 126
-        symbols = ('next' if self.bar.options.surface_mode == 'capsule' else 'grid', 'tray', 'settings')
+        if not last:
+            return
+        symbols = ('next' if mode == 'capsule' else 'grid', 'tray', 'settings')
         for symbol in symbols:
             button = ToolButton(self.controller, symbol, '', self.refresh)
             button.setParent(self)
@@ -245,9 +332,10 @@ class DisplayPreview(QWidget):
         bounds = QRect(anchor)
         for r in rects:
             bounds = bounds.united(r)
-        scale = min(1, (width-10)/bounds.width(), 146/bounds.height())
+        scale = min(1, (width-10)/bounds.width(), (self.orbit_height-10)/bounds.height())
         p.save()
-        p.translate((width-bounds.width()*scale)*(i%3)/2, (150-bounds.height()*scale)*(i//3)/2)
+        p.translate(5+(width-10-bounds.width()*scale)*(i%3)/2,
+                    5+(self.orbit_height-10-bounds.height()*scale)*(i//3)/2)
         p.scale(scale, scale)
         p.translate(-bounds.topLeft())
         p.drawPixmap(anchor.topLeft(), transparent_grab(self.dial))
@@ -309,7 +397,14 @@ class DisplayPreview(QWidget):
         else:
             p.setPen(QColor('#b2bfd6'))
             p.drawText(QPoint(12, height-56), self.scene.currentText() if keys else tr('선택 없음'))
-        if self.peek in self.hits and height >= 150:
+        if self.peek in self.hits and target.top() < 118:
+            pair = self.controller.services[self.peek]
+            p.setPen(QColor('#f4f8ff'))
+            p.drawText(12, 23, pair.label)
+            for j, (label, quota) in enumerate((('5h', pair.five), ('7d', pair.week))):
+                countdown = reset_countdown(quota) if quota else '—'
+                p.drawText(12, 42+j*18, f'{label}   {brief(pair, quota, o)}    {countdown}')
+        elif self.peek in self.hits:
             pair = self.controller.services[self.peek]
             x = max(6, min(width-228, int(self.hits[self.peek].center().x())-110))
             y = max(3, target.top()-119)
@@ -324,7 +419,8 @@ class DisplayPreview(QWidget):
                 top = y+68+j*24
                 p.drawText(x+12, top, label)
                 p.drawText(x+50, top, brief(pair, quota, o))
-                p.drawText(x+104, top, reset_countdown(quota) if quota else '—')
+                countdown = reset_countdown(quota) if quota else '—'
+                p.drawText(x+104, top, p.fontMetrics().elidedText(countdown, Qt.ElideRight, 108))
         p.restore()
 
     def showEvent(self, event):

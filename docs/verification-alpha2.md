@@ -4,6 +4,7 @@
 
 | 요구사항 | 확인한 범위 | 근거 |
 |---|---|---|
+| 작은 창과 배율 | 720×480, 760×600, 1040×880에서 전체 바 항목 보존과 가로 경계를 검사했습니다. 760×600에서 두 작업 표시줄 방식의 네 서비스 영역을 검사하고, 150% 배율로 예시 화면을 확인했습니다. 높이 560 미만에서는 작업 표시줄을 해당 메뉴에서만 미리 봅니다. | test_narrow_preview_wraps_without_changing_live_bar, test_small_taskbar_preview_preserves_all_hit_targets |
 | 세 대분류와 15개 메뉴 | 각 메뉴를 열어 제목과 선택 상태를 검사했습니다. 메뉴 이동만으로 실제 표시 방식이 바뀌지 않습니다. | tests/test_compact.py의 test_studio_sidebar_all_pages_and_scenarios |
 | 검색 · 변경만 보기 | 검색으로 작업 표시줄에 진입하고, 다른 페이지로 이동 후 편집 내용을 확인하고 저장하면 변경 목록이 비워지는지 검사했습니다. | test_search_navigation_and_draft_filter |
 | 전체 바 · 미니 · 캡슐 · 트레이 · 플로팅 · 작업 표시줄 | 여섯 표시 방식의 미리보기와 포터블 실행을 검사했습니다. 전체 바는 본체와 같은 그리기 코드를 사용합니다. 미니바는 접기와 복원, 캡슐은 전환과 저장, 트레이는 복구 동작을 검사했습니다. | tests/test_compact.py, scripts/smoke_package.py |

@@ -441,3 +441,52 @@ def test_orbit_hover_zones_and_missing_monitor(window):
         assert orbit.zone == key
         orbit.show_preview()
         assert len(orbit.preview.rows) == (4 if key == 'all' else 1)
+
+
+def test_narrow_preview_wraps_without_changing_live_bar(window):
+    from PySide6.QtCore import QRect
+
+    widget, app = window
+    widget.show()
+    widget.navigate(4)
+    editor = widget.display_editor
+    preview = editor.preview
+    preview.bar.available_geometry = lambda: QRect(0, 0, 2560, 1440)
+    editor.length.setCurrentIndex(editor.length.findData('full'))
+    before = widget.bar.options
+    for width, height in ((760, 600), (1040, 880), (720, 480)):
+        widget.resize(width, height)
+        for _ in range(4):
+            app.processEvents()
+        preview.refresh()
+        assert preview.image.width() <= preview.scroll.viewport().width()
+        assert preview.scroll.geometry().bottom() < preview.height()
+        assert [item[1:] for row in preview.rows for item in row] == [
+            item[1:] for item in preview.bar.items]
+        assert all(item[0].right() < preview.image.width() for row in preview.rows for item in row)
+        assert widget.bar.options == before
+
+
+def test_small_taskbar_preview_preserves_all_hit_targets(window):
+    widget, app = window
+    widget.resize(760, 600)
+    widget.show()
+    widget.navigate(11)
+    editor = widget.display_editor
+    editor.task_auto.setChecked(False)
+    for check in editor.task_checks.values():
+        check.setChecked(True)
+    preview = editor.preview
+    for style in editor.styles:
+        style.click()
+        for scene in (0, 1):
+            preview.set_scene(scene)
+            preview.peek = 'claude'
+            for _ in range(4):
+                app.processEvents()
+            preview.refresh()
+            assert preview.scroll.geometry().bottom() < preview.height()
+            assert preview.image.width() <= preview.scroll.viewport().width()
+            assert len(preview.hits) == 4
+            for rect in preview.hits.values():
+                assert preview.scroll.viewport().rect().contains(rect.toAlignedRect())
