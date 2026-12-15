@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
-from PySide6.QtCore import QObject, QPoint, QRect, QRectF, Qt
+from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QCursor, QFont, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -35,15 +35,75 @@ from .shapes import paint_double_gauge
 BAR_MODES = ('classic', 'mini', 'capsule', 'tray', 'taskbar')
 
 
-def surface_style(bar, *, compact=False):
-    fg, bg, border = bar.colors()
-    return (f'QLabel {{color:{fg.name()};background:transparent;}} '
-            f'QPushButton {{color:{fg.name()};background:{bg.name()};'
-            f'border:1px solid {border.name()};border-radius:6px;'
-            f'padding:{0 if compact else 6}px;min-width:{22 if compact else 0}px;'
-            f'min-height:{28 if compact else 0}px;}} '
-            f'QPushButton:hover {{background:{bg.lighter(125).name()};}} '
-            f'QPushButton:focus {{border:1px solid {fg.name()};}}')
+def ui_font(size, bold=False):
+    font = QFont('Segoe UI')
+    font.setPixelSize(size)
+    font.setWeight(QFont.DemiBold if bold else QFont.Normal)
+    return font
+
+
+def panel(widget, radius):
+    fg, bg, border = widget.controller.bar.colors()
+    painter = QPainter(widget)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(QPen(border, 1))
+    painter.setBrush(bg)
+    painter.drawRoundedRect(QRectF(widget.rect()).adjusted(.5, .5, -.5, -.5), radius, radius)
+    painter.end()
+
+
+class ToolButton(QPushButton):
+    def __init__(self, controller, symbol, label, action):
+        super().__init__()
+        self.controller, self.symbol = controller, symbol
+        self.setToolTip(label)
+        self.setAccessibleName(label)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFixedSize(28, 30)
+        self.clicked.connect(action)
+
+    def paintEvent(self, event):
+        fg, _, border = self.controller.bar.colors()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        if self.underMouse() or self.hasFocus() or self.isDown():
+            p.setPen(QPen(fg, 1) if self.hasFocus() else Qt.NoPen)
+            p.setBrush(border)
+            p.drawRoundedRect(QRectF(1, 2, 26, 26), 7, 7)
+        p.translate(14, 15)
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(fg, 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        if self.symbol == 'grid':
+            for x in (-7, 1.5):
+                for y in (-7, 1.5):
+                    p.drawRoundedRect(QRectF(x, y, 5.5, 5.5), 1.4, 1.4)
+        elif self.symbol == 'next':
+            p.drawPolyline([QPointF(-2, -5), QPointF(3, 0), QPointF(-2, 5)])
+        elif self.symbol == 'tray':
+            p.drawLine(0, -7, 0, 2)
+            p.drawPolyline([QPointF(-4, -2), QPointF(0, 2), QPointF(4, -2)])
+            p.drawPolyline([QPointF(-7, 3), QPointF(-7, 6), QPointF(7, 6), QPointF(7, 3)])
+        elif self.symbol == 'open':
+            p.drawPolyline([QPointF(-1, -5), QPointF(-6, -5), QPointF(-6, 6),
+                            QPointF(5, 6), QPointF(5, 1)])
+            p.drawLine(-1, 1, 6, -6)
+            p.drawPolyline([QPointF(0, -6), QPointF(6, -6), QPointF(6, 0)])
+        else:
+            for x, y in ((-3, -4), (3, 4)):
+                p.drawLine(-7, y, x - 2, y)
+                p.drawLine(x + 2, y, 7, y)
+                p.drawEllipse(QPointF(x, y), 2, 2)
+
+
+def brief(pair, quota, options):
+    number = value(pair, quota, options)
+    if number is None:
+        return '—'
+    if 0 < number < 1:
+        return '<1%'
+    if 99 < number < 100:
+        return '>99%'
+    return f'{number:.0f}%'
 
 
 @dataclass(frozen=True)
@@ -139,7 +199,7 @@ class QuotaChip(QAbstractButton):
             self.setMinimumWidth(200)
             self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         else:
-            self.setFixedWidth(112)
+            self.setFixedWidth(126)
         self.setCursor(Qt.PointingHandCursor)
         self.update_pair(pair)
 
@@ -158,28 +218,47 @@ class QuotaChip(QAbstractButton):
             painter.setPen(QPen(border, 1))
             painter.setBrush(bg.lighter(120))
             painter.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 7, 7)
-        side = 44 if self.expanded else 31
+        side = 50 if self.expanded else 34
         paint_pair(painter, QRectF(3, (self.height() - side) / 2, side, side), self.pair, bar)
         left = side + 10
-        font = QFont('Segoe UI', 9 if self.expanded else 8)
-        painter.setFont(font)
-        painter.setPen(fg)
-        if bar.options.provider_names or self.expanded:
-            label = painter.fontMetrics().elidedText(self.pair.label, Qt.ElideRight, self.width() - left - 5)
-            painter.drawText(QRect(left, 1, self.width() - left - 3, 20), Qt.AlignVCenter, label)
-        text = f'5h {percent(self.pair, self.pair.five, bar.options)}  /  7d {percent(self.pair, self.pair.week, bar.options)}'
+        named = bar.options.provider_names or self.expanded
+        muted = QColor(fg)
+        muted.setAlpha(184)
+        if named:
+            painter.setFont(ui_font(13 if self.expanded else 11, True))
+            painter.setPen(fg if self.expanded else muted)
+            name = self.pair.label
+            if not self.expanded and ' · ' in name:
+                name = name.split(' · ', 1)[1]
+            label = painter.fontMetrics().elidedText(name, Qt.ElideRight, self.width() - left - 4)
+            painter.drawText(QRect(left, 3 if self.expanded else 0, self.width()-left, 18),
+                             Qt.AlignVCenter, label)
+        quotas = (self.pair.five, self.pair.week)
         if not self.expanded:
-            text = f'{percent(self.pair, self.pair.five, bar.options)} / {percent(self.pair, self.pair.week, bar.options)}'
-        top = 21 if self.expanded else 18 if bar.options.provider_names else 9
-        painter.drawText(QRect(left, top, self.width() - left - 3, 19), Qt.AlignVCenter, text)
-        if self.expanded:
-            text = ' / '.join(f'{period} {reset_countdown(q)}'
-                              for period, q in (('5h', self.pair.five), ('7d', self.pair.week)) if q)
-            if not text:
-                text = self.pair.status or tr('한도 미제공')
-            painter.setFont(QFont('Segoe UI', 8))
-            painter.drawText(QRect(left, 42, self.width() - left - 3, 20), Qt.AlignVCenter,
-                             painter.fontMetrics().elidedText(text, Qt.ElideRight, self.width() - left - 5))
+            painter.setFont(ui_font(13, True))
+            top = 17 if named else 9
+            for i, q in enumerate(quotas):
+                painter.setPen(fg if q else muted)
+                painter.drawText(QRect(left + i*41, top, 39, 20), Qt.AlignCenter,
+                                 brief(self.pair, q, bar.options))
+            painter.setPen(QPen(border, 1))
+            painter.drawLine(left+40, top+5, left+40, top+15)
+            return
+        col = (self.width() - left) // 2
+        for i, q in enumerate(quotas):
+            x = left + i*col
+            painter.setPen(muted)
+            painter.setFont(ui_font(11))
+            painter.drawText(QRect(x, 23, 24, 20), Qt.AlignVCenter, ('5h', '7d')[i])
+            painter.setPen(fg)
+            painter.setFont(ui_font(14, True))
+            painter.drawText(QRect(x+24, 23, col-24, 20), Qt.AlignVCenter,
+                             percent(self.pair, q, bar.options))
+            painter.setPen(muted)
+            painter.setFont(ui_font(11))
+            reset = reset_countdown(q) if q else tr('한도 미제공')
+            painter.drawText(QRect(x, 44, col-2, 19), Qt.AlignVCenter,
+                             painter.fontMetrics().elidedText(reset, Qt.ElideRight, col-3))
 
 
 def clear_layout(layout):
@@ -202,11 +281,13 @@ class QuotaContent(QWidget):
 
     def paintEvent(self, _event):
         painter = QPainter(self)
-        painter.fillRect(self.rect(), self.controller.bar.colors()[1])
+        if not isinstance(self.window(), QuotaPopup):
+            painter.fillRect(self.rect(), self.controller.bar.colors()[1])
 
     def refresh(self, pairs, *, details=False):
         bar = self.controller.bar
-        self.setStyleSheet(surface_style(bar))
+        fg, _, _ = bar.colors()
+        self.setStyleSheet(f'QLabel {{color:{fg.name()}; background:transparent; font-size:12px;}}')
         signature = (tuple(repr(p) for p in pairs), bar.options, details)
         if signature == self.keys:
             return
@@ -233,34 +314,54 @@ class QuotaContent(QWidget):
                     label = QLabel(pair.status)
                     label.setWordWrap(True)
                     self.rows.addWidget(label)
-        footer = QHBoxLayout()
-        for text, callback in ((tr('전체 서비스'), lambda: self.controller.show_popup()),
-                               (tr('사용량 열기'), lambda: self.controller.bar.owner.open_tab(0)),
-                               (tr('표시 설정'), self.controller.bar.settings_dialog)):
-            button = QPushButton(text)
-            button.clicked.connect(callback)
-            footer.addWidget(button)
         holder = QWidget()
-        holder.setLayout(footer)
+        footer = QHBoxLayout(holder)
+        footer.setContentsMargins(0, 4, 0, 0)
+        if details:
+            footer.addWidget(ToolButton(self.controller, 'grid', tr('전체 서비스'),
+                                        lambda: self.controller.show_popup()))
+        footer.addStretch()
+        footer.addWidget(ToolButton(self.controller, 'open', tr('사용량 열기'),
+                                    lambda: self.open_view(False)))
+        footer.addWidget(ToolButton(self.controller, 'settings', tr('표시 설정'),
+                                    lambda: self.open_view(True)))
         self.rows.addWidget(holder)
+        for index in range(self.rows.count()):
+            self.rows.itemAt(index).widget().show()
+
+    def open_view(self, settings):
+        if self.controller.popup:
+            self.controller.popup.hide()
+        if settings:
+            self.controller.bar.settings_dialog()
+        else:
+            self.controller.bar.owner.open_tab(0)
 
 
 class QuotaPopup(QWidget):
     def __init__(self, controller):
-        super().__init__(controller.bar.owner, Qt.Popup)
+        super().__init__(controller.bar.owner, Qt.Popup | Qt.FramelessWindowHint)
         self.controller = controller
-        self.setAttribute(Qt.WA_StyledBackground)
+        self.setAttribute(Qt.WA_TranslucentBackground)
         self.key = None
+        self.anchor = QPoint()
         self.setWindowTitle('UsageDesk')
         root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
+        root.setContentsMargins(9, 9, 9, 9)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QScrollArea.NoFrame)
+        self.scroll.setStyleSheet('QScrollArea { background:transparent; border:none; }')
+        self.scroll.viewport().setAutoFillBackground(False)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.content = QuotaContent(controller)
         self.scroll.setWidget(self.content)
         root.addWidget(self.scroll)
         self.setFixedWidth(368)
+        self.content.setAutoFillBackground(False)
+
+    def paintEvent(self, event):
+        panel(self, 16)
 
     def refresh(self):
         pairs = self.controller.pairs
@@ -272,15 +373,15 @@ class QuotaPopup(QWidget):
                 self.key = None
         self.content.refresh(pairs, details=bool(self.key))
         self.content.adjustSize()
-        area = self.screen().availableGeometry()
-        self.setFixedHeight(min(max(130, self.content.sizeHint().height() + 4), area.height() - 24))
+        area = (QApplication.screenAt(self.anchor) or self.screen()).availableGeometry()
+        self.setFixedHeight(min(max(130, self.content.sizeHint().height() + 20), area.height() - 24))
 
 
 class CompactRibbon(QWidget):
     def __init__(self, controller):
         super().__init__(controller.bar.owner, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.controller = controller
-        self.setAttribute(Qt.WA_StyledBackground)
+        self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle(tr('UsageDesk · 미니 표시'))
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.row = QHBoxLayout(self)
@@ -298,7 +399,7 @@ class CompactRibbon(QWidget):
             pairs = [c.focused_pair()]
         screen = bar.target_screen()
         maximum = screen.availableGeometry().width() - 24
-        slots = max(1, (maximum - 108) // 112)
+        slots = max(1, (maximum - 120) // 128)
         hidden = len(pairs) > slots
         pairs = pairs[:slots]
         signature = (tuple(p.key for p in pairs), capsule, hidden, bar.options.provider_names)
@@ -306,7 +407,7 @@ class CompactRibbon(QWidget):
             self.signature = signature
             clear_layout(self.row)
             self.chips = []
-            grip = QLabel(':')
+            grip = QLabel()
             grip.setFixedWidth(13)
             grip.setAttribute(Qt.WA_TransparentForMouseEvents)
             self.row.addWidget(grip)
@@ -319,37 +420,40 @@ class CompactRibbon(QWidget):
                 button = QPushButton(tr('계정 연결'))
                 button.clicked.connect(lambda: bar.owner.open_tab(0))
                 self.row.addWidget(button)
-            for text, tip, callback in (
-                ('>' if capsule else '+', tr('다음 서비스') if capsule else tr('전체 서비스'),
-                 c.cycle_focus if capsule else c.show_popup),
-                ('v', tr('트레이 한 칸으로 접기'), bar.tray_only),
-                ('...', tr('표시 설정'), bar.settings_dialog),
+            spacer = QWidget()
+            spacer.setFixedWidth(6)
+            self.row.addWidget(spacer)
+            for symbol, tip, callback in (
+                ('next' if capsule else 'grid', tr('다음 서비스') if capsule else tr('전체 서비스'),
+                 c.cycle_focus if capsule else lambda: c.show_popup(point=self.pos())),
+                ('tray', tr('트레이 한 칸으로 접기'), bar.tray_only),
+                ('settings', tr('표시 설정'), bar.settings_dialog),
             ):
-                button = QPushButton(text)
-                button.setAccessibleName(tip)
-                button.setToolTip(tip)
-                button.setFixedSize(24, 30)
-                button.clicked.connect(callback)
-                self.row.addWidget(button)
+                self.row.addWidget(ToolButton(c, symbol, tip, callback))
             # Children added to an already visible parent are shown asynchronously;
             # include them before measuring the newly selected display mode.
             for index in range(self.row.count()):
                 self.row.itemAt(index).widget().show()
         for chip, pair in zip(self.chips, pairs, strict=True):
             chip.update_pair(pair)
-        self.setStyleSheet(surface_style(bar, compact=True))
         # QWidget.sizeHint can retain the previous mode's empty layout cache.
         self.row.invalidate()
         self.setFixedSize(min(maximum, self.row.sizeHint().width()), 46)
         self.reposition()
 
     def paintEvent(self, _event):
+        panel(self, 20 if self.controller.bar.options.surface_mode == 'capsule' else 14)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        _, bg, border = self.controller.bar.colors()
-        painter.setPen(QPen(border, 1))
-        painter.setBrush(bg)
-        painter.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 10, 10)
+        fg, _, border = self.controller.bar.colors()
+        fg.setAlpha(115)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(fg)
+        for x in (9, 13):
+            for y in (18, 23, 28):
+                painter.drawEllipse(QPointF(x, y), 1, 1)
+        painter.setPen(border)
+        painter.drawLine(self.width()-98, 12, self.width()-98, 34)
 
     def reposition(self):
         bar = self.controller.bar
@@ -565,16 +669,22 @@ class CompactSurfaces(QObject):
         self.refresh()
         if self.popup is None:
             self.popup = QuotaPopup(self)
+        if point is None and self.popup.isVisible():
+            point = self.popup.anchor
         self.popup.key = key
-        self.popup.refresh()
         tray = getattr(self.bar.owner, 'tray', None)
         if point is None:
             point = tray.geometry().topLeft() if tray and not tray.geometry().isEmpty() else QCursor.pos()
         screen = QApplication.screenAt(point) or self.bar.target_screen()
         area = screen.availableGeometry()
         self.popup.setFixedWidth(min(368, max(250, area.width() - 16)))
+        self.popup.anchor = point
+        self.popup.refresh()
+        y = point.y() - self.popup.height() - 6
+        if y < area.top() and self.ribbon and self.ribbon.isVisible():
+            y = self.ribbon.frameGeometry().bottom() + 7
         self.popup.move(max(area.left(), min(point.x(), area.right() - self.popup.width() + 1)),
-                        max(area.top(), min(point.y() - self.popup.height() - 6, area.bottom() - self.popup.height() + 1)))
+                        max(area.top(), min(y, area.bottom() - self.popup.height() + 1)))
         self.popup.show()
         self.popup.raise_()
 

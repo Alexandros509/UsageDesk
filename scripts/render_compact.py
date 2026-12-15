@@ -34,7 +34,7 @@ def main():
     window.tray_available = True
     now = datetime.now(UTC)
     for provider, values in (('claude', (28, 54)), ('codex', (62, 82)),
-                             ('grok', (None, 39)), ('grokbot', (None, 57))):
+                             ('grok', (None, 39)), ('grokbot', (None, 2.9086))):
         limits = [QuotaLimit('seven_day', '7d', values[1], now + timedelta(days=2), 604800)]
         if values[0] is not None:
             limits.insert(0, QuotaLimit('five_hour', '5h', values[0], now + timedelta(hours=2), 18000))
@@ -52,6 +52,8 @@ def main():
     window.usage.cards['antigravity'][0].setText('Example data')
     try:
         for mode in ('mini', 'capsule', 'tray', 'taskbar'):
+            for card in window.usage.cards.values():
+                card[0].setText('Example data')
             window.bar.apply_options(replace(window.bar.options, surface_mode=mode,
                 tray_mode=mode == 'tray', appearance='dark', quota_display='remaining', placement='bottom'))
             app.processEvents()
@@ -61,6 +63,9 @@ def main():
                 window.bar.compact.show_popup()
                 app.processEvents()
                 window.bar.compact.popup.grab().save(str(output / 'tray-popup.png'))
+                window.bar.compact.show_popup('claude:account')
+                app.processEvents()
+                window.bar.compact.popup.grab().save(str(output / 'detail.png'))
                 window.bar.compact.popup.hide()
             else:
                 service = window.bar.compact.windows['claude']

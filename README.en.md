@@ -12,7 +12,7 @@
 *An independent Windows desktop utility that tracks real-time quotas and reset timers for Claude, Codex, Grok, Grok Bot, and Antigravity with shape-coded gauges and pace graphs — while launching your favorite apps, documents, and web links from the same bar.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.1.0a30%20(Alpha)-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-0.1.0a31%20(Alpha)-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
   <img src="https://img.shields.io/badge/Tests-pytest%20523%20passed-16a34a?style=flat-square" alt="Tests" />
@@ -82,7 +82,7 @@ Working across Claude, Codex, Grok, Grok Bot, and Antigravity means constantly o
 - **Instant visual clarity**: Shape-coded gauges (5h circle, 7d dashed circle, model rounded square, Extra Usage chamfered square with currency spend, Codex credits hexagon), 3-tier usage-based severity colors, 1-click spring-animated used/remaining toggle, and a weekly Pace Graph.
 - **Built-in refresh & auth resilience**: Adaptive Smart Refresh (`1m → 3m → 5m → 10m`), post-reset verification polls (`+1s / +10s / +30s`), Windows sleep-wake recovery refresh, `Retry-After`-aware exponential backoff, and race-safe OAuth token rotation.
 - **Quota bar + desktop launcher in one**: Pin EXE/BAT/Python scripts, HTML pages, PDFs, documents, and web links next to your gauges, with floating / top- or bottom-docked AppBar / tray-only placement and multi-monitor restore.
-- **Space-saving display modes**: Choose Mini dock, Single tray icon, Focus capsule, or Taskbar button per service under **Bar display → Display mode**. Double rings show inner 5h and outer segmented weekly quotas; unavailable periods remain `—`. Drag the mini bar, collapse it with `v`, or cycle capsule services with `>`. Clicking the tray opens all quotas. Taskbar mode creates one window button with a live ring icon per service; clicking opens its details. Windows controls button spacing, and these runtime windows cannot be pinned separately. Program shortcuts and CPU sections remain available in the classic full bar.
+- **Space-saving display modes**: Choose Mini dock, Single tray icon, Focus capsule, or Taskbar button per service under **Bar display → Display mode**. Double rings show inner 5h and outer segmented weekly quotas; unavailable periods remain `—`. Drag the mini bar, collapse it with the tray icon, or cycle capsule services with the right arrow. Clicking the tray opens all quotas. Taskbar mode creates one window button with a live ring icon per service; clicking opens its details. Windows controls button spacing, and these runtime windows cannot be pinned separately. Program shortcuts and CPU sections remain available in the classic full bar.
 
 ### How does UsageDesk compare?
 
@@ -319,7 +319,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | Mode | Requirements | Command / Output | Notes |
 | --- | --- | --- | --- |
 | **Quick Start (Source)** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | Installs Python 3.13 and pinned dependencies from `uv.lock` into local `.venv`. |
-| **Portable Alpha EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.1.0a30\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
+| **Portable Alpha EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.1.0a31\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
 | **Release Archive Packaging** | Verification & checksums | `python scripts/package_release.py` | Generates binary ZIP, corresponding source ZIP, and SHA-256 checksums. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | **Debug UI Simulator** | Preview UI/alerts without accounts | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | Unlocks live sliders in General settings to test gauges, Pace Graph, and badges offline. |
 
@@ -407,14 +407,14 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 
 ## ✅ Verification & Key Engineering Decisions
 
-### Automated Verification Summary (`0.1.0a30`)
+### Automated Verification Summary (`0.1.0a31`)
 
 | Check | Result | Scope |
 | --- | --- | --- |
 | **`pytest` Unit & Integration Suite** | **523 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
 | **KO/EN i18n AST + Live UI Check** | **PASS (100% parity)** | Verifies every `tr()` literal exists in `i18n_catalog.py` and spawns an English process checking all live widgets for zero Korean leaks |
 | **Ruff Lint (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | Full `E4/E7/E9/F/I/UP/B` compliance |
-| **Version Sync Check** | **PASS (`0.1.0a30`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
+| **Version Sync Check** | **PASS (`0.1.0a31`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
 | **GUI & Portable EXE Smoke Checks** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` and `build.ps1` → `smoke_package.py` launch & clean exit |
 | **GitHub Actions Windows CI** | **Configured** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — runs automatically on push & PR |
 

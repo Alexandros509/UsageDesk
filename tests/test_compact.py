@@ -111,6 +111,9 @@ def test_mini_collapses_and_restores_without_reserving_the_entire_screen(window)
     app.processEvents()
     ribbon = bar.compact.ribbon
     assert ribbon.isVisible() and not bar.isVisible() and not bar.dock.registered
+    pixels = ribbon.grab().toImage()
+    assert pixels.pixelColor(0, 0).alpha() == 0
+    assert pixels.pixelColor(pixels.width() // 2, 5).alpha() > 200
     assert ribbon.width() < bar.target_screen().availableGeometry().width()
     bar.tray_only()
     assert not ribbon.isVisible() and bar.store.load().surface_mode == 'tray'
@@ -145,7 +148,10 @@ def test_popup_details_and_native_windows_reuse_existing_snapshots(window):
     app.processEvents()
     assert bar.compact.popup.key == 'claude:account'
     assert bar.compact.popup.isVisible()
-    background = bar.compact.popup.content.grab().toImage().pixelColor(1, 1)
+    popup_image = bar.compact.popup.grab().toImage()
+    assert popup_image.pixelColor(0, 0).alpha() == 0
+    background = popup_image.pixelColor(20, 10)
+    assert background.alpha() > 200
     # Translucent backgrounds blend with the viewport, but must keep dark contrast.
     assert background.lightness() < 90
     bar.compact.popup.hide()
