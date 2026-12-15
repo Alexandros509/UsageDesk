@@ -43,15 +43,20 @@ def placement(anchor, area, count, mode, numbers):
             w, h = (154 if style in numbers and not compact else 46), 46
             rects = []
             if style == 'fan':
-                span = 90 if wall and edge else 180 if wall or edge else 360
-                mid = degrees(atan2(dy if edge else 0, dx if wall else 0))
-                start = -90 if span == 360 else mid - span/2 if count > 1 else mid
-                step = span / (count if span == 360 else max(1, count-1))
+                # A 64 px radius leaves 11 px between the dial and each icon.
+                # Turn inward at screen edges and widen only for text cards.
+                corner = wall and edge
+                mid = degrees(atan2(dy if edge else 0, dx)) if wall else (
+                    90 if anchor.center().y()-area.top() < 87 else -90)
+                step = min(60, 90 / max(1, count-1)) if corner else 60
+                start = mid - step*(count-1)/2
+                rx = max(64, w+10)
+                ry = 64
+                if corner:
+                    rx, ry = max(140, w*1.8), 140
                 for i in range(count):
                     angle = radians(start+i*step)
                     item = QRect(0, 0, w, h)
-                    rx = (w/2+48) * (1.8 if span == 90 else 1.2 if span == 180 else 1)
-                    ry = 126 if span == 90 else 73
                     item.moveCenter(center + QPoint(round(rx*cos(angle)), round(ry*sin(angle))))
                     rects.append(item)
             else:

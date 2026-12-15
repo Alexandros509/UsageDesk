@@ -1007,3 +1007,6 @@ EN.update({
 EN.update({'예시 데이터': 'Sample data'})
 
 EN.update({'저장 전 변경 {p0}개': 'Unsaved changes · {p0}'})
+
+EN.update({'동시에 표시': 'Show together',
+           '다른 표시를 유지하고 기본으로 선택합니다.': 'Set as default and keep other displays on.'})

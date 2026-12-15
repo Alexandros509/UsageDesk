@@ -195,6 +195,21 @@ def test_saved_tray_mode_keeps_a_visible_recovery_window_when_tray_is_unavailabl
     assert widget.isVisible() and widget.tabs.currentIndex() == 0
 
 
+def test_upper_fan_is_compact_and_flips_at_top():
+    from PySide6.QtCore import QRect
+
+    from usagedesk.orbit import placement
+
+    area = QRect(0, 0, 1280, 800)
+    for mode, y, direction in [('auto', 340, -1), ('fan', 340, -1), ('fan', 0, 1)]:
+        anchor = QRect(600, y, 60, 60)
+        items, scroll = placement(anchor, area, 4, mode, ())
+        assert scroll is None
+        offsets = [item.center() - anchor.center() for item in items]
+        assert sorted((p.x(), p.y()) for p in offsets) == [
+            (-64, 0), (-32, direction*55), (32, direction*55), (64, 0)]
+
+
 def test_orbit_placement():
     from PySide6.QtCore import QRect
 
@@ -279,6 +294,8 @@ def test_strip_geometry_and_overflow():
     assert layout(screen, crowded, 4, o).bottom() < shell.bar.top()
     small = layout(screen, crowded, 4, replace(o, dock_shrink=True))
     assert shell.bar.contains(small) and small.left() >= crowded.occupied
+    raised = layout(screen, replace(shell, occupied=shell.tray), 4, replace(o, dock_shrink=True))
+    assert raised.height() == o.dock_size and raised.bottom() < shell.bar.top()
     assert layout(screen, replace(shell, hidden=True), 4, o) is None
     assert layout(screen, replace(shell, fullscreen=True), 4, o) is None
     assert layout(screen, shell, 0, o) is None
@@ -313,6 +330,32 @@ def test_strip_switch_and_popup(window):
     assert bar.apply_options(replace(options, taskbar_style='native'))
     assert c.strip is None and set(c.windows) == {'claude', 'codex'}
     assert not strip.timer.isActive()
+
+
+def test_strip_hover_and_dismiss(window):
+    from PySide6.QtCore import QEvent, QPointF
+    from PySide6.QtGui import QEnterEvent
+
+    widget, app = window
+    bar = widget.bar
+    assert bar.apply_options(replace(bar.options, surface_mode='taskbar',
+                                     taskbar_style='dock', taskbar_services=('codex', 'claude')))
+    app.processEvents()
+    strip = bar.compact.strip
+    for key in ('claude', 'codex'):
+        button = strip.buttons[key]
+        app.sendEvent(button, QEnterEvent(QPointF(), QPointF(), QPointF()))
+        assert strip.delay.isActive()
+        QTest.qWait(280)
+        assert strip.tip.isVisible() and strip.tip.accessibleName() == button.toolTip()
+        assert '5h' in strip.tip.accessibleName() and '7d' in strip.tip.accessibleName()
+        assert strip.tip.grab().toImage().pixelColor(6, 20).alpha() == 255
+        assert not strip.geometry().intersects(strip.tip.geometry())
+        app.sendEvent(button, QEvent(QEvent.Leave))
+        assert not strip.tip.isVisible() and strip.hovered is None
+    app.sendEvent(button, QEnterEvent(QPointF(), QPointF(), QPointF()))
+    strip.hide()
+    assert not strip.delay.isActive() and not strip.tip.isVisible()
 
 
 def test_live_preview_does_not_change_active_surface(window):
@@ -398,6 +441,28 @@ def test_studio_sidebar_all_pages_and_scenarios(window):
     widget.navigate(12)
     assert editor.task_checks['claude'].isChecked()
     assert widget.bar.options == before
+
+
+@pytest.mark.parametrize('style', ['native', 'dock'])
+def test_taskbar_default_button_preserves_style(window, style):
+    widget, app = window
+    widget.show()
+    widget.navigate(11)
+    editor = widget.display_editor
+    editor.styles[int(style == 'dock')].click()
+    editor.task_auto.setChecked(False)
+    editor.task_checks['claude'].setChecked(True)
+    app.processEvents()
+    assert editor.activate.isVisible()
+    assert editor.activate.y() < editor.tabs.y()
+    editor.activate.click()
+    assert not editor.activate.isVisible()
+    assert editor.enable_strip.isChecked()
+    assert editor.value().surface_mode == 'taskbar'
+    assert editor.value().taskbar_style == style
+    editor.validate()
+    saved = DisplayStore(widget.store.directory).load()
+    assert saved.surface_mode == 'taskbar' and saved.taskbar_style == style
 
 
 def test_floating_draft_commit_and_restart_preferences(window):
@@ -490,3 +555,105 @@ def test_small_taskbar_preview_preserves_all_hit_targets(window):
             assert len(preview.hits) == 4
             for rect in preview.hits.values():
                 assert preview.scroll.viewport().rect().contains(rect.toAlignedRect())
+
+
+def test_six_modes_independent_and_restore(window):
+    from usagedesk.display_options import BAR_MODES
+
+    widget, app = window
+    widget.show()
+    widget.navigate(12)
+    ed, bar = widget.display_editor, widget.bar
+    for check in ed.mode_checks.values():
+        check.setChecked(True)
+    ed.styles[1].click()
+    ed.task_auto.setChecked(False)
+    ed.task_checks['claude'].setChecked(True)
+    ed.validate()
+    app.processEvents()
+    c = bar.compact
+    assert bar.store.load().active_modes == BAR_MODES
+    assert bar.isVisible() and c.orbit.isVisible() and c.strip.isVisible()
+    assert all(c.ribbons[k].isVisible() for k in ('mini', 'capsule'))
+    assert not c.ribbons['mini'].geometry().intersects(c.ribbons['capsule'].geometry())
+    bar.tray_only()
+    assert bar.options.active_modes == ('tray',)
+    assert not bar.display_visible()
+    bar.options = bar.store.load()
+    bar.restore_bar()
+    assert bar.store.load().active_modes == BAR_MODES
+    assert c.orbit.isVisible() and bar.isVisible()
+    for key in BAR_MODES:
+        ed.mode_checks[key].setChecked(False)
+        ed.validate()
+        app.processEvents()
+        assert key not in bar.store.load().active_modes
+    assert bar.store.load().active_modes == ()
+    assert not bar.display_visible()
+    widget.navigate(7)
+    ed.current_check.click()
+    ed.validate()
+    assert bar.store.load().active_modes == ('mini',)
+    assert c.ribbons['mini'].isVisible() and not c.ribbons['capsule'].isVisible()
+
+
+def test_saved_ribbons_have_independent_positions(window):
+    from PySide6.QtCore import QPoint
+
+    widget, app = window
+    bar = widget.bar
+    options = replace(bar.options, enabled_modes=('classic', 'mini', 'capsule', 'orbit'))
+    assert bar.apply_options(options)
+    app.processEvents()
+    before = bar.store.position()
+    points = {}
+    for index, (key, ribbon) in enumerate(bar.compact.ribbons.items()):
+        ribbon.move(QPoint(14, 90 + 100*index))
+        ribbon.save_location()
+        points[key] = ribbon.pos()
+        ribbon.move(0, 0)
+    assert bar.store.position() == before
+    assert bar.apply_options(replace(options, enabled_modes=()))
+    assert bar.apply_options(options)
+    app.processEvents()
+    assert points['mini'] != points['capsule']
+    for key, ribbon in bar.compact.ribbons.items():
+        assert ribbon.pos() == points[key]
+        assert DisplayStore(widget.store.directory).ribbon_position(key) == points[key]
+
+
+def test_legacy_ribbon_location_migration(tmp_path):
+    from PySide6.QtCore import QPoint
+
+    store = DisplayStore(tmp_path)
+    store.settings.setValue('surface_mode', 'mini')
+    store.settings.setValue('taskbar_enabled', True)
+    store.save_position(QPoint(32, 55))
+    old = store.load()
+    assert old.active_modes == ('mini', 'taskbar')
+    store.save(replace(old, enabled_modes=('mini', 'capsule', 'taskbar')))
+    store.save_position(QPoint(70, 80))
+    assert store.ribbon_position('mini') == QPoint(32, 55)
+    assert store.ribbon_position('capsule') is None
+
+
+def test_default_button_keeps_other_modes_and_preview_updates(window):
+    widget, app = window
+    widget.show()
+    widget.navigate(7)
+    ed = widget.display_editor
+    ed.current_check.click()
+    widget.navigate(10)
+    ed.activate.click()
+    widget.navigate(11)
+    ed.activate.click()
+    assert ed.value().surface_mode == 'taskbar'
+    assert set(ed.value().active_modes) == {'classic', 'mini', 'orbit', 'taskbar'}
+    widget.navigate(12)
+    app.processEvents()
+    height = ed.preview.image.height()
+    ed.mode_checks['mini'].click()
+    assert ed.preview.image.height() < height
+    assert widget.bar.options.active_modes == ('classic',)
+    ed.validate()
+    assert set(widget.bar.store.load().active_modes) == {'classic', 'orbit', 'taskbar'}

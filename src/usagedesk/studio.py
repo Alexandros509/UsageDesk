@@ -176,10 +176,6 @@ def task_cards(editor, parent, task_layout, task_group, hint):
     heading.deleteLater()
     editor.enable_strip = linked_switch(col, tr('작업 표시줄 사용'), editor.task_switch)
     editor.enable_strip.setEnabled(True)
-    def disable_only(checked):
-        if not checked and editor.surface_mode.currentData() == 'taskbar':
-            editor.surface_mode.setCurrentIndex(editor.surface_mode.findData('tray'))
-    editor.enable_strip.toggled.connect(disable_only)
     row = QHBoxLayout()
     editor.styles = []
     for i, (name, note) in enumerate(((tr('Windows 기본 버튼'), tr('앱 사이에서 드래그 정렬')),
@@ -217,11 +213,10 @@ def task_cards(editor, parent, task_layout, task_group, hint):
     form.setRowVisible(editor.taskbar_style, False)
     form.setRowVisible(editor.task_switch, False)
     form.setRowVisible(hint, False)
-    other, fields = card(tr('기본 표시 방식'))
+    other, fields = card(tr('표시 설정'))
     shared = QFormLayout()
     shared.setRowWrapPolicy(QFormLayout.WrapLongRows)
     fields.addLayout(shared)
-    linked_combo(shared, tr('표시 방식'), editor.surface_mode)
     linked_combo(shared, tr('비율 기준'), editor.quota_display)
     right.addWidget(other)
     right.addStretch()
@@ -229,9 +224,8 @@ def task_cards(editor, parent, task_layout, task_group, hint):
         for i, button in enumerate(editor.styles):
             button.setChecked(editor.taskbar_style.currentIndex() == i)
         task_group.setVisible(editor.taskbar_style.currentData() == 'dock')
-        only = editor.surface_mode.currentData() == 'taskbar'
         editor.enable_strip.blockSignals(True)
-        editor.enable_strip.setChecked(only or editor.taskbar_enabled.isChecked())
+        editor.enable_strip.setChecked(editor.taskbar_enabled.isChecked())
         editor.enable_strip.blockSignals(False)
     editor.taskbar_style.currentIndexChanged.connect(sync)
     editor.surface_mode.currentIndexChanged.connect(sync)

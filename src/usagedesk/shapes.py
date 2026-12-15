@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 
 
 def paint_double_gauge(painter, rect, five, week, *, five_present=True, week_present=True,
-                       five_color=None, week_color=None, track_color=None, image=None):
+                       five_color=None, week_color=None, track_color=None, image=None, bold=False):
     """Inner solid 5h and outer segmented weekly arcs; missing periods stay absent."""
     painter.save()
     five_color = five_color or QColor('#63d9bc')
@@ -22,8 +22,8 @@ def paint_double_gauge(painter, rect, five, week, *, five_present=True, week_pre
     painter.setBrush(Qt.NoBrush)
     size = min(rect.width(), rect.height())
     for present, value, inset, width, color, segmented in (
-        (week_present, week, size * .08, size * .055, week_color, True),
-        (five_present, five, size * .24, size * .065, five_color, False),
+        (week_present, week, size * .08, size * (.08 if bold else .055), week_color, True),
+        (five_present, five, size * .24, size * (.09 if bold else .065), five_color, False),
     ):
         if not present:
             continue

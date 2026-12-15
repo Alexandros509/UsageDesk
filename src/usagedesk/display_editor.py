@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
 
 from .appearance import build_window_stylesheet, dark_windows, theme_tokens
 from .bar_canvas import BarCanvas
-from .display_options import DisplayOptions, quota_selected, visible_limits
+from .display_options import BAR_MODES, DisplayOptions, quota_selected, visible_limits
 from .display_preview import DisplayPreview
 from .formatting import (
     DEFAULT_ELEMENT_COLORS,
@@ -146,6 +146,8 @@ class DisplayDialog(QDialog):
         form.setLabelAlignment(Qt.AlignVCenter | Qt.AlignLeft)
         form.setRowWrapPolicy(QFormLayout.WrapLongRows)
         self.resume_surface = options.resume_surface
+        self.resume_modes = options.resume_modes
+        self.ribbon_placements = {}
         self.surface_mode = self.combo(form, tr('표시 방식'), [
             (tr('기존 전체 바'), 'classic'), (tr('미니 도킹바 · 이중 링'), 'mini'),
             (tr('트레이 한 칸 · 클릭하여 전체 보기'), 'tray'),
@@ -154,7 +156,7 @@ class DisplayDialog(QDialog):
             (tr('서비스별 작업 표시줄 버튼'), 'taskbar'),
         ], 'tray' if options.tray_mode else options.surface_mode)
         self.taskbar_enabled = QCheckBox(tr('작업 표시줄에도 표시'))
-        self.taskbar_enabled.setChecked(options.taskbar_enabled)
+        self.taskbar_enabled.setChecked('taskbar' in options.active_modes)
         form.addRow(self.taskbar_enabled)
         self.focus = NoWheelComboBox()
         self.focus.addItem(tr('자동'), '')
@@ -231,6 +233,14 @@ class DisplayDialog(QDialog):
         app.screenRemoved.connect(self.update_monitor_choices)
         app.primaryScreenChanged.connect(self.update_monitor_choices)
         self.update_monitor_choices()
+        for key in ('mini', 'capsule'):
+            combo = self.combo(form, tr('배치'), [
+                (tr('떠 있는 바 · 드래그로 이동'), 'floating'),
+                (tr('위'), 'top'), (tr('아래'), 'bottom')
+            ], getattr(options, key+'_placement'))
+            combo.setAccessibleName((tr('미니 도킹바') if key == 'mini' else tr('집중 캡슐'))+' · '+tr('배치'))
+            form.setRowVisible(combo, False)
+            self.ribbon_placements[key] = combo
         layout.addWidget(group)
         main_form = form
         self.basic = group
@@ -401,6 +411,21 @@ class DisplayDialog(QDialog):
             controls.setRowWrapPolicy(QFormLayout.WrapLongRows)
             return controls
 
+        self.mode_names = {'classic': tr('전체 바'), 'mini': tr('미니 도킹바'),
+                           'capsule': tr('집중 캡슐'), 'tray': tr('트레이 한 칸'),
+                           'orbit': tr('플로팅 버튼'), 'taskbar': tr('작업 표시줄')}
+        modes = section(tr('동시에 표시'))
+        self.mode_group = modes.parentWidget()
+        self.mode_checks = {}
+        mode_grid = QGridLayout()
+        for index, (key, title) in enumerate(self.mode_names.items()):
+            check = QCheckBox(title)
+            check.setChecked(key in options.active_modes)
+            self.mode_checks[key] = check
+            mode_grid.addWidget(check, index//2, index%2)
+        modes.addRow(mode_grid)
+        self.mode_checks['taskbar'].toggled.connect(self.taskbar_enabled.setChecked)
+        self.taskbar_enabled.toggled.connect(self.mode_checks['taskbar'].setChecked)
         targets = section(tr('서비스 배치'))
         extra_scroll = QScrollArea()
         extra_scroll.setWidgetResizable(True)
@@ -510,6 +535,8 @@ class DisplayDialog(QDialog):
         sections.addStretch()
 
         def sync_sections():
+            if hasattr(self, 'activate'):
+                return
             mode = self.surface_mode.currentData()
             main_form.setRowVisible(self.focus, mode == 'capsule' or getattr(self, 'view', '') == 'capsule')
             classic = mode == 'classic'
@@ -587,10 +614,11 @@ class DisplayDialog(QDialog):
         other.blockSignals(False)
 
     def validate(self):
-        if self.surface_mode.currentData() == 'orbit' and not any(c.isChecked() for c in self.orbit_checks.values()):
+        active = self.value().active_modes
+        if 'orbit' in active and not any(c.isChecked() for c in self.orbit_checks.values()):
             QMessageBox.warning(self, tr('표시 항목'), tr('플로팅 버튼에 표시할 서비스를 선택하세요.'))
             return
-        if ((self.surface_mode.currentData() == 'taskbar' or self.taskbar_enabled.isChecked())
+        if ('taskbar' in active
                 and not self.task_auto.isChecked() and not any(c.isChecked() for c in self.task_checks.values())):
             QMessageBox.warning(self, tr('표시 항목'), tr('작업 표시줄에 표시할 서비스를 선택하세요.'))
             return
@@ -641,6 +669,12 @@ class DisplayDialog(QDialog):
         btn.setToolTip(hex_val)
 
     def value(self):
+        mode = self.surface_mode.currentData()
+        enabled = None
+        if hasattr(self, 'activate'):
+            enabled = tuple(k for k in BAR_MODES if self.mode_checks[k].isChecked())
+            if enabled and mode not in enabled:
+                mode = enabled[0]
         return DisplayOptions(
             size=self.size.currentData(), theme=self.theme.currentData(),
             appearance=self.appearance.currentData(), icons=self.icons.isChecked(),
@@ -649,7 +683,7 @@ class DisplayDialog(QDialog):
             programs=tuple(k for k, c in self.program_checks.items() if c.isChecked())
             + self.unavailable_programs,
             length=self.length.currentData(), placement=self.bar_placement,
-            tray_mode=self.surface_mode.currentData() == 'tray',
+            tray_mode=mode == 'tray' and enabled in (None, ('tray',)),
             hide_unselected=self.hide_unselected.isChecked(),
             cpu_ai=self.cpu_ai.isChecked(), cpu_programs=self.cpu_programs.isChecked(),
             quota_display=self.quota_display.currentData(),
@@ -665,7 +699,9 @@ class DisplayDialog(QDialog):
             color_7d=self._custom_colors["7d"],
             color_model=self._custom_colors["model"],
             color_extra=self._custom_colors["extra"],
-            surface_mode=self.surface_mode.currentData(),
+            surface_mode=mode, enabled_modes=enabled, resume_modes=self.resume_modes,
+            mini_placement=self.ribbon_placements['mini'].currentData(),
+            capsule_placement=self.ribbon_placements['capsule'].currentData(),
             resume_surface=self.resume_surface,
             resume_taskbar=self.resume_taskbar,
             focus_key=self.focus.currentData(),
@@ -673,7 +709,7 @@ class DisplayDialog(QDialog):
             orbit_services=tuple(k for k, c in self.orbit_checks.items() if c.isChecked()),
             taskbar_services=(('auto',) if self.task_auto.isChecked() else
                               tuple(k for k, c in self.task_checks.items() if c.isChecked())),
-            taskbar_enabled=self.taskbar_enabled.isChecked() and self.surface_mode.currentData() != 'taskbar',
+            taskbar_enabled=self.taskbar_enabled.isChecked() and mode != 'taskbar',
             orbit_layout=self.orbit_layout.currentData(),
             orbit_numbers=tuple(k for k, c in self.number_checks.items() if c.isChecked()),
             orbit_hover=self.hover.isChecked(),
@@ -725,9 +761,29 @@ class DisplayEditor(DisplayDialog):
         self.tabs.widget(2).layout().insertWidget(0, back)
         self.activate = QPushButton()
         self.activate.clicked.connect(self.activate_mode)
-        self.layout().insertWidget(0, self.activate)
+        self.mode_bar = QWidget()
+        row = QHBoxLayout(self.mode_bar)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.current_check = QCheckBox()
+        row.addWidget(self.current_check)
+        row.addWidget(self.activate, 1)
+        self.default_label = QLabel(tr('기본 표시 방식'))
+        self.default_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        row.addWidget(self.default_label, 1)
+        self.mode_bar.setMinimumHeight(32)
+        self.layout().insertWidget(0, self.mode_bar)
+        self.current_check.toggled.connect(lambda checked: self.mode_checks[self.view].setChecked(checked))
+        for check in self.mode_checks.values():
+            check.toggled.connect(self.update_activation)
+        self.surface_mode.currentIndexChanged.connect(
+            lambda: self.mode_checks[self.surface_mode.currentData()].setChecked(True))
+        self.task_switch.setEnabled(True)
+        self.surface_mode.setAccessibleName(tr('기본 표시 방식'))
+        self.taskbar_enabled.setProperty('mirror', True)
+        self.task_switch.setProperty('mirror', True)
         self.surface_mode.currentIndexChanged.connect(self.update_activation)
         self.surface_mode.currentIndexChanged.connect(self.reveal_mode)
+        self.surface_mode.currentIndexChanged.connect(lambda: self.basic.layout().setRowVisible(self.taskbar_enabled, False))
         self.baseline = self.value()
         self.preview = DisplayPreview(self, owner, BarCanvas, visible_limits)
         self.layout().insertWidget(0, self.preview)
@@ -748,27 +804,42 @@ class DisplayEditor(DisplayDialog):
             self.owner.navigate(index)
 
     def activate_mode(self):
+        self.mode_checks[self.view].setChecked(True)
         self.surface_mode.setCurrentIndex(self.surface_mode.findData(self.view))
         self.go(self.view)
 
     def update_activation(self):
         mode = getattr(self, 'view', '')
-        self.activate.setVisible(mode in ('classic', 'mini', 'capsule', 'tray', 'orbit')
-                                 and self.surface_mode.currentData() != mode)
-        self.activate.setText(tr('기본 표시 방식으로 선택') + '   ·   ' +
-                              self.surface_mode.itemText(self.surface_mode.findData(mode)))
+        self.mode_bar.setVisible(mode in self.mode_checks)
+        if mode not in self.mode_checks:
+            return
+        active = self.mode_checks[mode].isChecked()
+        default = active and self.value().surface_mode == mode
+        self.current_check.blockSignals(True)
+        self.current_check.setChecked(active)
+        self.current_check.setText(self.mode_names[mode])
+        self.current_check.blockSignals(False)
+        self.activate.setVisible(not default)
+        self.default_label.setVisible(default)
+        self.activate.setText(tr('기본 표시 방식으로 선택'))
+        self.activate.setToolTip(tr('다른 표시를 유지하고 기본으로 선택합니다.'))
 
     def go(self, key):
         self.view = key
         self.tabs.setCurrentIndex({'taskbar': 3, 'services': 1, 'orbit': 1}.get(key, 0))
         self.update_activation()
         self.intro.hide()
-        self.basic.layout().setRowVisible(self.surface_mode, key != 'colors')
-        self.basic.layout().setRowVisible(self.taskbar_enabled, key != 'colors' and self.surface_mode.currentData() != 'taskbar')
+        self.basic.layout().setRowVisible(self.surface_mode, False)
+        for name, combo in self.ribbon_placements.items():
+            self.basic.layout().setRowVisible(combo, name == key)
+        self.placement.setEnabled(key == 'classic')
+        self.length.setEnabled(self.bar_placement == 'floating')
+        self.tabs.setTabEnabled(2, True)
+        self.basic.layout().setRowVisible(self.taskbar_enabled, False)
         for field in (self.size, self.length):
             self.basic.layout().setRowVisible(field, key == 'classic')
         for field in (self.placement, self.monitor_mode, self.monitor_screen, self.return_to_monitor):
-            self.basic.layout().setRowVisible(field, key in ('classic', 'mini', 'capsule'))
+            self.basic.layout().setRowVisible(field, key == 'classic')
         for field in (self.reset_display, self.ring_style, self.icons, self.percentages, self.cpu_ai, self.cpu_programs):
             self.visual.layout().setRowVisible(field, key == 'classic' or key == 'colors' and field == self.ring_style)
         self.visual.layout().setRowVisible(self.provider_names, key in ('classic', 'mini', 'capsule'))
@@ -777,6 +848,7 @@ class DisplayEditor(DisplayDialog):
         for section, visible in (
             (self.basic, True),
             (self.visual, key in ('colors', 'classic', 'mini', 'capsule')),
+            (self.mode_group, key == 'services'),
             (self.targets, key == 'services'),
             (self.orbit_controls, key == 'orbit'),
         ):
@@ -784,7 +856,7 @@ class DisplayEditor(DisplayDialog):
             section.setVisible(visible and section.fold_button.isChecked())
         self.sync_folds()
         self.basic.layout().setRowVisible(self.focus, key == 'capsule')
-        self.open_programs.setEnabled(self.surface_mode.currentData() == 'classic')
+        self.open_programs.setEnabled(True)
         for field in (self.theme, self.appearance):
             self.basic.layout().setRowVisible(field, key != 'tray')
         for scroll in (self.display_scroll, self.tabs.widget(1), self.tabs.widget(3)):

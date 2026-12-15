@@ -60,6 +60,19 @@ class DisplayOptions:
     dock_shrink: bool = False
     dock_hide: bool = True
     dock_fullscreen: bool = True
+    enabled_modes: tuple[str, ...] | None = None
+    resume_modes: tuple[str, ...] | None = None
+    mini_placement: str = 'floating'
+    capsule_placement: str = 'floating'
+
+    @property
+    def active_modes(self):
+        if self.enabled_modes is not None:
+            return self.enabled_modes
+        modes = ['tray' if self.tray_mode else self.surface_mode]
+        if self.taskbar_enabled and 'taskbar' not in modes:
+            modes.append('taskbar')
+        return tuple(modes)
 
 
 def visible_limits(snapshot, provider, options):

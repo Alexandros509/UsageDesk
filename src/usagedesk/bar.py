@@ -210,6 +210,9 @@ class UsageBar(BarCanvas):
         return True
 
     def relayout(self, *_):
+        for ribbon in self.compact.ribbons.values():
+            if ribbon.isVisible():
+                ribbon.refresh()
         if self.compact.orbit:
             self.compact.orbit.restore()
         if self._moving_monitor:
@@ -222,7 +225,7 @@ class UsageBar(BarCanvas):
 
     def refresh(self, *_):
         self.compact.refresh()
-        if self.options.surface_mode != 'classic':
+        if 'classic' not in self.options.active_modes:
             return
         # Keep pointer targets stable on the one-second controller tick.
         stale = tuple(
@@ -313,7 +316,10 @@ class UsageBar(BarCanvas):
         if not getattr(self.owner, "tray_available", True):
             QMessageBox.warning(self, tr('트레이 사용 불가'), tr('시스템 트레이를 사용할 수 없어 바를 유지합니다.'))
             return
+        if self.options.active_modes == ('tray',):
+            return
         options = replace(self.options, tray_mode=True, surface_mode='tray',
+                          enabled_modes=None, resume_modes=self.options.enabled_modes,
                           taskbar_enabled=False, resume_taskbar=self.options.taskbar_enabled,
                           resume_surface=self.options.surface_mode
                           if self.options.surface_mode in ('classic', 'mini', 'capsule', 'orbit')
@@ -332,8 +338,14 @@ class UsageBar(BarCanvas):
         self.owner.hide()
 
     def restore_bar(self):
-        if self.options.tray_mode or self.options.surface_mode in ('tray', 'taskbar'):
+        if not set(self.options.active_modes).difference(('tray', 'taskbar')):
+            modes = self.options.resume_modes
+            if modes is not None and not set(modes).difference(('tray', 'taskbar')):
+                modes = (*modes, self.options.resume_surface)
+            if modes is None and self.options.enabled_modes is not None:
+                modes = (*self.options.active_modes, self.options.resume_surface)
             options = replace(self.options, tray_mode=False, surface_mode=self.options.resume_surface,
+                              enabled_modes=modes, resume_modes=None,
                               taskbar_enabled=self.options.taskbar_enabled or self.options.resume_taskbar,
                               resume_taskbar=False)
             try:
@@ -346,12 +358,9 @@ class UsageBar(BarCanvas):
         self.show_bar()
 
     def show_bar(self):
-        if self.options.surface_mode != 'classic':
-            self.compact.show()
-            return
-        if self.options.tray_mode and getattr(self.owner, "tray_available", True):
+        self.compact.show()
+        if 'classic' not in self.options.active_modes:
             self.dock.remove()
-            self.hide()
             return
         if not self._positioned:
             position = self.store.position()
@@ -404,7 +413,7 @@ class UsageBar(BarCanvas):
         dialog.deleteLater()
 
     def apply_options(self, options, dialog=None):
-        if options.tray_mode and not getattr(self.owner, "tray_available", True):
+        if 'tray' in options.active_modes and not getattr(self.owner, "tray_available", True):
             QMessageBox.warning(dialog, tr('트레이 사용 불가'), tr('시스템 트레이를 사용할 수 없어 기존 배치를 유지합니다.'))
             return False
         if (options.monitor_mode != 'primary' and options.monitor_id
@@ -412,7 +421,7 @@ class UsageBar(BarCanvas):
                 and not any(screen_id(s) == options.monitor_id for s in self.screens())):
             options = replace(options, monitor_id=screen_id(self.primary_screen()))
         try:
-            if options.tray_mode and self.isVisible():
+            if 'classic' not in options.active_modes and self.isVisible() and self.options.placement == 'floating':
                 self.store.save_position(self.pos())
             self.store.save(options)
         except OSError:
@@ -421,7 +430,7 @@ class UsageBar(BarCanvas):
         self.dock.remove()
         self.options = options
         self._active_monitor_id = None
-        if options.surface_mode != 'classic':
+        if 'classic' not in options.active_modes:
             self.hide()
             self.compact.show()
             return True
@@ -429,9 +438,6 @@ class UsageBar(BarCanvas):
         if target is not None and not options.tray_mode:
             self.place_on_screen(target)
         self.refresh()
-        if self.options.tray_mode:
-            self.tray_only()
-            return True
         self.show_bar()
         if self.options.placement in ("top", "bottom"):
             self.dock.update()
@@ -445,8 +451,8 @@ class UsageBar(BarCanvas):
     def display_visible(self):
         if self.compact.orbit and self.compact.orbit.isVisible():
             return True
-        ribbon = self.compact.ribbon
-        return self.isVisible() or bool(ribbon and ribbon.isVisible()) or bool(self.compact.windows) or bool(
+        ribbons = self.compact.ribbons.values()
+        return self.isVisible() or any(w.isVisible() for w in ribbons) or bool(self.compact.windows) or bool(
             self.compact.strip and self.compact.strip.isVisible())
 
     def tooltip_at(self, position, now=None):

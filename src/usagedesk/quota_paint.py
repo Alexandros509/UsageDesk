@@ -27,8 +27,10 @@ def service_image(bar, pair):
     return bar.service_images['grok' if pair.key == 'service:grokbot' else pair.provider]
 
 
-def paint_pair(painter, rect, pair, bar):
+def paint_pair(painter, rect, pair, bar, *, raised=False):
     foreground, _, border = bar.colors()
+    if raised:
+        foreground, border = QColor('#f3f7ff'), QColor('#3c485c')
     def color(quota, default):
         if quota is None:
             return QColor(default)
@@ -44,6 +46,6 @@ def paint_pair(painter, rect, pair, bar):
         painter, QRectF(rect), value(pair, pair.five, bar.options), value(pair, pair.week, bar.options),
         five_present=pair.five is not None, week_present=pair.week is not None,
         five_color=color(pair.five, '#63d9bc'), week_color=color(pair.week, '#a3b8f5'),
-        track_color=border, image=service_image(bar, pair),
+        track_color=border, image=service_image(bar, pair), bold=raised,
     )
     painter.setPen(foreground)

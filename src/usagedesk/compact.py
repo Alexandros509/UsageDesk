@@ -26,7 +26,7 @@ from .formatting import (
     reset_countdown,
 )
 from .i18n import tr
-from .monitors import screen_id
+from .monitors import choose_screen, keep_on_screen, screen_id
 from .quota_paint import paint_pair, panel, ui_font
 from .quota_view import (
     SERVICES,
@@ -272,7 +272,8 @@ class QuotaPopup(QWidget):
 
 
 class CompactRibbon(QWidget):
-    def __init__(self, controller):
+    def __init__(self, controller, mode):
+        self.mode = mode
         super().__init__(controller.bar.owner, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.controller = controller
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -288,10 +289,10 @@ class CompactRibbon(QWidget):
     def refresh(self):
         c, bar = self.controller, self.controller.bar
         pairs = c.pairs
-        capsule = bar.options.surface_mode == 'capsule'
+        capsule = self.mode == 'capsule'
         if capsule and pairs:
             pairs = [c.focused_pair()]
-        screen = bar.target_screen()
+        screen = self.ribbon_screen()
         maximum = screen.availableGeometry().width() - 24
         slots = max(1, (maximum - 120) // 128)
         hidden = len(pairs) > slots
@@ -336,7 +337,7 @@ class CompactRibbon(QWidget):
         self.reposition()
 
     def paintEvent(self, _event):
-        panel(self, 20 if self.controller.bar.options.surface_mode == 'capsule' else 14)
+        panel(self, 20 if self.mode == 'capsule' else 14)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         fg, _, border = self.controller.bar.colors()
@@ -349,17 +350,52 @@ class CompactRibbon(QWidget):
         painter.setPen(border)
         painter.drawLine(self.width()-98, 12, self.width()-98, 34)
 
-    def reposition(self):
+    def ribbon_screen(self):
         bar = self.controller.bar
-        area = bar.target_screen().availableGeometry()
-        saved = bar.store.position()
-        if bar.options.placement in ('top', 'bottom') or saved is None:
-            point = QPoint(area.right() - self.width() - 8,
-                           area.top() + 8 if bar.options.placement == 'top' else area.bottom() - self.height() - 8)
-        else:
-            point = saved
-        self.move(max(area.left(), min(point.x(), area.right() - self.width() + 1)),
-                  max(area.top(), min(point.y(), area.bottom() - self.height() + 1)))
+        identifier = bar.store.settings.value(self.mode+'_screen', '')
+        return choose_screen(bar.screens(), bar.primary_screen(), 'last', identifier,
+                             bar.store.ribbon_position(self.mode), bar.target_screen())
+
+    def reposition(self):
+        if self.drag_offset is not None:
+            return
+        bar = self.controller.bar
+        area = self.ribbon_screen().availableGeometry()
+        saved = bar.store.ribbon_position(self.mode)
+        offset = bar.store.settings.value(self.mode+'_offset')
+        if isinstance(offset, QPoint):
+            saved = area.topLeft() + offset
+        placement = getattr(bar.options, self.mode+'_placement')
+        if bar.options.enabled_modes is None and not bar.store.settings.contains(self.mode+'_placement'):
+            placement = bar.options.placement
+        if placement != 'floating' or saved is None:
+            modes = bar.options.active_modes
+            gap = 10
+            if 'orbit' in modes and placement != 'top':
+                gap += 84
+            if self.mode == 'capsule' and 'mini' in modes and (
+                    (bar.options.mini_placement == 'top') == (placement == 'top')):
+                gap += 54
+            if placement == 'top' and 'classic' in modes:
+                gap += bar.height()+12
+            saved = QPoint(area.right()-self.width()-8, area.top()+gap if placement == 'top'
+                           else area.bottom()-self.height()-gap)
+        self.move(keep_on_screen(QRect(saved, self.size()), area))
+
+    def save_location(self):
+        bar = self.controller.bar
+        screen = QApplication.screenAt(self.frameGeometry().center()) or self.ribbon_screen()
+        area = screen.availableGeometry()
+        self.move(keep_on_screen(self.geometry(), area))
+        field = self.mode+'_placement'
+        bar.store.save_ribbon(self.mode, screen_id(screen), self.pos()-area.topLeft(), self.pos())
+        bar.options = replace(bar.options, **{field: 'floating'})
+        editor = getattr(bar.owner, 'display_editor', None)
+        if editor and hasattr(editor, 'ribbon_placements'):
+            combo = editor.ribbon_placements[self.mode]
+            if combo.currentData() == getattr(editor.baseline, field):
+                combo.setCurrentIndex(combo.findData('floating'))
+                editor.baseline = replace(editor.baseline, **{field: 'floating'})
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -375,13 +411,7 @@ class CompactRibbon(QWidget):
         if self.drag_offset is not None:
             self.drag_offset = None
             try:
-                screen = QApplication.screenAt(self.frameGeometry().center())
-                if screen:
-                    options = replace(self.controller.bar.options, monitor_mode='last', monitor_id=screen_id(screen),
-                                      placement='floating')
-                    self.controller.bar.store.save(options)
-                    self.controller.bar.options = options
-                self.controller.bar.store.save_position(self.pos())
+                self.save_location()
             except OSError:
                 self.setToolTip(tr('미니바 위치를 저장할 수 없습니다.'))
 
@@ -456,7 +486,7 @@ class CompactSurfaces(QObject):
         self.pairs = []
         self.orbit = None
         self.services = {}
-        self.ribbon = None
+        self.ribbons = {}
         self.popup = None
         self.strip = None
         self.windows = {}
@@ -465,6 +495,11 @@ class CompactSurfaces(QObject):
         self.mode = None
         QApplication.instance().aboutToQuit.connect(self.shutdown)
         bar.destroyed.connect(self.shutdown)
+
+    @property
+    def ribbon(self):
+        return self.ribbons.get(self.bar.options.surface_mode) or next(
+            (w for w in self.ribbons.values() if w.isVisible()), None)
 
     def collect(self):
         pairs = []
@@ -524,23 +559,21 @@ class CompactSurfaces(QObject):
         if signature == self.last_signature:
             return
         self.last_signature = signature
-        mode = self.bar.options.surface_mode
-        if self.bar.options.tray_mode:
-            mode = 'tray'
+        mode = self.bar.options.active_modes
         if mode != self.mode:
             self.mode = mode
             if self.popup:
                 self.popup.hide()
         if self.popup and self.popup.isVisible():
             self.popup.refresh()
-        if self.ribbon:
-            if mode in ('mini', 'capsule'):
-                self.ribbon.refresh()
+        for key, ribbon in self.ribbons.items():
+            if key in mode:
+                ribbon.refresh()
             else:
-                self.ribbon.hide()
+                ribbon.hide()
         tray = getattr(self.bar.owner, 'tray', None)
         if tray:
-            if mode == 'tray' and self.pairs:
+            if 'tray' in mode and self.pairs:
                 # A single service supplies the icon; independent pools are never averaged.
                 pair = min(self.pairs, key=lambda p: min(
                     (q.remaining_percent for q in (p.five, p.week) if q and q.remaining_percent is not None), default=101))
@@ -550,11 +583,11 @@ class CompactSurfaces(QObject):
                 tray.setIcon(self.bar.owner.windowIcon())
                 tray.setToolTip(tr('UsageDesk · 클릭하여 사용량 확인'))
         if self.orbit:
-            if mode != 'orbit':
+            if 'orbit' not in mode:
                 self.orbit.hide()
             else:
                 self.orbit.refresh()
-        if mode == 'taskbar' or self.bar.options.taskbar_enabled:
+        if 'taskbar' in mode:
             self.sync_taskbar()
             if self.taskbar_error and tray:
                 tray.setToolTip(tr('작업 표시줄 버튼을 만들 수 없습니다. 트레이 메뉴에서 표시 방식을 바꿔 주세요.'))
@@ -565,29 +598,28 @@ class CompactSurfaces(QObject):
     def show(self):
         self.last_signature = None
         self.refresh()
-        mode = self.bar.options.surface_mode
-        if self.bar.options.tray_mode or mode in ('tray', 'taskbar'):
+        modes = self.bar.options.active_modes
+        if 'classic' not in modes:
             self.bar.hide()
-            # A saved tray-only mode must not strand the app if Explorer has no tray.
-            if not getattr(self.bar.owner, 'tray_available', True) and not self.windows and not (self.strip and self.strip.buttons):
-                self.bar.owner.open_tab(0)
-            return
-        if mode == 'orbit':
+        if 'orbit' in modes:
             from .orbit import Orbit
-            self.bar.hide()
             if self.orbit is None:
                 self.orbit = Orbit(self)
-            self.orbit.collapse()
             self.orbit.restore()
             self.orbit.show()
             self.orbit.raise_()
-        if mode in ('mini', 'capsule'):
-            self.bar.hide()
-            if self.ribbon is None:
-                self.ribbon = CompactRibbon(self)
-            self.ribbon.refresh()
-            self.ribbon.show()
-            self.ribbon.raise_()
+        for key in ('mini', 'capsule'):
+            if key in modes:
+                if key not in self.ribbons:
+                    self.ribbons[key] = CompactRibbon(self, key)
+                    self.ribbons[key].refresh()
+                ribbon = self.ribbons[key]
+                ribbon.show()
+                ribbon.raise_()
+        if (not getattr(self.bar.owner, 'tray_available', True)
+                and not set(modes).difference(('tray', 'taskbar'))
+                and not self.windows and not (self.strip and self.strip.buttons)):
+            self.bar.owner.open_tab(0)
 
     def show_popup(self, key=None, point=None):
         if isinstance(key, bool):
@@ -607,8 +639,10 @@ class CompactSurfaces(QObject):
         self.popup.anchor = point
         self.popup.refresh()
         y = point.y() - self.popup.height() - 6
-        if y < area.top() and self.ribbon and self.ribbon.isVisible():
-            y = self.ribbon.frameGeometry().bottom() + 7
+        if y < area.top():
+            source = next((r for r in self.ribbons.values() if r.isVisible()
+                           and r.frameGeometry().contains(point)), None)
+            y = (source.frameGeometry().bottom() if source else point.y()) + 7
         self.popup.move(max(area.left(), min(point.x(), area.right() - self.popup.width() + 1)),
                         max(area.top(), min(y, area.bottom() - self.popup.height() + 1)))
         self.popup.show()
@@ -698,7 +732,7 @@ class CompactSurfaces(QObject):
 
     def shutdown(self, *_):
         self.close_taskbar()
-        for widget in (self.ribbon, self.popup, self.orbit):
+        for widget in (*self.ribbons.values(), self.popup, self.orbit):
             if widget is not None:
                 try:
                     widget.hide()

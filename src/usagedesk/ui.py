@@ -1119,7 +1119,7 @@ class MainWindow(QMainWindow):
 
     def tray_activated(self, reason):
         if reason == QSystemTrayIcon.Trigger:
-            if self.bar.options.tray_mode or self.bar.options.surface_mode != 'classic':
+            if 'tray' in self.bar.options.active_modes or 'classic' not in self.bar.options.active_modes:
                 self.bar.compact.show_popup()
             else:
                 self.bar.show_bar()

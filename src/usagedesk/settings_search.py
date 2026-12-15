@@ -154,10 +154,15 @@ class SettingsSearch(QWidget):
         try:
             if index == 4:
                 ed = self.owner.display_editor
-                if tab == 3:
+                if control is ed.surface_mode:
+                    index = next(i for i, (key, _) in self.owner.pages.items() if key == ed.surface_mode.currentData())
+                    tab = -1
+                elif tab == 3:
                     index = 11
                 elif tab == 1:
                     index = 10 if ed.orbit_controls.isAncestorOf(control) else 12
+                elif control in ed.ribbon_placements.values():
+                    index = 7 if control is ed.ribbon_placements['mini'] else 8
                 elif control is ed.focus:
                     index = 8
                 elif control and ed.visual.isAncestorOf(control):

@@ -122,7 +122,14 @@ window.grab().save(str(output / ("display-settings" + ("-en" if args.language ==
 editor = window.display_editor
 editor.surface_mode.setCurrentIndex(editor.surface_mode.findData("orbit"))
 window.navigate(12)
-app.processEvents()
+for check in editor.mode_checks.values():
+    check.setChecked(True)
+editor.task_auto.setChecked(False)
+for check in editor.task_checks.values():
+    check.setChecked(True)
+window.resize(1040, 1290)
+for _ in range(4):
+    app.processEvents()
 suffix = "-en" if args.language == "en" else ""
 window.grab().save(str(output / f"orbit-settings{suffix}.png"))
 window.navigate(11)
@@ -137,6 +144,7 @@ apply_theme(app, "dark")
 editor.refresh_theme()
 window.resize(1080, 1340)
 window.navigate(11)
+editor.preview.set_scene(1)
 editor.preview.peek = 'claude'
 editor.preview.refresh()
 app.processEvents()

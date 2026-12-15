@@ -57,6 +57,17 @@ class DisplayStore:
         order = selection('orbit_order')
         def saved(key, default):
             return selection(key) if self.settings.contains(key) else default
+        def modes(key):
+            if not self.settings.contains(key):
+                return None
+            values = selection(key)
+            return tuple(k for k in BAR_MODES if k in values)
+
+        def ribbon_placement(key):
+            legacy = not self.settings.contains('enabled_modes') and self.settings.value('surface_mode') == key
+            default = choice('placement', ('top', 'bottom'), 'floating') if legacy else 'floating'
+            return choice(key+'_placement', ('floating', 'top', 'bottom'), default)
+
         return DisplayOptions(
             choice("size", ("compact", "standard", "prominent"), "standard"),
             choice("theme", ("translucent", "background", "mono"), "translucent"),
@@ -100,10 +111,20 @@ class DisplayStore:
             pixels('dock_gap', (2, 4, 6, 10), 6),
             pixels('dock_margin', (0, 4, 8, 16, 24), 8),
             boolean('dock_shrink', 'false'), boolean('dock_hide'), boolean('dock_fullscreen'),
+            modes('enabled_modes'), modes('resume_modes'),
+            ribbon_placement('mini'), ribbon_placement('capsule'),
         )
 
     def save(self, options):
+        self.migrate_position()
+        for key in ('enabled_modes', 'resume_modes'):
+            modes = getattr(options, key)
+            if modes is None:
+                self.settings.remove(key)
+            else:
+                self.settings.setValue(key, list(modes))
         for key in (
+            'mini_placement', 'capsule_placement',
             "size", "theme", "appearance", "icons", "percentages", "mode", "length",
             "placement", "quota_display", "reset_display", "tray_mode", "hide_unselected",
             "cpu_ai", "cpu_programs", "monitor_mode", "monitor_id", "return_to_monitor",
@@ -118,6 +139,31 @@ class DisplayStore:
             self.settings.setValue(key, list(getattr(options, key)))
         self.settings.setValue("selected", list(options.selected))
         self.settings.setValue("programs", list(options.programs))
+        self.sync()
+
+    def migrate_position(self):
+        # Older builds shared one coordinate between the full bar and both ribbons.
+        if self.settings.contains('enabled_modes'):
+            return
+        key = self.settings.value('surface_mode')
+        if key in ('mini', 'capsule') and not self.settings.contains(key+'_position'):
+            if self.position() is not None:
+                self.settings.setValue(key+'_position', self.position())
+            self.settings.setValue(key+'_screen', self.settings.value('monitor_id', ''))
+
+    def ribbon_position(self, key):
+        point = self.settings.value(key+'_position')
+        if isinstance(point, QPoint):
+            return point
+        if not self.settings.contains('enabled_modes') and self.settings.value('surface_mode') == key:
+            return self.position()
+        return None
+
+    def save_ribbon(self, key, screen, offset, point):
+        self.settings.setValue(key+'_position', point)
+        self.settings.setValue(key+'_screen', screen)
+        self.settings.setValue(key+'_offset', offset)
+        self.settings.setValue(key+'_placement', 'floating')
         self.sync()
 
     def position(self):
