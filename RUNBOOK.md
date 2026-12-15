@@ -7,6 +7,8 @@ Windows x64 포터블 배포를 준비·검증·게시하고 문제가 생겼을
 
 ## 1. 배포할 소스 확정
 
+- a34 이후에는 [SemVer 2.0](https://semver.org/lang/ko/)을 적용합니다. 앱·pyproject·ZIP에는 `0.2.0-alpha.1`, GitHub 태그에는 `v0.2.0-alpha.1`을 씁니다. uv.lock에는 Python 정규형 `0.2.0a1`이 기록됩니다.
+- 개발 중에는 `alpha.N`, `beta.N`, `rc.N` 순으로 검증하고 정식판에서 접미사를 제거합니다. 같은 단계에서는 번호를 올립니다. 초기 개발 중 새 기능은 부버전, 호환되는 수정은 수버전을 올립니다. 호환성 변경은 CHANGELOG.md에 기록합니다.
 - Windows 11 x64에서 `setup.ps1`로 개발 환경을 준비합니다. 이미 준비했다면 다시 실행할 필요가 없습니다.
 - 기능 변경 시 `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py`, 두 README의 버전을 맞춥니다. 이미 게시한 버전의 ZIP을 다른 내용으로 교체하지 않습니다.
 - 한국어·영어 설명, 예시 화면, 알려진 제한을 최신 동작과 맞춥니다. 화면은 실제 계정 대신 `scripts/render_readme.py --language ko`와 `--language en`으로 생성합니다.

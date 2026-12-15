@@ -1,8 +1,13 @@
 """GitHub release selection across the alpha and stable update channels."""
 
+import re
+import tomllib
+from pathlib import Path
+
 import httpx
 import pytest
 
+from usagedesk import __version__
 from usagedesk.preferences import RELEASES_API_URL, check_latest_release, parse_version_key
 
 
@@ -86,3 +91,17 @@ def test_bad_semver_tags_are_skipped_without_losing_good_releases():
            "1.2.3-alpha.02", "v1.2.3", "1.2.3+build..1", "2" * 5000 + ".0.0"]
     data = [release(tag) for tag in bad] + [release("0.2.0-beta.2")]
     assert check("0.1.0a34", data).version == "0.2.0-beta.2"
+
+
+def test_public_version_is_semver_and_matches_the_package():
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))["project"]
+    lock = tomllib.loads((root / "uv.lock").read_text("utf-8"))
+    package = next(row for row in lock["package"] if row["name"] == project["name"])
+    number = r"(?:0|[1-9][0-9]*)"
+    pattern = rf"{number}[.]{number}[.]{number}(?:-(?:alpha|beta|rc)[.]{number})?"
+    assert re.fullmatch(pattern, __version__)
+    assert project["version"] == __version__
+    key = parse_version_key(__version__)
+    assert key is not None and parse_version_key(package["version"]) == key
+    assert parse_version_key("v" + __version__) == key

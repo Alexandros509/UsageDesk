@@ -1,5 +1,9 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-alpha.1 · 개발 중
+
+- 공개 버전, 앱 표시, ZIP 이름에 SemVer 2.0을 적용합니다. Python 패키지 도구는 동일 버전을 `0.2.0a1`로 정규화합니다.
+
 ## 0.1.0a34
 
 [이전 공개 버전과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.1.0a31...v0.1.0a34)
