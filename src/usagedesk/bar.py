@@ -224,7 +224,9 @@ class UsageBar(BarCanvas):
         self.refresh()
 
     def refresh(self, *_):
-        self.compact.refresh()
+        # Snapshot lists can change in place. Compare their contents once per tick.
+        snapshot_state = repr(self.pane.snapshots)
+        self.compact.refresh(snapshot_state)
         if 'classic' not in self.options.active_modes:
             return
         # Keep pointer targets stable on the one-second controller tick.
@@ -233,7 +235,7 @@ class UsageBar(BarCanvas):
              (datetime.now(UTC) - snapshot.fetched_at).total_seconds() > 360)
             for key, snapshot in self.pane.snapshots.items()
         )
-        signature = (self.options, repr(self.pane.snapshots), tuple(self.pane.errors.items()),
+        signature = (self.options, snapshot_state, tuple(self.pane.errors.items()),
                      int(datetime.now(UTC).timestamp()) // 60
                      if self.options.reset_display != "off" else None,
                      tuple(self.pane.tasks), stale,

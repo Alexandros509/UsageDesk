@@ -664,3 +664,52 @@ def test_default_button_keeps_other_modes_and_preview_updates(window):
     assert widget.bar.options.active_modes == ('classic',)
     ed.validate()
     assert set(widget.bar.store.load().active_modes) == {'classic', 'orbit', 'taskbar'}
+
+
+def test_refresh_detects_in_place_changes_and_disconnects(window):
+    widget, app = window
+    bar, pane = widget.bar, widget.usage
+    surface = bar.compact
+    snap = pane.snapshots['claude']
+    bar.refresh()
+    assert surface.services['claude'].five.used_percent == 28
+    snap.limits[0] = replace(snap.limits[0], used_percent=67)
+    bar.refresh()
+    assert surface.services['claude'].five.used_percent == 67
+    assert next(p for p in surface.pairs if p.provider == 'claude').five.used_percent == 67
+    pane.snapshots['grokbot'] = snap
+    bar.refresh()
+    assert surface.services['grokbot'].week
+    pane.errors['grokbot'] = 'AUTH_REQUIRED'
+    bar.refresh()
+    assert surface.services['grokbot'].week is None
+    pane.snapshots.pop('claude')
+    bar.refresh()
+    assert surface.services['claude'].five is None
+    assert not any(p.provider == 'claude' for p in surface.pairs)
+
+
+def test_unchanged_refresh_reuses_pairs_until_connection_changes(window, monkeypatch):
+    from unittest.mock import Mock
+
+    clock = Mock()
+    clock.now.return_value = datetime.now(UTC)
+    monkeypatch.setattr('usagedesk.compact.datetime', clock)
+    widget, app = window
+    bar, pane = widget.bar, widget.usage
+    assert bar.apply_options(replace(bar.options, surface_mode='mini', taskbar_enabled=True,
+                                     taskbar_style='dock', taskbar_services=('auto',)))
+    bar.refresh()
+    previous = bar.compact.pairs
+    bar.refresh()
+    assert bar.compact.pairs is previous
+    clock.now.return_value += timedelta(minutes=1)
+    bar.refresh()
+    assert bar.compact.pairs is not previous
+    assert 'grokbot' not in bar.compact.strip.buttons
+    pane.sessions['grokbot'].tokens = True
+    bar.refresh()
+    assert 'grokbot' in bar.compact.strip.buttons
+    pane.sessions['grokbot'].tokens = None
+    bar.refresh()
+    assert 'grokbot' not in bar.compact.strip.buttons

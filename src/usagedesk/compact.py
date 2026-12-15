@@ -29,7 +29,6 @@ from .i18n import tr
 from .monitors import choose_screen, keep_on_screen, screen_id
 from .quota_paint import paint_pair, panel, ui_font
 from .quota_view import (
-    SERVICES,
     brief,
     pair_quotas,
     pair_tooltip,
@@ -501,19 +500,17 @@ class CompactSurfaces(QObject):
         return self.ribbons.get(self.bar.options.surface_mode) or next(
             (w for w in self.ribbons.values() if w.isVisible()), None)
 
-    def collect(self):
+    def collect(self, statuses, authenticated):
         pairs = []
         for provider in PROVIDER_NAMES:
             snapshot = self.bar.pane.snapshots.get(provider)
-            session = self.bar.pane.sessions.get(provider)
-            if snapshot is None and getattr(session, 'tokens', None) is None:
+            if snapshot is None and provider not in authenticated:
                 continue
             if self.bar.options.hide_unselected and self.bar.options.mode == 'custom' and not any(
                     key.startswith(provider + '/') for key in self.bar.options.selected):
                 continue
             limits = self.select_limits(snapshot, provider, self.bar.options)
-            status = self.bar.pane.cards[provider][0].text() if provider in self.bar.pane.cards else ''
-            pairs.extend(pair_quotas(provider, snapshot, limits, status))
+            pairs.extend(pair_quotas(provider, snapshot, limits, statuses.get(provider, '')))
         return pairs
 
     def focused_pair(self):
@@ -547,17 +544,22 @@ class CompactSurfaces(QObject):
             icon.addPixmap(pixmap)
         return icon
 
-    def refresh(self):
+    def refresh(self, snapshot_state=None):
         if getattr(self.bar.owner, 'quitting', False):
             return
-        self.pairs = self.collect()
         pane = self.bar.pane
-        statuses = {key: card[0].text() for key, card in pane.cards.items() if key in SERVICES}
-        self.services = service_pairs(pane.snapshots, pane.errors, statuses)
-        signature = (repr(self.pairs), repr(self.services), self.bar.options, int(datetime.now(UTC).timestamp()) // 60,
+        if snapshot_state is None:
+            snapshot_state = repr(pane.snapshots)
+        statuses = {key: card[0].text() for key, card in pane.cards.items()}
+        authenticated = tuple(key for key in PROVIDER_NAMES
+                              if getattr(pane.sessions.get(key), 'tokens', None) is not None)
+        signature = (snapshot_state, tuple(pane.errors.items()), tuple(statuses.items()), authenticated,
+                     self.bar.options, int(datetime.now(UTC).timestamp()) // 60,
                      bool(getattr(self.bar.owner, 'tray', None)))
         if signature == self.last_signature:
             return
+        self.pairs = self.collect(statuses, authenticated)
+        self.services = service_pairs(pane.snapshots, pane.errors, statuses)
         self.last_signature = signature
         mode = self.bar.options.active_modes
         if mode != self.mode:
@@ -588,7 +590,7 @@ class CompactSurfaces(QObject):
             else:
                 self.orbit.refresh()
         if 'taskbar' in mode:
-            self.sync_taskbar()
+            self.sync_taskbar(authenticated)
             if self.taskbar_error and tray:
                 tray.setToolTip(tr('작업 표시줄 버튼을 만들 수 없습니다. 트레이 메뉴에서 표시 방식을 바꿔 주세요.'))
         else:
@@ -664,12 +666,11 @@ class CompactSurfaces(QObject):
         self.last_signature = None
         self.refresh()
 
-    def sync_taskbar(self):
+    def sync_taskbar(self, authenticated):
         by_provider = {}
         selected = self.bar.options.taskbar_services
         for provider, pair in self.services.items():
-            connected = (provider in self.bar.pane.snapshots or
-                         getattr(self.bar.pane.sessions.get(provider), 'tokens', None) is not None)
+            connected = provider in self.bar.pane.snapshots or provider in authenticated
             if provider in selected or ('auto' in selected and connected):
                 by_provider[provider] = [pair]
         if self.bar.options.taskbar_style == 'dock':
