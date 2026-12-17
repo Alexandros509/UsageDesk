@@ -160,20 +160,25 @@ class QuotaChip(QAbstractButton):
         label = painter.fontMetrics().elidedText(self.pair.label, Qt.ElideRight, self.width() - left - 4)
         painter.drawText(QRect(left, 3, self.width()-left, 18), Qt.AlignVCenter, label)
         col = (self.width() - left) // 2
+        column_width = col - 14
+        divider = left + col - 2
+        painter.setPen(border)
+        painter.drawLine(divider, 26, divider, 59)
+        align = Qt.AlignVCenter | Qt.AlignRight
         for i, q in enumerate(quotas):
-            x = left + i*col
+            x = left + i * (col + 12)
             painter.setPen(muted)
             painter.setFont(ui_font(11))
             painter.drawText(QRect(x, 23, 24, 20), Qt.AlignVCenter, ('5h', '7d')[i])
             painter.setPen(fg)
             painter.setFont(ui_font(14, True))
-            painter.drawText(QRect(x+24, 23, col-24, 20), Qt.AlignVCenter,
+            painter.drawText(QRect(x+24, 23, column_width-24, 20), align,
                              percent(self.pair, q, bar.options))
             painter.setPen(muted)
             painter.setFont(ui_font(11))
             reset = reset_countdown(q) if q else tr('한도 미제공')
-            painter.drawText(QRect(x, 44, col-2, 19), Qt.AlignVCenter,
-                             painter.fontMetrics().elidedText(reset, Qt.ElideRight, col-3))
+            painter.drawText(QRect(x, 44, column_width, 19), align,
+                             painter.fontMetrics().elidedText(reset, Qt.ElideRight, column_width))
 
 
 def clear_layout(layout):

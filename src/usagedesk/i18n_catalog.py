@@ -910,7 +910,7 @@ EN.update({
  '트레이 한 칸 · 클릭하여 전체 보기': 'Single tray icon · Click to view all',
  '집중 캡슐만 트레이로 접기': 'Minimize only the focus capsule to the tray',
  '표시 방식': 'Display mode',
- '한도 미제공': 'Limit not provided',
+ '한도 미제공': 'No limit data',
  '안쪽 5h · 바깥 주간': 'Inner 5h · Outer weekly',
 })
 

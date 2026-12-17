@@ -11,7 +11,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from PySide6.QtCore import QRect  # noqa: E402
 from PySide6.QtGui import QFont, QFontDatabase  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 root = Path(__file__).resolve().parents[1]
 output = root / "docs" / "images"
@@ -101,6 +101,29 @@ window.bar.refresh()
 window.bar.show()
 app.processEvents()
 window.bar.grab().save(str(output / ("toolbar-dark" + ("-en" if args.language == "en" else "") + ".png")))
+from usagedesk.compact import QuotaPopup  # noqa: E402
+from usagedesk.taskstrip import UsageTip, usage_width  # noqa: E402
+from usagedesk.thumbnail import preview  # noqa: E402
+
+suffix = "-en" if args.language == "en" else ""
+controller = window.bar.compact
+controller.refresh()
+pair = controller.services["claude"]
+tip_parent = QWidget()
+tip_parent.controller = controller
+tip = UsageTip(tip_parent)
+tip.pair = pair
+tip.setFixedWidth(usage_width(pair))
+tip.grab().save(str(output / f"strip-hover{suffix}.png"))
+preview(pair, controller).save(str(output / f"button-preview{suffix}.png"))
+popup = QuotaPopup(controller)
+popup.refresh()
+popup.show()
+app.processEvents()
+popup.grab().save(str(output / f"quota-popup{suffix}.png"))
+popup.hide()
+popup.deleteLater()
+tip.deleteLater()
 named_options = window.bar.options
 window.bar.options = replace(named_options, provider_names=False)
 window.bar.refresh()
@@ -164,7 +187,7 @@ panel = window.language_page.updates
 window.resize(940, 1080)
 with patch("usagedesk.update_ui.portable.supported", return_value=True):
     panel.manual = True
-    panel.checked(UpdateInfo("0.2.0-beta.6", "", (
+    panel.checked(UpdateInfo("0.2.0-beta.7", "", (
         "Example only · No update is being downloaded.\n• Improved readability in compact views."
         if args.language == "en" else "예시 화면 · 실제 배포 또는 다운로드가 아닙니다.\n• 작은 화면에서 사용량을 읽기 쉽게 개선했습니다."
     )), None)
@@ -287,4 +310,4 @@ window.usage.shutdown()
 window.usage.pool.waitForDone()
 window.bar.hide()
 window.hide()
-print("Rendered 17 README screenshots with isolated synthetic data.")
+print("Rendered 20 README screenshots with isolated synthetic data.")

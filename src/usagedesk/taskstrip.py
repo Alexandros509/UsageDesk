@@ -7,7 +7,7 @@ from .applog import AppLog
 from .formatting import reset_countdown
 from .i18n import tr
 from .monitors import keep_on_screen
-from .quota_paint import countdown_width, paint_heading, paint_pair, ui_font
+from .quota_paint import countdown_width, draw_right, paint_heading, paint_pair, ui_font
 from .quota_view import brief, pair_tooltip
 from .taskbar_layout import Taskbar, plan_taskbar
 from .windows_shell import Shell, read_shell, restore_if_covered, watch_taskbar_activation
@@ -50,9 +50,9 @@ def paint_usage(p, pair, bar):
         p.setPen(QColor('#a4b8d3'))
         p.drawText(14, top, label)
         p.setPen(QColor('#f4f8ff'))
-        p.drawText(50, top, brief(pair, quota, bar.options))
+        draw_right(p, 86, top, brief(pair, quota, bar.options))
         countdown = reset_countdown(quota) if quota else '—'
-        p.drawText(96, top, countdown)
+        draw_right(p, width - 14, top, countdown)
     p.restore()
 
 

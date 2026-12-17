@@ -31,6 +31,11 @@ def ui_font(size, bold=False):
     return font
 
 
+def draw_right(painter, right, baseline, text):
+    """Align values to the same right edge regardless of digit count."""
+    painter.drawText(right - painter.fontMetrics().horizontalAdvance(text), baseline, text)
+
+
 def countdown_width(pair, font):
     metrics = QFontMetrics(font)
     return max((metrics.horizontalAdvance(reset_countdown(q))

@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from .applog import AppLog
 from .formatting import reset_countdown
 from .i18n import tr
-from .quota_paint import countdown_width, paint_heading, paint_pair, ui_font
+from .quota_paint import countdown_width, draw_right, paint_heading, paint_pair, ui_font
 from .quota_view import brief
 
 
@@ -29,10 +29,10 @@ def preview(pair, controller):
             p.setFont(ui_font(13))
             p.drawText(105, y, period)
             if quota:
-                p.drawText(198, y, reset_countdown(quota))
+                draw_right(p, width - 14, y, reset_countdown(quota))
             p.setPen(QColor('#ffffff'))
             p.setFont(ui_font(16, True))
-            p.drawText(136, y, brief(pair, quota, bar.options))
+            draw_right(p, 184, y, brief(pair, quota, bar.options))
         if pair.snapshot is None:
             p.setFont(ui_font(12))
             p.drawText(14, 124, p.fontMetrics().elidedText(pair.status, Qt.ElideRight, width - 28))

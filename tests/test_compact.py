@@ -251,6 +251,64 @@ def test_orbit_placement():
                         assert not any(rect.intersects(other) for other in rects[:i])
 
 
+def test_taskbar_values_share_right_edges(window, monkeypatch):
+    from PySide6.QtGui import QImage, QPainter
+
+    from usagedesk import taskstrip, thumbnail
+
+    widget, _ = window
+    bar = widget.bar
+    bar.compact.refresh()
+    pair = bar.compact.services["claude"]
+    draw = QPainter.drawText
+    edges = {}
+
+    def record(painter, *args):
+        if len(args) == 3 and isinstance(args[0], int):
+            x, _, text = args
+            edges[text] = x + painter.fontMetrics().horizontalAdvance(text)
+        return draw(painter, *args)
+
+    monkeypatch.setattr(QPainter, "drawText", record)
+    for module, right in ((taskstrip, 86), (thumbnail, 184)):
+        edges.clear()
+        monkeypatch.setattr(module, "brief", lambda p, q, o: "9%" if q is pair.five else "100%")
+        monkeypatch.setattr(module, "reset_countdown", lambda q: "1d" if q is pair.five else "12hr 59min")
+        if module is thumbnail:
+            image = thumbnail.preview(pair, bar.compact)
+        else:
+            image = QImage(taskstrip.usage_width(pair), 108, QImage.Format_ARGB32)
+            with QPainter(image) as painter:
+                taskstrip.paint_usage(painter, pair, bar)
+        assert edges["9%"] == edges["100%"] == right
+        assert edges["1d"] == edges["12hr 59min"] == image.width() - 14
+
+
+def test_expanded_quota_columns_align_values_above_countdowns(window, monkeypatch):
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QPainter
+
+    from usagedesk.compact import QuotaChip
+
+    widget, _ = window
+    controller = widget.bar.compact
+    controller.refresh()
+    chip = QuotaChip(controller, controller.services["claude"], expanded=True, parent=widget)
+    chip.resize(278, 68)
+    draw = QPainter.drawText
+    edges = []
+
+    def record(painter, *args):
+        if len(args) == 3 and isinstance(args[0], QRect) and args[1] & Qt.AlignRight:
+            edges.append(args[0].right())
+        return draw(painter, *args)
+
+    monkeypatch.setattr(QPainter, "drawText", record)
+    chip.grab()
+    assert len(edges) == 4
+    assert edges[0] == edges[1] < edges[2] == edges[3]
+
+
 def test_taskbar_preview_width_tracks_reset_text(window, monkeypatch):
     from usagedesk import quota_paint, taskstrip, thumbnail
 
