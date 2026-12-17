@@ -22,6 +22,7 @@ from . import __version__
 from .display_editor import NoWheelComboBox, configure_popup
 from .i18n import appearance, initialize, language, save_language, tr
 from .preferences import DebugSimulationConfig
+from .update_ui import UpdatePanel
 
 
 class LanguagePage(QWidget):
@@ -124,6 +125,9 @@ class LanguagePage(QWidget):
         btn_row.addWidget(self.welcome_btn)
         btn_row.addStretch()
         info_layout.addLayout(btn_row)
+        if hasattr(self.owner, "check_for_updates"):
+            self.updates = UpdatePanel(self)
+            info_layout.addWidget(self.updates)
         layout.addWidget(info_group)
 
         # 4. Reset All Defaults
@@ -153,6 +157,7 @@ class LanguagePage(QWidget):
             layout.addWidget(self._build_debug_group())
 
         layout.addStretch()
+        self.language_scroll = scroll
         scroll.setWidget(content)
         root.addWidget(scroll)
 

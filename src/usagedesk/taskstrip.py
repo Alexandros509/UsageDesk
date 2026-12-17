@@ -7,7 +7,7 @@ from .applog import AppLog
 from .formatting import reset_countdown
 from .i18n import tr
 from .monitors import keep_on_screen
-from .quota_paint import paint_heading, paint_pair, ui_font
+from .quota_paint import countdown_width, paint_heading, paint_pair, ui_font
 from .quota_view import brief, pair_tooltip
 from .taskbar_layout import Taskbar, plan_taskbar
 from .windows_shell import Shell, read_shell, restore_if_covered, watch_taskbar_activation
@@ -28,13 +28,18 @@ def paint_backplate(painter, rect):
     painter.restore()
 
 
+def usage_width(pair):
+    return max(190, 96 + countdown_width(pair, ui_font(13, True)) + 14)
+
+
 def paint_usage(p, pair, bar):
+    width = usage_width(pair)
     p.save()
     p.setRenderHint(QPainter.Antialiasing)
     p.setRenderHint(QPainter.SmoothPixmapTransform)
     p.setPen(QColor('#54cfba'))
     p.setBrush(QColor('#151e2e'))
-    p.drawRoundedRect(QRectF(.5, .5, 219, 107), 12, 12)
+    p.drawRoundedRect(QRectF(.5, .5, width - 1, 107), 12, 12)
     paint_pair(p, QRectF(10, 10, 34, 34), pair, bar, raised=True)
     p.setPen(QColor('#f4f8ff'))
     p.setFont(ui_font(13, True))
@@ -47,7 +52,7 @@ def paint_usage(p, pair, bar):
         p.setPen(QColor('#f4f8ff'))
         p.drawText(50, top, brief(pair, quota, bar.options))
         countdown = reset_countdown(quota) if quota else '—'
-        p.drawText(104, top, p.fontMetrics().elidedText(countdown, Qt.ElideRight, 108))
+        p.drawText(96, top, countdown)
     p.restore()
 
 
@@ -56,7 +61,7 @@ class UsageTip(QWidget):
         super().__init__(strip, Qt.ToolTip | Qt.FramelessWindowHint | Qt.WindowTransparentForInput)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setFixedSize(220, 108)
+        self.setFixedSize(190, 108)
         self.controller = strip.controller
 
     def paintEvent(self, event):
@@ -158,6 +163,7 @@ class TaskStrip(QWidget):
         if button is None or not button.isVisible():
             return
         self.tip.pair = self.controller.services[button.key]
+        self.tip.setFixedSize(usage_width(self.tip.pair), 108)
         self.tip.setAccessibleName(button.toolTip())
         self.tip.update()
         area = self.screen().availableGeometry()

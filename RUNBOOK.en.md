@@ -7,7 +7,7 @@ Run commands in PowerShell at the repository root. Adding or pushing this docume
 
 ## 1. Freeze the release source
 
-- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.4` for the app, pyproject and ZIP, `v0.2.0-beta.4` for the GitHub tag and Python-normalized `0.2.0b4` in uv.lock.
+- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.5` for the app, pyproject and ZIP, `v0.2.0-beta.5` for the GitHub tag and Python-normalized `0.2.0b5` in uv.lock.
 - Increment each prerelease counter through `alpha.N`, `beta.N` and `rc.N`. Drop the suffix for stable releases. During initial development, increment minor for new features and patch for compatible fixes. Document compatibility changes in CHANGELOG.md.
 - Prepare the development environment with `setup.ps1` on Windows 11 x64. Skip this if it is already installed.
 - For application changes, align the version in `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py` and both READMEs. Do not replace an already published version's ZIP with different contents.
@@ -87,6 +87,8 @@ $releaseExe = Join-Path $releaseDir 'UsageDesk\UsageDesk.exe'
 ```powershell
 & .\.venv\Scripts\python.exe scripts/package_release.py
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+& .\scripts\test_updater.ps1
+& .\scripts\sign_update.ps1
 Get-Content (Join-Path $releaseDir 'SHA256SUMS.txt')
 Get-FileHash -Algorithm SHA256 -LiteralPath `
   (Join-Path $releaseDir "UsageDesk-$releaseVersion-windows-x64.zip"), `
@@ -109,6 +111,8 @@ if ($LASTEXITCODE -ne 0) { throw 'GitHub authentication required' }
 gh release create "v$releaseVersion" `
   (Join-Path $releaseDir "UsageDesk-$releaseVersion-windows-x64.zip") `
   (Join-Path $releaseDir "UsageDesk-$releaseVersion-sources.zip") `
+  (Join-Path $releaseDir 'update.json') `
+  (Join-Path $releaseDir 'update.json.sig') `
   (Join-Path $releaseDir 'SHA256SUMS.txt') `
   --repo Alexandros509/UsageDesk --target $releaseCommit `
   --title "UsageDesk $releaseVersion" --draft --prerelease `
@@ -117,7 +121,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Release draft creation failed' }
 ```
 
 Write reviewed Korean and English notes covering changes, installation/update instructions and known limitations.
-Recheck the target commit, version, three attached files, hashes, notices and corresponding sources.
+Recheck the target commit, version, five attached files, hashes, notices and corresponding sources.
 Identify the build as an unsigned beta, then explicitly publish it on GitHub after review.
 Treat documentation pushes and Release publication as separate operations.
 
@@ -131,3 +135,8 @@ Treat documentation pushes and Release publication as separate operations.
    Version 0.1.0a24 adds monitor preference fields to existing display settings. Older versions ignore them. If needed, select **Always use primary monitor** in the new version before rolling back. Authentication, program and hotkey storage formats are unchanged.
    Version 0.1.0a30 adds display mode, resume mode and focused-service settings. Recover by selecting **Classic full bar** or restoring the bar from the tray. Select the classic bar before rolling back to retain the original placement. No authentication migration or irreversible data changes are involved.
 6. Record the version, commit, verification results, hashes and known issues in the Release record. Do not include credentials or personal paths.
+
+
+## In-app update signing
+
+Build with the Windows .NET Framework 4.8 C# compiler. Sign the final archive metadata after packaging on the release account with the non-exportable CNG key `UsageDesk.Release.P256.v1`. Publish update.json and update.json.sig alongside the two archives and checksums. Never sign a modified archive under an existing version. Run the updater integration tests with a disposable key. A lost signing key requires a manual trust bootstrap. Ship a key migration while the old key is available. Authenticode is separate.

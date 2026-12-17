@@ -59,13 +59,11 @@ from .launcher import (
 )
 from .oauth import CONFIGS
 from .preferences import (
-    RELEASES_WEB_URL,
     AppPreferences,
     DebugSimulationConfig,
     LaunchAtLoginManager,
     PreferenceStore,
     UpdateInfo,
-    check_latest_release,
 )
 from .settings_search import SettingsSearch
 from .storage import ConfigError, ConfigStore
@@ -299,10 +297,11 @@ class MainWindow(QMainWindow):
         self.autostart = autostart or LaunchAtLoginManager()
         self.latest_update: UpdateInfo | None = None
         self._simulated_update = False
-        self._update_check_pending = False
         self.entries = []
         self.statuses = {}
         self.launcher = Launcher()
+        self.update_pool = QThreadPool(self)
+        self.update_pool.setMaxThreadCount(1)
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)
         self.pending = set()
@@ -650,6 +649,7 @@ class MainWindow(QMainWindow):
         # Preserve connected accounts and registered programs; reset display, data, alerts, hotkeys.
         try:
             self.prefs = self.settings_service.reset(self.prefs)
+            self.language_page.updates.sync()
         except OSError as exc:
             return str(exc)
         self.usage.set_preferences(self.prefs)
@@ -684,11 +684,9 @@ class MainWindow(QMainWindow):
                 pass
 
     def check_for_updates(self) -> None:
-        if self._update_check_pending:
-            return
-        self._update_check_pending = True
-        self.language_page.set_update_status(tr("최신 버전을 확인하는 중…"))
-        self.submit(("update_check", None), lambda: check_latest_release(__version__))
+        self.open_tab(self.tabs.indexOf(self.language_page))
+        self.language_page.language_scroll.ensureWidgetVisible(self.language_page.updates)
+        self.language_page.updates.check(manual=True)
 
     def editing_hotkeys(self):
         return self.isActiveWindow() and self.tabs.currentIndex() == 2
@@ -824,7 +822,7 @@ class MainWindow(QMainWindow):
             if self.has_unacknowledged_update()
             else tr("업데이트 확인")
         )
-        menu.addAction(update_label, self.check_for_updates)
+        self.update_action = menu.addAction(update_label, self.check_for_updates)
         menu.addSeparator()
         menu.addAction(tr("정보 및 라이선스"), self.show_licenses)
         menu.addAction(tr("종료"), self.quit)
@@ -944,7 +942,8 @@ class MainWindow(QMainWindow):
         worker = Worker(kind, operation)
         self.pending.add(worker)
         worker.signals.done.connect(self.completed)
-        self.pool.start(worker)
+        pool = self.update_pool if kind[0] in ("update_check", "update_download") else self.pool
+        pool.start(worker)
 
     def launch(self, entry):
         if self.store.blocked or self.quitting:
@@ -994,35 +993,10 @@ class MainWindow(QMainWindow):
         if self.quitting:
             return
         if kind == "update_check":
-            self._update_check_pending = False
-            if error or value is None:
-                self.language_page.set_update_status(
-                    tr("현재 최신 버전을 사용 중이거나 공개 릴리즈가 아직 없습니다.")
-                )
-            else:
-                self.latest_update = value
-                self.prefs = replace(self.prefs, acknowledged_version=value.version)
-                try:
-                    self.pref_store.save(self.prefs)
-                except OSError:
-                    pass
-                self.language_page.set_update_status(
-                    tr("새 버전 사용 가능: UsageDesk {p0}", p0=value.version)
-                )
-                if (
-                    QMessageBox.question(
-                        self,
-                        tr("업데이트 확인"),
-                        tr(
-                            "새 버전 UsageDesk {p0}이(가) 있습니다.\nGitHub Releases 페이지를 열까요?",
-                            p0=value.version,
-                        ),
-                    )
-                    == QMessageBox.Yes
-                ):
-                    QDesktopServices.openUrl(QUrl(value.url or RELEASES_WEB_URL))
-            self.bar.refresh()
-            self.render()
+            self.language_page.updates.checked(value, error)
+            return
+        if kind == "update_download":
+            self.language_page.updates.downloaded(value, error)
             return
         if kind == "cpu":
             self.cpu_pending = False
@@ -1168,6 +1142,7 @@ class MainWindow(QMainWindow):
     def quit(self):
         self.hotkeys.close()
         self.quitting = True
+        self.language_page.updates.cancelled.set()
         self.bar.hide()
         self.bar.compact.shutdown()
         self.usage.shutdown()

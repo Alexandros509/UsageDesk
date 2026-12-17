@@ -22,7 +22,7 @@ from .i18n import tr
 from .orbit import Dial, Item, placement
 from .quota_paint import label_color, paint_pair, ui_font
 from .quota_view import brief, display_pairs, service_pairs, snapshot_key
-from .taskstrip import Shell, layout, paint_backplate, paint_usage
+from .taskstrip import Shell, layout, paint_backplate, paint_usage, usage_width
 
 
 def transparent_grab(widget):
@@ -420,7 +420,8 @@ class DisplayPreview(QWidget):
                 p.drawText(x, y, f'{label}   {brief(pair, quota, o)}    {countdown}')
         elif self.peek in self.hits:
             pair = self.controller.services[self.peek]
-            x = max(6, min(width-228, int(self.hits[self.peek].center().x())-110))
+            tip_width = usage_width(pair)
+            x = max(6, min(width-tip_width-8, int(self.hits[self.peek].center().x())-tip_width//2))
             y = max(3, target.top()-119)
             p.translate(x, y)
             paint_usage(p, pair, self.bar)

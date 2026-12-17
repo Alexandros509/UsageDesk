@@ -9,6 +9,8 @@ def check_latest_release(
     current_version: str,
     *,
     client_factory=httpx.Client,
+    channel=None,
+    strict=False,
 ) -> UpdateInfo | None:
     """Find a newer published release; prerelease builds also follow prereleases."""
     current_key = parse_version_key(current_version)
@@ -27,8 +29,15 @@ def check_latest_release(
             # /latest excludes prereleases.
             resp = client.get(RELEASES_API_URL, params={"per_page": 100})
             if resp.status_code != 200:
+                if strict:
+                    resp.raise_for_status()
                 return None
             data = resp.json()
-            return select_release(current_key, data)
+            if strict and not isinstance(data, list):
+                raise ValueError("Unexpected release list")
+            include = None if channel is None else channel == "beta"
+            return select_release(current_key, data, include_prereleases=include)
     except (httpx.HTTPError, OSError, ValueError):
+        if strict:
+            raise
         return None

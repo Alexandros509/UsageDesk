@@ -131,6 +131,7 @@ def main() -> int:
         window.show()
     if (
         not args.smoke_ms
+        and not os.environ.get("USAGEDESK_READY_EVENT")
         and not args.background
         and not window.prefs.onboarding_completed
         and not any(
@@ -139,10 +140,26 @@ def main() -> int:
         )
     ):
         QTimer.singleShot(250, window.open_onboarding)
+    event = os.environ.pop("USAGEDESK_READY_EVENT", "")
+    target = os.environ.pop("USAGEDESK_TARGET_VERSION", "")
+    if event and target == __version__:
+        import win32event
+
+        def confirm_update():
+            if not window.quitting:
+                handle = win32event.OpenEvent(2, False, event)
+                win32event.SetEvent(handle)
+                handle.Close()
+
+        QTimer.singleShot(750, window, confirm_update)
     if args.smoke_ms:
         QTimer.singleShot(args.smoke_ms, window.quit)
+    elif not args.debug_ui:
+        window.language_page.updates.start()
     result = app.exec()
     window.timer.stop()
+    window.language_page.updates.cancelled.set()
+    window.update_pool.waitForDone()
     window.pool.clear()
     window.pool.waitForDone()  # Only waits for local requests, never for launched CMD lifetime.
     window.usage.shutdown()

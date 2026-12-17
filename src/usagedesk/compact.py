@@ -254,6 +254,8 @@ class QuotaContent(QWidget):
 
 
 class QuotaPopup(QWidget):
+    WIDTH = 320
+
     def __init__(self, controller):
         super().__init__(controller.bar.owner, Qt.Popup | Qt.FramelessWindowHint)
         self.controller = controller
@@ -272,7 +274,7 @@ class QuotaPopup(QWidget):
         self.content = QuotaContent(controller)
         self.scroll.setWidget(self.content)
         root.addWidget(self.scroll)
-        self.setFixedWidth(368)
+        self.setFixedWidth(self.WIDTH)
         self.content.setAutoFillBackground(False)
 
     def paintEvent(self, event):
@@ -447,7 +449,7 @@ class ServiceWindow(QWidget):
         self.controller, self.provider = controller, provider
         self.setAttribute(Qt.WA_QuitOnClose, False)
         self.setWindowTitle('UsageDesk · ' + PROVIDER_NAMES[provider])
-        self.resize(380, 230)
+        self.resize(330, 230)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.content = QuotaContent(controller)
@@ -661,7 +663,7 @@ class CompactSurfaces(QObject):
             point = tray.geometry().topLeft() if tray and not tray.geometry().isEmpty() else QCursor.pos()
         screen = QApplication.screenAt(point) or self.bar.target_screen()
         area = screen.availableGeometry()
-        self.popup.setFixedWidth(min(368, max(250, area.width() - 16)))
+        self.popup.setFixedWidth(min(self.popup.WIDTH, max(250, area.width() - 16)))
         self.popup.anchor = point
         self.popup.refresh()
         y = point.y() - self.popup.height() - 6

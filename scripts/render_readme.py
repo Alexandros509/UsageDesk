@@ -152,11 +152,31 @@ window.grab().save(str(output / f"taskbar-settings{suffix}.png"))
 editor.reject()
 
 apply_theme(app, "dark")
-window.resize(850, 600)
+window.resize(940, 960)
 window.language_page.appearance.setCurrentIndex(window.language_page.appearance.findData("dark"))
 window.tabs.setCurrentIndex(3)
 app.processEvents()
 window.grab().save(str(output / ("settings-dark" + ("-en" if args.language == "en" else "") + ".png")))
+# Show the real panel with a synthetic pending update without checking the network.
+from usagedesk.rules.versioning import UpdateInfo  # noqa: E402
+
+panel = window.language_page.updates
+window.resize(940, 1080)
+with patch("usagedesk.update_ui.portable.supported", return_value=True):
+    panel.manual = True
+    panel.checked(UpdateInfo("0.2.0-beta.6", "", (
+        "Example only · No update is being downloaded.\n• Improved readability in compact views."
+        if args.language == "en" else "예시 화면 · 실제 배포 또는 다운로드가 아닙니다.\n• 작은 화면에서 사용량을 읽기 쉽게 개선했습니다."
+    )), None)
+    panel.meter.show()
+    panel.show_progress(18 * 1048576, 32 * 1048576)
+    panel.action.setText("Cancel" if args.language == "en" else "취소")
+    panel.status("Downloading · Example" if args.language == "en" else "다운로드 중 · 예시")
+    app.processEvents()
+    window.grab().save(str(output / f"update-settings{suffix}.png"))
+    panel.clear()
+    panel.manual = False
+    window.language_page.set_update_status("")
 apply_theme(app, "light")
 window.resize(850, 600)
 window.tabs.setCurrentIndex(1)
@@ -267,4 +287,4 @@ window.usage.shutdown()
 window.usage.pool.waitForDone()
 window.bar.hide()
 window.hide()
-print("Rendered 16 README screenshots with isolated synthetic data.")
+print("Rendered 17 README screenshots with isolated synthetic data.")

@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -61,6 +62,10 @@ run(
 
 # Keep the raster-widget application and smoke-test backend, not optional Qt stacks.
 bundle = destination / "UsageDesk"
+compiler = windows / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+subprocess.run([str(compiler), "/nologo", "/target:winexe", "/optimize+",
+                "/reference:System.IO.Compression.dll", f"/out:{bundle / 'UsageDeskUpdater.exe'}",
+                str(root / "packaging" / "UsageDeskUpdater.cs")], check=True)
 qt = bundle / "_internal" / "PySide6"
 plugins = {"qgif.dll", "qico.dll", "qjpeg.dll", "qsvg.dll", "qsvgicon.dll",
            "qwindows.dll", "qoffscreen.dll", "qmodernwindowsstyle.dll",

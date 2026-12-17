@@ -8,13 +8,14 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from .applog import AppLog
 from .formatting import reset_countdown
 from .i18n import tr
-from .quota_paint import paint_heading, paint_pair, ui_font
+from .quota_paint import countdown_width, paint_heading, paint_pair, ui_font
 from .quota_view import brief
 
 
 def preview(pair, controller):
     bar = controller.bar
-    image = QImage(320, 134, QImage.Format_ARGB32_Premultiplied)
+    width = max(280, 198 + countdown_width(pair, ui_font(13)) + 14)
+    image = QImage(width, 134, QImage.Format_ARGB32_Premultiplied)
     image.fill(QColor('#111927'))
     with QPainter(image) as p:
         paint_pair(p, QRectF(15, 29, 76, 76), pair, bar)
@@ -28,13 +29,13 @@ def preview(pair, controller):
             p.setFont(ui_font(13))
             p.drawText(105, y, period)
             if quota:
-                p.drawText(207, y, p.fontMetrics().elidedText(reset_countdown(quota), Qt.ElideRight, 108))
+                p.drawText(198, y, reset_countdown(quota))
             p.setPen(QColor('#ffffff'))
             p.setFont(ui_font(16, True))
             p.drawText(136, y, brief(pair, quota, bar.options))
         if pair.snapshot is None:
             p.setFont(ui_font(12))
-            p.drawText(14, 124, p.fontMetrics().elidedText(pair.status, Qt.ElideRight, 290))
+            p.drawText(14, 124, p.fontMetrics().elidedText(pair.status, Qt.ElideRight, width - 28))
     return image
 
 

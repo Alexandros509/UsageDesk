@@ -6,6 +6,7 @@ see licenses/Usage4Claude-MIT.txt.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from PySide6.QtCore import Qt
@@ -257,7 +258,8 @@ class DataSettingsPage(QWidget):
         self.time_preview.setText(format_clock_time(datetime.now(UTC), fmt, include_date=True))
 
     def save(self) -> None:
-        prefs = AppPreferences(
+        prefs = replace(
+            self.owner.prefs,
             refresh_mode=self.refresh_mode.currentData() or "smart",
             fixed_interval=int(self.fixed_interval.currentData() or 180),
             graph_style=self.graph_style.currentData() or "ring",

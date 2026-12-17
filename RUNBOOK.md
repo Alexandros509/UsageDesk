@@ -7,7 +7,7 @@ Windows x64 포터블 배포를 준비·검증·게시하고 문제가 생겼을
 
 ## 1. 배포할 소스 확정
 
-- a34 이후에는 [SemVer 2.0](https://semver.org/lang/ko/)을 적용합니다. 앱·pyproject·ZIP에는 `0.2.0-beta.4`, GitHub 태그에는 `v0.2.0-beta.4`을 씁니다. uv.lock에는 Python 정규형 `0.2.0b4`이 기록됩니다.
+- a34 이후에는 [SemVer 2.0](https://semver.org/lang/ko/)을 적용합니다. 앱·pyproject·ZIP에는 `0.2.0-beta.5`, GitHub 태그에는 `v0.2.0-beta.5`을 씁니다. uv.lock에는 Python 정규형 `0.2.0b5`이 기록됩니다.
 - 개발 중에는 `alpha.N`, `beta.N`, `rc.N` 순으로 검증하고 정식판에서 접미사를 제거합니다. 같은 단계에서는 번호를 올립니다. 초기 개발 중 새 기능은 부버전, 호환되는 수정은 수버전을 올립니다. 호환성 변경은 CHANGELOG.md에 기록합니다.
 - Windows 11 x64에서 `setup.ps1`로 개발 환경을 준비합니다. 이미 준비했다면 다시 실행할 필요가 없습니다.
 - 기능 변경 시 `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py`, 두 README의 버전을 맞춥니다. 이미 게시한 버전의 ZIP을 다른 내용으로 교체하지 않습니다.
@@ -87,6 +87,8 @@ $releaseExe = Join-Path $releaseDir 'UsageDesk\UsageDesk.exe'
 ```powershell
 & .\.venv\Scripts\python.exe scripts/package_release.py
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+& .\scripts\test_updater.ps1
+& .\scripts\sign_update.ps1
 Get-Content (Join-Path $releaseDir 'SHA256SUMS.txt')
 Get-FileHash -Algorithm SHA256 -LiteralPath `
   (Join-Path $releaseDir "UsageDesk-$releaseVersion-windows-x64.zip"), `
@@ -109,6 +111,8 @@ if ($LASTEXITCODE -ne 0) { throw 'GitHub authentication required' }
 gh release create "v$releaseVersion" `
   (Join-Path $releaseDir "UsageDesk-$releaseVersion-windows-x64.zip") `
   (Join-Path $releaseDir "UsageDesk-$releaseVersion-sources.zip") `
+  (Join-Path $releaseDir 'update.json') `
+  (Join-Path $releaseDir 'update.json.sig') `
   (Join-Path $releaseDir 'SHA256SUMS.txt') `
   --repo Alexandros509/UsageDesk --target $releaseCommit `
   --title "UsageDesk $releaseVersion" --draft --prerelease `
@@ -117,7 +121,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Release draft creation failed' }
 ```
 
 초안에서 변경 사항·설치/업데이트 방법·알려진 제한을 한국어와 영어로 작성합니다.
-대상 커밋, 버전, 첨부 파일 3개, 해시, 고지와 대응 소스를 재확인합니다.
+대상 커밋, 버전, 첨부 파일 5개, 해시, 고지와 대응 소스를 재확인합니다.
 서명하지 않은 베타 배포라는 점을 명시하고, 검토가 끝난 뒤 GitHub에서 명시적으로 게시합니다.
 문서 푸시와 Release 게시를 별개 작업으로 취급합니다.
 
@@ -131,3 +135,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Release draft creation failed' }
    0.1.0a24의 모니터 선택 필드는 기존 표시 설정에 추가됩니다. 구버전은 이 필드를 사용하지 않으며, 필요하면 신버전에서 **항상 주 모니터**로 바꾼 뒤 롤백합니다. 인증·프로그램·단축키 저장 형식은 변경하지 않습니다.
    0.1.0a30의 표시 방식·마지막 표시 방식·집중 서비스 필드도 추가 설정입니다. 문제 발생 시 **기존 전체 바**로 바꾸거나 트레이에서 바를 복원합니다. 구버전으로 되돌리기 전 기존 전체 바로 전환하면 기존 배치를 그대로 사용할 수 있습니다. 인증 데이터 마이그레이션과 되돌릴 수 없는 변경은 없습니다.
 6. 배포 버전·커밋·검증 결과·해시·알려진 문제를 Release 기록에 남깁니다. 인증정보나 개인 경로는 기록하지 않습니다.
+
+
+## 앱 업데이트 서명
+
+Windows .NET Framework 4.8 C# 컴파일러로 빌드합니다. 패키징 후 배포 계정의 내보내기 불가 CNG 키 `UsageDesk.Release.P256.v1`으로 최종 ZIP 정보를 서명합니다. 두 ZIP과 체크섬에 update.json과 update.json.sig를 추가해 게시합니다. 같은 버전에 다른 파일을 다시 서명하지 마세요. 통합 시험에는 임시 키를 사용합니다. 서명키를 잃으면 새 공개키가 들어 있는 버전을 수동으로 설치해야 하므로 PC 교체 전 기존 키로 키 전환 버전을 배포합니다. Authenticode와는 별개입니다.

@@ -251,6 +251,23 @@ def test_orbit_placement():
                         assert not any(rect.intersects(other) for other in rects[:i])
 
 
+def test_taskbar_preview_width_tracks_reset_text(window, monkeypatch):
+    from usagedesk import quota_paint, taskstrip, thumbnail
+
+    widget, _ = window
+    controller = widget.bar.compact
+    pair, = pair_quotas('claude', widget.usage.snapshots['claude'],
+                        [quota('five_hour', 28, 18000), quota('seven_day', 54, 604800)])
+    for module in (quota_paint, taskstrip, thumbnail):
+        monkeypatch.setattr(module, 'reset_countdown', lambda q: '1d')
+    assert taskstrip.usage_width(pair) == 190
+    assert thumbnail.preview(pair, controller).width() == 280
+    for module in (quota_paint, taskstrip, thumbnail):
+        monkeypatch.setattr(module, 'reset_countdown', lambda q: 'Time unavailable')
+    assert taskstrip.usage_width(pair) > 190
+    assert thumbnail.preview(pair, controller).width() > 280
+
+
 def test_orbit_and_taskbar(window):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest

@@ -14,6 +14,10 @@ class AppPreferences:
     time_format: str = "system"  # "system" | "12h" | "24h"
     codex_announcement_enabled: bool = False  # Opt-in third-party feed
     onboarding_completed: bool = False
+    update_startup: bool = True
+    update_daily: bool = True
+    update_download: bool = False
+    update_beta: bool = True
     acknowledged_version: str = ""
 
     def sanitized(self) -> AppPreferences:
@@ -27,6 +31,10 @@ class AppPreferences:
             time_format=self.time_format if self.time_format in ("system", "12h", "24h") else "system",
             codex_announcement_enabled=bool(self.codex_announcement_enabled),
             onboarding_completed=bool(self.onboarding_completed),
+            update_startup=self.update_startup is not False,
+            update_daily=self.update_daily is not False,
+            update_download=self.update_download is True,
+            update_beta=self.update_beta is True,
             acknowledged_version=str(self.acknowledged_version or "")[:40],
         )
 
@@ -41,6 +49,10 @@ class AppPreferences:
             "time_format": clean.time_format,
             "codex_announcement_enabled": clean.codex_announcement_enabled,
             "onboarding_completed": clean.onboarding_completed,
+            "update_startup": clean.update_startup,
+            "update_daily": clean.update_daily,
+            "update_download": clean.update_download,
+            "update_beta": clean.update_beta,
             "acknowledged_version": clean.acknowledged_version,
         }
 
@@ -57,5 +69,9 @@ class AppPreferences:
             time_format=str(data.get("time_format", "system")),
             codex_announcement_enabled=bool(data.get("codex_announcement_enabled", False)),
             onboarding_completed=bool(data.get("onboarding_completed", False)),
+            update_startup=data.get("update_startup", True),
+            update_daily=data.get("update_daily", True),
+            update_download=data.get("update_download", False),
+            update_beta=data.get("update_beta", True),
             acknowledged_version=str(data.get("acknowledged_version", "")),
         ).sanitized()

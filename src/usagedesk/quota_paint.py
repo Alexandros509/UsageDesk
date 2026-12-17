@@ -1,7 +1,7 @@
 from PySide6.QtCore import QRectF
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 
-from .formatting import resolve_limit_color_hex
+from .formatting import reset_countdown, resolve_limit_color_hex
 from .quota_view import value
 from .shapes import paint_double_gauge
 
@@ -29,6 +29,12 @@ def ui_font(size, bold=False):
     font.setPixelSize(size)
     font.setWeight(QFont.DemiBold if bold else QFont.Normal)
     return font
+
+
+def countdown_width(pair, font):
+    metrics = QFontMetrics(font)
+    return max((metrics.horizontalAdvance(reset_countdown(q))
+                for q in (pair.five, pair.week) if q), default=0)
 
 
 def panel(widget, radius):

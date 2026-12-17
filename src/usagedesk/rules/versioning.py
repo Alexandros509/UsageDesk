@@ -47,9 +47,11 @@ class UpdateInfo:
     notes: str = ""
 
 
-def select_release(current_key: tuple, data: object) -> UpdateInfo | None:
+def select_release(current_key: tuple, data: object, *, include_prereleases=None) -> UpdateInfo | None:
     if not isinstance(data, list):
         return None
+    if include_prereleases is None:
+        include_prereleases = not current_key[3]
     newest_key, newest = current_key, None
     for release in data:
         if not isinstance(release, dict) or release.get("draft"):
@@ -58,7 +60,7 @@ def select_release(current_key: tuple, data: object) -> UpdateInfo | None:
         key = parse_version_key(tag)
         if key is None or key <= newest_key:
             continue
-        if current_key[3] and (release.get("prerelease") or not key[3]):
+        if not include_prereleases and (release.get("prerelease") or not key[3]):
             continue
         html_url = str(release.get("html_url") or RELEASES_WEB_URL)
         if not html_url.startswith("https://github.com/"):
