@@ -61,13 +61,21 @@ class DisplayStore:
             if not self.settings.contains(key):
                 return None
             values = selection(key)
-            return tuple(k for k in BAR_MODES if k in values)
+            active = tuple(k for k in BAR_MODES if k in values)
+            return ('capsule',) if not active and 'mini' in values else active
 
         def ribbon_placement(key):
             legacy = not self.settings.contains('enabled_modes') and self.settings.value('surface_mode') == key
             default = choice('placement', ('top', 'bottom'), 'floating') if legacy else 'floating'
             return choice(key+'_placement', ('floating', 'top', 'bottom'), default)
 
+        # Keep retired mini dock coordinates in the INI for older builds.
+        enabled = modes('enabled_modes')
+        surface = choice('surface_mode', BAR_MODES, 'classic')
+        if self.settings.value('surface_mode') == 'mini':
+            if enabled is None:
+                enabled = ('taskbar',) if boolean('taskbar_enabled', 'false') else ('capsule',)
+            surface = next(iter(enabled), 'capsule')
         return DisplayOptions(
             choice("size", ("compact", "standard", "prominent"), "standard"),
             choice("theme", ("translucent", "background", "mono"), "translucent"),
@@ -95,8 +103,9 @@ class DisplayStore:
             _valid_hex(self.settings.value("color_7d"), DEFAULT_ELEMENT_COLORS["7d"]),
             _valid_hex(self.settings.value("color_model"), DEFAULT_ELEMENT_COLORS["model"]),
             _valid_hex(self.settings.value("color_extra"), DEFAULT_ELEMENT_COLORS["extra"]),
-            choice('surface_mode', BAR_MODES, 'classic'),
-            choice('resume_surface', ('classic', 'mini', 'capsule', 'orbit'), 'classic'),
+            surface,
+            choice('resume_surface', ('classic', 'capsule', 'orbit'),
+                   'capsule' if self.settings.value('resume_surface') == 'mini' else 'classic'),
             focus,
             order if sorted(order) == sorted(SERVICES) else tuple(SERVICES),
             saved('orbit_services', tuple(SERVICES)),
@@ -111,8 +120,8 @@ class DisplayStore:
             pixels('dock_gap', (2, 4, 6, 10), 6),
             pixels('dock_margin', (0, 4, 8, 16, 24), 8),
             boolean('dock_shrink', 'false'), boolean('dock_hide'), boolean('dock_fullscreen'),
-            modes('enabled_modes'), modes('resume_modes'),
-            ribbon_placement('mini'), ribbon_placement('capsule'),
+            enabled, modes('resume_modes'),
+            ribbon_placement('capsule'),
         )
 
     def save(self, options):
@@ -124,7 +133,7 @@ class DisplayStore:
             else:
                 self.settings.setValue(key, list(modes))
         for key in (
-            'mini_placement', 'capsule_placement',
+            'capsule_placement',
             "size", "theme", "appearance", "icons", "percentages", "mode", "length",
             "placement", "quota_display", "reset_display", "tray_mode", "hide_unselected",
             "cpu_ai", "cpu_programs", "monitor_mode", "monitor_id", "return_to_monitor",

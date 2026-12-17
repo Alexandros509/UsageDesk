@@ -893,13 +893,13 @@ EN.update({
 })
 
 EN.update({
- 'UsageDesk · 미니 표시': 'UsageDesk · Compact view',
+ 'UsageDesk · 집중 캡슐': 'UsageDesk · Focus capsule',
  'UsageDesk · 클릭하여 사용량 확인': 'UsageDesk · Click to view usage',
  '계정 연결': 'Connect account',
  '기존 전체 바': 'Classic full bar',
  '다음 서비스': 'Next service',
- '미니 도킹바 · 이중 링': 'Mini dock · Double rings',
- '미니바 위치를 저장할 수 없습니다.': 'Could not save the mini bar position.',
+ '집중 캡슐 다시 표시': 'Show focus capsule again',
+ '집중 캡슐 위치를 저장할 수 없습니다.': 'Could not save the focus capsule position.',
  '서비스별 작업 표시줄 버튼': 'Taskbar button per service',
  '연결된 서비스가 없습니다. 사용량 창에서 계정을 연결하세요.': 'No connected services. Connect an account in the usage window.',
  '이중 링: 안쪽 5h · 바깥 주간. 작업 표시줄 모드는 서비스별 창 버튼을 표시합니다.': 'Double rings: inner 5h · outer weekly. Taskbar mode shows one window button per service.',
@@ -908,7 +908,7 @@ EN.update({
  '전체 서비스': 'All services',
  '집중 캡슐 · 선택한 서비스': 'Focus capsule · Selected service',
  '트레이 한 칸 · 클릭하여 전체 보기': 'Single tray icon · Click to view all',
- '트레이 한 칸으로 접기': 'Collapse to one tray icon',
+ '집중 캡슐만 트레이로 접기': 'Minimize only the focus capsule to the tray',
  '표시 방식': 'Display mode',
  '한도 미제공': 'Limit not provided',
  '안쪽 5h · 바깥 주간': 'Inner 5h · Outer weekly',
@@ -986,7 +986,7 @@ EN.update({'한도와 색상': 'Quotas and colors'})
 EN.update({'사용 안 함': 'Off'})
 
 EN.update({
-    '전체 바': 'Full bar', '집중 캡슐': 'Focus capsule', '미니 도킹바': 'Mini dock', '트레이 한 칸': 'Single tray icon',
+    '전체 바': 'Full bar', '집중 캡슐': 'Focus capsule', '트레이 한 칸': 'Single tray icon',
     '사용량·계정': 'Usage & accounts', '일반·업데이트': 'General & updates', '그래프·시간': 'Graphs & time',
     '모양·색상': 'Appearance', '단축키': 'Hotkeys', '기본 표시 방식': 'Default display',
     '기본 표시 방식으로 선택': 'Set as default', '집중할 서비스': 'Focus service',
@@ -994,7 +994,6 @@ EN.update({
     '시계 영역 옆에 모아서 표시': 'Group next to the clock',
     '시계 옆 알림 영역 왼쪽에 표시합니다. Windows가 이 공간을 예약하지는 않습니다.': 'Shown beside the notification area. Windows does not reserve this space.',
     '서비스 한도와 자주 쓰는 프로그램을 한 줄에 표시합니다.': 'Show limits and shortcuts in a single row.',
-    '이중 링과 수치를 작은 도킹바에 모읍니다.': 'Group double rings and values in a compact dock.',
     '한 서비스에 집중하고 화살표로 다른 서비스를 확인합니다.': 'Focus on one service and use the arrow to switch.',
     '알림 영역의 앱 아이콘을 누르면 전체 사용량이 열립니다.': 'Click the tray icon to see all quotas.',
     '버튼 위치에 맞춰 펼침 방향을 바꿉니다.': 'Adapt the expansion to the position of the button.',

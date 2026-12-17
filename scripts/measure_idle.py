@@ -59,6 +59,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("exe", type=Path)
     parser.add_argument("--seconds", type=int, default=20)
-    parser.add_argument("--modes", default="classic, mini, capsule, orbit, tray, taskbar")
+    parser.add_argument("--modes", default="classic, capsule, orbit, tray, taskbar")
     args = parser.parse_args()
     print(json.dumps(measure(args.exe.resolve(strict=True), args.seconds, args.modes)))

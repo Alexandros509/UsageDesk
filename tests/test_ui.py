@@ -324,6 +324,21 @@ def test_display_save_stays_visible_when_content_scrolls(window, app, size):
     assert not editor.display_scroll.isAncestorOf(save)
 
 
+def test_display_repeat_save_only_skips_successful_unchanged_options(window, monkeypatch):
+    from unittest.mock import Mock
+
+    editor = window.display_editor
+    apply = Mock(wraps=window.bar.apply_options)
+    monkeypatch.setattr(window.bar, "apply_options", apply)
+    editor.accept()
+    editor.accept()
+    apply.assert_called_once()
+    editor.dock_shrink.setCurrentIndex(1)
+    editor.accept()
+    assert apply.call_count == 2
+    assert window.bar.store.load().dock_shrink
+
+
 def test_folder_launcher_persists_kind_and_never_runs_file(window, tmp_path, monkeypatch):
     import os
 
@@ -353,16 +368,16 @@ def test_folder_launcher_persists_kind_and_never_runs_file(window, tmp_path, mon
 
 def test_lazy_pages_and_search_preserve_unsaved_mode_choices(window):
     assert window._display_editor is None and window._diagnostics_page is None
-    window.search.query.setText("mini")
+    window.search.query.setText("capsule")
     assert window._display_editor is not None
     ed = window.display_editor
-    ed.mode_checks["mini"].click()
-    assert ed.mode_checks["mini"] in window.search.baselines[4]
+    ed.mode_checks["capsule"].click()
+    assert ed.mode_checks["capsule"] in window.search.baselines[4]
     window.navigate(6)
     assert window._diagnostics_page is not None
     window.navigate(4)
     assert window.display_editor is ed
-    assert set(ed.value().active_modes) == {"classic", "mini"}
+    assert set(ed.value().active_modes) == {"classic", "capsule"}
 
 
 def test_idle_launcher_submits_no_worker_until_tracking(window, monkeypatch):

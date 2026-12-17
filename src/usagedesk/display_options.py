@@ -11,7 +11,7 @@ from .formatting import (
 from .i18n import tr
 from .quota_view import SERVICES
 
-BAR_MODES = ('orbit', 'classic', 'mini', 'capsule', 'tray', 'taskbar')
+BAR_MODES = ('orbit', 'classic', 'capsule', 'tray', 'taskbar')
 
 
 @dataclass(frozen=True)
@@ -62,7 +62,6 @@ class DisplayOptions:
     dock_fullscreen: bool = True
     enabled_modes: tuple[str, ...] | None = None
     resume_modes: tuple[str, ...] | None = None
-    mini_placement: str = 'floating'
     capsule_placement: str = 'floating'
 
     @property

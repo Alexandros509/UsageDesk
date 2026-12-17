@@ -149,7 +149,7 @@ class DisplayDialog(QDialog):
         self.resume_modes = options.resume_modes
         self.ribbon_placements = {}
         self.surface_mode = self.combo(form, tr('표시 방식'), [
-            (tr('기존 전체 바'), 'classic'), (tr('미니 도킹바 · 이중 링'), 'mini'),
+            (tr('기존 전체 바'), 'classic'),
             (tr('트레이 한 칸 · 클릭하여 전체 보기'), 'tray'),
             (tr('집중 캡슐 · 선택한 서비스'), 'capsule'),
             (tr('플로팅 버튼'), 'orbit'),
@@ -200,7 +200,7 @@ class DisplayDialog(QDialog):
         placement_changed()
         def surface_changed():
             mode = self.surface_mode.currentData()
-            visible = mode in ('classic', 'mini', 'capsule', 'orbit')
+            visible = mode in ('classic', 'capsule', 'orbit')
             if visible:
                 self.resume_surface = mode
                 if self.placement.currentData() == 'tray':
@@ -233,14 +233,13 @@ class DisplayDialog(QDialog):
         app.screenRemoved.connect(self.update_monitor_choices)
         app.primaryScreenChanged.connect(self.update_monitor_choices)
         self.update_monitor_choices()
-        for key in ('mini', 'capsule'):
-            combo = self.combo(form, tr('배치'), [
-                (tr('떠 있는 바 · 드래그로 이동'), 'floating'),
-                (tr('위'), 'top'), (tr('아래'), 'bottom')
-            ], getattr(options, key+'_placement'))
-            combo.setAccessibleName((tr('미니 도킹바') if key == 'mini' else tr('집중 캡슐'))+' · '+tr('배치'))
-            form.setRowVisible(combo, False)
-            self.ribbon_placements[key] = combo
+        combo = self.combo(form, tr('배치'), [
+            (tr('떠 있는 바 · 드래그로 이동'), 'floating'),
+            (tr('위'), 'top'), (tr('아래'), 'bottom')
+        ], options.capsule_placement)
+        combo.setAccessibleName(tr('집중 캡슐')+' · '+tr('배치'))
+        form.setRowVisible(combo, False)
+        self.ribbon_placements['capsule'] = combo
         layout.addWidget(group)
         main_form = form
         self.basic = group
@@ -411,7 +410,7 @@ class DisplayDialog(QDialog):
             controls.setRowWrapPolicy(QFormLayout.WrapLongRows)
             return controls
 
-        self.mode_names = {'classic': tr('전체 바'), 'mini': tr('미니 도킹바'),
+        self.mode_names = {'classic': tr('전체 바'),
                            'capsule': tr('집중 캡슐'), 'tray': tr('트레이 한 칸'),
                            'orbit': tr('플로팅 버튼'), 'taskbar': tr('작업 표시줄')}
         modes = section(tr('동시에 표시'))
@@ -546,8 +545,8 @@ class DisplayDialog(QDialog):
                            self.percentages, self.cpu_ai, self.cpu_programs):
                 form.setRowVisible(widget, classic)
             for widget in (self.placement, self.monitor_mode, self.monitor_screen, self.return_to_monitor):
-                main_form.setRowVisible(widget, mode in ('classic', 'mini', 'capsule'))
-            form.setRowVisible(self.provider_names, mode in ('classic', 'mini', 'capsule'))
+                main_form.setRowVisible(widget, mode in ('classic', 'capsule'))
+            form.setRowVisible(self.provider_names, mode in ('classic', 'capsule'))
             limits.setVisible(mode not in ('orbit', 'taskbar'))
             limit_note.setVisible(mode not in ('orbit', 'taskbar'))
             self.tabs.setTabEnabled(2, classic)
@@ -700,7 +699,6 @@ class DisplayDialog(QDialog):
             color_model=self._custom_colors["model"],
             color_extra=self._custom_colors["extra"],
             surface_mode=mode, enabled_modes=enabled, resume_modes=self.resume_modes,
-            mini_placement=self.ribbon_placements['mini'].currentData(),
             capsule_placement=self.ribbon_placements['capsule'].currentData(),
             resume_surface=self.resume_surface,
             resume_taskbar=self.resume_taskbar,
@@ -794,6 +792,7 @@ class DisplayEditor(DisplayDialog):
         self.surface_mode.currentIndexChanged.connect(self.reveal_mode)
         self.surface_mode.currentIndexChanged.connect(lambda: self.basic.layout().setRowVisible(self.taskbar_enabled, False))
         self.baseline = self.value()
+        self._last_saved = None
         self.preview = DisplayPreview(self, owner, BarCanvas, visible_limits)
         self.layout().insertWidget(0, self.preview)
         self.tabs.currentChanged.connect(self.preview.refresh)
@@ -814,7 +813,7 @@ class DisplayEditor(DisplayDialog):
     def arrange_modes(self):
         widths = [c.sizeHint().width() for c in self.mode_checks.values()]
         available = self.width() - self.layout().contentsMargins().left() - self.layout().contentsMargins().right()
-        for columns in (6, 3, 2):
+        for columns in (len(widths), 3, 2):
             needed = sum(max(widths[i::columns]) for i in range(columns)) + 8 * (columns - 1)
             if needed <= available:
                 break
@@ -825,7 +824,7 @@ class DisplayEditor(DisplayDialog):
                 self.mode_grid.addWidget(check, i // columns, i % columns)
 
     def reveal_mode(self):
-        if getattr(self, 'view', '') in ('classic', 'mini', 'capsule', 'tray'):
+        if getattr(self, 'view', '') in ('classic', 'capsule', 'tray'):
             mode = self.surface_mode.currentData()
             index = next(i for i, (key, _) in self.owner.pages.items() if key == mode)
             self.owner.navigate(index)
@@ -837,7 +836,7 @@ class DisplayEditor(DisplayDialog):
 
     def update_activation(self):
         mode = getattr(self, 'view', '')
-        self.mode_count.setText(tr('동시에 표시') + f"  {sum(c.isChecked() for c in self.mode_checks.values())}/6")
+        self.mode_count.setText(tr('동시에 표시') + f"  {sum(c.isChecked() for c in self.mode_checks.values())}/{len(self.mode_checks)}")
         self.mode_bar.setVisible(mode != 'colors')
         if mode not in self.mode_checks:
             self.activate.hide()
@@ -868,12 +867,12 @@ class DisplayEditor(DisplayDialog):
             self.basic.layout().setRowVisible(field, key == 'classic')
         for field in (self.reset_display, self.ring_style, self.icons, self.percentages, self.cpu_ai, self.cpu_programs):
             self.visual.layout().setRowVisible(field, key == 'classic' or key == 'colors' and field == self.ring_style)
-        self.visual.layout().setRowVisible(self.provider_names, key in ('classic', 'mini', 'capsule'))
+        self.visual.layout().setRowVisible(self.provider_names, key in ('classic', 'capsule'))
         self.open_programs.setVisible(key == 'classic')
         self.tabs.setTabEnabled(2, True)
         for section, visible in (
             (self.basic, True),
-            (self.visual, key in ('colors', 'classic', 'mini', 'capsule')),
+            (self.visual, key in ('colors', 'classic', 'capsule')),
             (self.mode_group, False),
             (self.targets, key == 'services'),
             (self.orbit_controls, key == 'orbit'),
@@ -890,14 +889,18 @@ class DisplayEditor(DisplayDialog):
         self.preview.refresh()
 
     def sync_folds(self):
-        show = getattr(self, 'view', 'classic') in ('classic', 'mini', 'capsule', 'tray')
+        show = getattr(self, 'view', 'classic') in ('classic', 'capsule', 'tray')
         self.limit_note.setVisible(show)
         self.limits_box.fold_button.setVisible(show)
         self.limits_box.setVisible(show and self.limits_box.fold_button.isChecked())
 
     def accept(self):
-        if self.owner.bar.apply_options(self.value(), self):
-            self.baseline = self.value()
+        options = self.value()
+        # The first show may resolve a missing monitor ID while applying the draft.
+        unchanged = options == self.baseline and self._last_saved == self.owner.bar.options
+        if unchanged or self.owner.bar.apply_options(options, self):
+            self.baseline = options
+            self._last_saved = self.owner.bar.options
             self.owner.search.capture(4)
             self.owner.statusBar().showMessage(tr("표시 설정을 저장했습니다."))
 

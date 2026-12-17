@@ -83,7 +83,7 @@ def window(tmp_path):
 def test_new_fields_roundtrip_and_old_settings_still_open(tmp_path):
     store = DisplayStore(tmp_path)
     assert store.load().surface_mode == 'classic'
-    options = DisplayOptions(surface_mode='capsule', focus_key='codex:account', resume_surface='mini')
+    options = DisplayOptions(surface_mode='capsule', focus_key='codex:account', resume_surface='orbit')
     store.save(options)
     assert DisplayStore(tmp_path).load() == options
     store.settings.setValue('surface_mode', 'corrupt-mode')
@@ -94,7 +94,7 @@ def test_display_editor_exposes_all_modes_and_preserves_previous_placement(windo
     widget, app = window
     dialog = DisplayDialog(None, DisplayOptions(placement='bottom'), widget.usage.snapshots)
     try:
-        for mode in ('classic', 'mini', 'capsule', 'tray', 'taskbar', 'orbit'):
+        for mode in ('classic', 'capsule', 'tray', 'taskbar', 'orbit'):
             dialog.surface_mode.setCurrentIndex(dialog.surface_mode.findData(mode))
             result = dialog.value()
             assert result.surface_mode == mode and result.placement == 'bottom'
@@ -108,10 +108,10 @@ def test_display_editor_exposes_all_modes_and_preserves_previous_placement(windo
         app.processEvents()
 
 
-def test_mini_collapses_and_restores_without_reserving_the_entire_screen(window):
+def test_capsule_collapses_and_restores_without_reserving_the_entire_screen(window):
     widget, app = window
     bar = widget.bar
-    assert bar.apply_options(replace(bar.options, surface_mode='mini', placement='bottom'))
+    assert bar.apply_options(replace(bar.options, surface_mode='capsule', placement='bottom'))
     app.processEvents()
     ribbon = bar.compact.ribbon
     assert ribbon.isVisible() and not bar.isVisible() and not bar.dock.registered
@@ -123,18 +123,15 @@ def test_mini_collapses_and_restores_without_reserving_the_entire_screen(window)
     assert not ribbon.isVisible() and bar.store.load().surface_mode == 'tray'
     assert not widget.tray.icon().isNull()
     bar.restore_bar()
-    assert bar.options.surface_mode == 'mini' and ribbon.isVisible()
+    assert bar.options.surface_mode == 'capsule' and ribbon.isVisible()
 
 
 def test_capsule_focus_cycles_and_is_saved(window):
     widget, app = window
     bar = widget.bar
-    assert bar.apply_options(replace(bar.options, surface_mode='mini'))
-    app.processEvents()
-    mini_width = bar.compact.ribbon.width()
     assert bar.apply_options(replace(bar.options, surface_mode='capsule'))
     app.processEvents()
-    assert 180 <= bar.compact.ribbon.width() < mini_width
+    assert 180 <= bar.compact.ribbon.width() < 430
     before = bar.compact.focused_pair().key
     next_button = next(button for button in bar.compact.ribbon.findChildren(QPushButton)
                        if button.accessibleName() == '다음 서비스')
@@ -166,7 +163,7 @@ def test_popup_details_and_native_windows_reuse_existing_snapshots(window):
         assert window.isMinimized() and not window.windowIcon().isNull()
         window.close()
         assert window.isMinimized()
-    assert bar.apply_options(replace(bar.options, surface_mode='mini'))
+    assert bar.apply_options(replace(bar.options, surface_mode='capsule'))
     assert not bar.compact.windows
 
 
@@ -370,6 +367,38 @@ def test_strip_survives_minimizing_settings_and_closes_with_controller(window):
     assert not strip.timer.isActive() and not strip.isVisible()
 
 
+def test_strip_activation_checks_once_and_cancels_on_hide(window, monkeypatch):
+    from usagedesk import taskstrip
+
+    widget, app = window
+    calls = []
+    monkeypatch.setattr(taskstrip, "restore_if_covered", calls.append)
+    bar = widget.bar
+    assert bar.apply_options(replace(bar.options, enabled_modes=("taskbar",),
+                                     taskbar_style="dock", taskbar_services=("codex",),
+                                     dock_hide=False, dock_fullscreen=False))
+    strip = bar.compact.strip
+    app.processEvents()
+    calls.clear()
+    strip.timer.stop()
+    strip.raised = False
+    strip.activation.start()
+    strip.activation.start()
+    app.processEvents()
+    assert calls == [int(strip.winId())]
+    strip.raised = True
+    strip.check_coverage()
+    strip.raised = False
+    if strip.stop_watching:
+        strip.stop_watching()
+    strip.stop_watching = lambda: calls.append("unhook")
+    strip.activation.start()
+    strip.hide()
+    app.processEvents()
+    assert calls == [int(strip.winId()), "unhook"]
+    assert not strip.activation.isActive() and strip.stop_watching is None
+
+
 def test_strip_reclaims_z_order_only_from_explorer(monkeypatch):
     import win32con
     import win32gui
@@ -427,7 +456,7 @@ def test_live_preview_does_not_change_active_surface(window):
     app.processEvents()
     editor = widget.display_editor
     original = widget.bar.options
-    for mode in ('mini', 'capsule', 'tray', 'classic', 'orbit', 'taskbar'):
+    for mode in ('capsule', 'tray', 'classic', 'orbit', 'taskbar'):
         editor.surface_mode.setCurrentIndex(editor.surface_mode.findData(mode))
         app.processEvents()
         assert editor.preview.image.pixmap().width() > 100
@@ -470,14 +499,16 @@ def test_studio_sidebar_all_pages_and_scenarios(window):
     widget.show()
     widget.resize(1000, 800)
     before = widget.bar.options
-    assert len(widget.pages) == 15
+    assert len(widget.pages) == 14
+    assert "mini" not in widget.display_editor.mode_checks
+    assert widget.display_editor.surface_mode.findData("mini") == -1
     for i, (_, label) in widget.pages.items():
         widget._nav_sections[i].setChecked(True)
         widget._nav_buttons[i].click()
         app.processEvents()
         assert widget._page_title.text() == label and widget._nav_buttons[i].isChecked()
         assert widget.bar.options == before
-        if i in (4, 7, 8, 9, 10, 11, 12, 13):
+        if i in (4, 8, 9, 10, 11, 12, 13):
             assert widget.display_editor.preview.isVisible()
         if i == 14:
             assert widget.data_page.graph_style.isVisible()
@@ -625,25 +656,25 @@ def test_multi_selection_is_visible_on_every_surface_and_survives_navigation(win
     widget.show()
     widget.navigate(4)
     ed = widget.display_editor
-    for index, key in ((7, "mini"), (8, "capsule"), (9, "tray"), (10, "orbit"), (11, "taskbar")):
+    for index, key in ((8, "capsule"), (9, "tray"), (10, "orbit"), (11, "taskbar")):
         widget.navigate(index)
         app.processEvents()
         assert all(c.isVisible() and c.isEnabled() for c in ed.mode_checks.values())
         ed.mode_checks[key].click()
         assert ed.mode_checks["classic"].isChecked()
         assert key in ed.value().active_modes
-    assert "6/6" in ed.mode_count.text()
+    assert "5/5" in ed.mode_count.text()
     ed.activate.click()
-    assert len(ed.value().active_modes) == 6
+    assert len(ed.value().active_modes) == 5
     ed.mode_checks["taskbar"].click()
     assert not ed.enable_strip.isChecked()
     ed.enable_strip.click()
-    assert len(ed.value().active_modes) == 6
+    assert len(ed.value().active_modes) == 5
     ed.validate()
-    assert len(widget.bar.store.load().active_modes) == 6
+    assert len(widget.bar.store.load().active_modes) == 5
 
 
-def test_six_modes_independent_and_restore(window):
+def test_five_modes_independent_and_restore(window):
     from usagedesk.display_options import BAR_MODES
 
     widget, app = window
@@ -660,8 +691,18 @@ def test_six_modes_independent_and_restore(window):
     c = bar.compact
     assert bar.store.load().active_modes == BAR_MODES
     assert bar.isVisible() and c.orbit.isVisible() and c.strip.isVisible()
-    assert all(c.ribbons[k].isVisible() for k in ('mini', 'capsule'))
-    assert not c.ribbons['mini'].geometry().intersects(c.ribbons['capsule'].geometry())
+    assert set(c.ribbons) == {'capsule'} and c.ribbons['capsule'].isVisible()
+    fold = next(b for b in c.ribbon.findChildren(QPushButton) if b.symbol == 'tray')
+    fold.click()
+    bar.show_bar()
+    assert not c.ribbons['capsule'].isVisible()
+    assert bar.isVisible() and c.orbit.isVisible() and c.strip.isVisible()
+    assert bar.store.load().active_modes == BAR_MODES
+    widget.tray_menu.aboutToShow.emit()
+    restore = next(a for a in widget.tray_menu.actions() if a.text() == '집중 캡슐 다시 표시')
+    assert restore.isVisible()
+    restore.trigger()
+    assert c.ribbon.isVisible() and bar.isVisible() and c.orbit.isVisible() and c.strip.isVisible()
     bar.tray_only()
     assert bar.options.active_modes == ('tray',)
     assert not bar.display_visible()
@@ -676,11 +717,11 @@ def test_six_modes_independent_and_restore(window):
         assert key not in bar.store.load().active_modes
     assert bar.store.load().active_modes == ()
     assert not bar.display_visible()
-    widget.navigate(7)
+    widget.navigate(8)
     ed.current_check.click()
     ed.validate()
-    assert bar.store.load().active_modes == ('mini',)
-    assert c.ribbons['mini'].isVisible() and not c.ribbons['capsule'].isVisible()
+    assert bar.store.load().active_modes == ('capsule',)
+    assert c.ribbons['capsule'].isVisible()
 
 
 def test_saved_ribbons_have_independent_positions(window):
@@ -688,7 +729,7 @@ def test_saved_ribbons_have_independent_positions(window):
 
     widget, app = window
     bar = widget.bar
-    options = replace(bar.options, enabled_modes=('classic', 'mini', 'capsule', 'orbit'))
+    options = replace(bar.options, enabled_modes=('classic', 'capsule', 'orbit'))
     assert bar.apply_options(options)
     app.processEvents()
     before = bar.store.position()
@@ -702,7 +743,7 @@ def test_saved_ribbons_have_independent_positions(window):
     assert bar.apply_options(replace(options, enabled_modes=()))
     assert bar.apply_options(options)
     app.processEvents()
-    assert points['mini'] != points['capsule']
+    assert set(points) == {'capsule'}
     for key, ribbon in bar.compact.ribbons.items():
         assert ribbon.pos() == points[key]
         assert DisplayStore(widget.store.directory).ribbon_position(key) == points[key]
@@ -716,17 +757,23 @@ def test_legacy_ribbon_location_migration(tmp_path):
     store.settings.setValue('taskbar_enabled', True)
     store.save_position(QPoint(32, 55))
     old = store.load()
-    assert old.active_modes == ('mini', 'taskbar')
-    store.save(replace(old, enabled_modes=('mini', 'capsule', 'taskbar')))
+    assert old.active_modes == ('taskbar',)
+    store.save(replace(old, enabled_modes=('capsule', 'taskbar')))
     store.save_position(QPoint(70, 80))
     assert store.ribbon_position('mini') == QPoint(32, 55)
     assert store.ribbon_position('capsule') is None
+    store.settings.setValue('enabled_modes', ['mini'])
+    store.settings.setValue('surface_mode', 'mini')
+    assert store.load().active_modes == ('capsule',)
+    store.settings.setValue('enabled_modes', ['mini', 'orbit', 'classic'])
+    assert store.load().active_modes == ('orbit', 'classic')
+    assert store.load().surface_mode == 'orbit'
 
 
 def test_default_button_keeps_other_modes_and_preview_updates(window):
     widget, app = window
     widget.show()
-    widget.navigate(7)
+    widget.navigate(8)
     ed = widget.display_editor
     ed.current_check.click()
     widget.navigate(10)
@@ -734,11 +781,11 @@ def test_default_button_keeps_other_modes_and_preview_updates(window):
     widget.navigate(11)
     ed.activate.click()
     assert ed.value().surface_mode == 'taskbar'
-    assert set(ed.value().active_modes) == {'classic', 'mini', 'orbit', 'taskbar'}
+    assert set(ed.value().active_modes) == {'classic', 'capsule', 'orbit', 'taskbar'}
     widget.navigate(12)
     app.processEvents()
     height = ed.preview.image.height()
-    ed.mode_checks['mini'].click()
+    ed.mode_checks['capsule'].click()
     assert ed.preview.image.height() < height
     assert widget.bar.options.active_modes == ('classic',)
     ed.validate()
@@ -776,7 +823,7 @@ def test_unchanged_refresh_reuses_pairs_until_connection_changes(window, monkeyp
     monkeypatch.setattr('usagedesk.compact.datetime', clock)
     widget, app = window
     bar, pane = widget.bar, widget.usage
-    assert bar.apply_options(replace(bar.options, surface_mode='mini', taskbar_enabled=True,
+    assert bar.apply_options(replace(bar.options, surface_mode='capsule', taskbar_enabled=True,
                                      taskbar_style='dock', taskbar_services=('auto',)))
     bar.refresh()
     previous = bar.compact.pairs
@@ -851,7 +898,7 @@ def test_missing_five_hour_value_stays_unknown_during_weekly_exhaustion():
     assert effective_usage(five, 'claude', snap) == (None, None, False)
 
 
-def test_all_six_mode_subsets_round_trip(tmp_path):
+def test_all_five_mode_subsets_round_trip(tmp_path):
     from usagedesk.display_options import BAR_MODES
 
     store = DisplayStore(tmp_path)

@@ -387,7 +387,7 @@ class MainWindow(QMainWindow):
             0: ('usage', tr('사용량·계정')), 1: ('programs', tr('내 프로그램')),
             2: ('hotkeys', tr('단축키')), 3: ('general', tr('일반·업데이트')),
             4: ('classic', tr('전체 바')), 5: ('data', tr('데이터·알림')),
-            6: ('diagnostics', tr('연결 진단')), 7: ('mini', tr('미니 도킹바')),
+            6: ('diagnostics', tr('연결 진단')),
             8: ('capsule', tr('집중 캡슐')), 9: ('tray', tr('트레이 한 칸')),
             10: ('orbit', tr('플로팅 버튼')), 11: ('taskbar', tr('작업 표시줄')),
             12: ('services', tr('서비스 배치')), 13: ('colors', tr('모양·색상')),
@@ -425,7 +425,7 @@ class MainWindow(QMainWindow):
             sec.toggled.connect(expand)
             expand(False)
         section(tr('사용량 관리'), (0, 14, 5, 6))
-        section(tr('화면과 실행'), (4, 7, 8, 9, 10, 11, 12, 13, 1))
+        section(tr('화면과 실행'), (4, 8, 9, 10, 11, 12, 13, 1))
         section(tr('환경 설정'), (2, 3))
         side_layout.addStretch()
 
@@ -797,6 +797,9 @@ class MainWindow(QMainWindow):
                 )
 
         menu.addSeparator()
+        restore = menu.addAction(tr("집중 캡슐 다시 표시"), self.bar.compact.restore_capsule)
+        restore.setVisible(self.bar.compact.capsule_folded)
+        menu.aboutToShow.connect(lambda: restore.setVisible(self.bar.compact.capsule_folded))
         menu.addAction(tr("사용량 바 표시"), self.bar.restore_bar)
         menu.addAction(tr("트레이 전용으로 숨기기"), self.bar.tray_only)
         monitors = menu.addMenu(tr("모니터로 이동"))
@@ -1070,12 +1073,12 @@ class MainWindow(QMainWindow):
             old.deleteLater()
         self._display_editor = DisplayEditor(self)
         self.display_layout.addWidget(self.display_editor)
-        self.display_editor.go(self.pages[self.studio_page][0] if self.studio_page in (4,7,8,9,10,11,12,13) else 'classic')
+        self.display_editor.go(self.pages[self.studio_page][0] if self.studio_page in (4,8,9,10,11,12,13) else 'classic')
         if hasattr(self, "search"):
             self.search.capture(4)
 
     def navigate(self, index):
-        page = 4 if 7 <= index <= 13 else 5 if index == 14 else index
+        page = 4 if 8 <= index <= 13 else 5 if index == 14 else index
         self.tabs.setCurrentIndex(page)
         self._sync_nav_header(index)
         if page == 4:
@@ -1086,7 +1089,7 @@ class MainWindow(QMainWindow):
     def _sync_nav_header(self, index: int) -> None:
         self.studio_page = index
         self.crumb.setText(self._nav_sections[index].accessibleName() + '   /   ' +
-                           (tr('바 표시') if index in (4, 7, 8, 9, 10, 11, 12, 13) else tr('설정')))
+                           (tr('바 표시') if index in (4, 8, 9, 10, 11, 12, 13) else tr('설정')))
         if index in self._nav_sections:
             self._nav_sections[index].setChecked(True)
         btn = self._nav_buttons.get(index)
@@ -1095,7 +1098,6 @@ class MainWindow(QMainWindow):
         title, subtitle = self._page_meta.get(index, ("UsageDesk", ""))
         subtitle = {
             4: tr('서비스 한도와 자주 쓰는 프로그램을 한 줄에 표시합니다.'),
-            7: tr('이중 링과 수치를 작은 도킹바에 모읍니다.'),
             8: tr('한 서비스에 집중하고 화살표로 다른 서비스를 확인합니다.'),
             9: tr('알림 영역의 앱 아이콘을 누르면 전체 사용량이 열립니다.'),
             10: tr('버튼 위치에 맞춰 펼침 방향을 바꿉니다.'),
@@ -1135,6 +1137,9 @@ class MainWindow(QMainWindow):
 
     def tray_activated(self, reason):
         if reason == QSystemTrayIcon.Trigger:
+            if self.bar.compact.capsule_folded:
+                self.bar.compact.restore_capsule()
+                return
             if 'tray' in self.bar.options.active_modes or 'classic' not in self.bar.options.active_modes:
                 self.bar.compact.show_popup()
             else:

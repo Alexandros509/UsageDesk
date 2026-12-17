@@ -10,7 +10,7 @@ from .monitors import keep_on_screen
 from .quota_paint import paint_pair, ui_font
 from .quota_view import brief, pair_tooltip
 from .taskbar_layout import Taskbar, plan_taskbar
-from .windows_shell import Shell, read_shell, restore_if_covered
+from .windows_shell import Shell, read_shell, restore_if_covered, watch_taskbar_activation
 
 
 def layout(screen, shell, count, options):
@@ -119,6 +119,9 @@ class TaskStrip(QWidget):
         self.buttons = {}
         self.timer = QTimer(self, interval=750)
         self.timer.timeout.connect(self.place)
+        self.activation = QTimer(self, singleShot=True, interval=0)
+        self.activation.timeout.connect(self.check_coverage)
+        self.stop_watching = None
         self.failed = False
 
     def sync(self, keys):
@@ -166,9 +169,30 @@ class TaskStrip(QWidget):
         self.tip.move(keep_on_screen(rect, area))
         self.tip.show()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if QApplication.platformName() == 'windows' and not self.stop_watching:
+            try:
+                self.stop_watching = watch_taskbar_activation(self.activation.start)
+            except OSError:
+                AppLog.warning('Display', 'Taskbar activation unavailable, using periodic checks')
+
     def hideEvent(self, event):
+        if self.stop_watching:
+            self.stop_watching()
+            self.stop_watching = None
+        self.activation.stop()
         self.dismiss()
         super().hideEvent(event)
+
+    def check_coverage(self):
+        if self.raised or not self.isVisible() or QApplication.activePopupWidget():
+            return
+        try:
+            restore_if_covered(int(self.winId()))
+        except OSError:
+            # Explorer can restart between the geometry probe and the hit test.
+            return
 
     def paintEvent(self, event):
         if self.raised:
@@ -216,9 +240,5 @@ class TaskStrip(QWidget):
         if QApplication.platformName() == 'windows' and not QApplication.activePopupWidget():
             if moved:
                 self.raise_()
-            elif not self.raised:
-                try:
-                    restore_if_covered(int(self.winId()))
-                except OSError:
-                    # Explorer can restart between the geometry probe and the hit test.
-                    return
+            else:
+                self.check_coverage()

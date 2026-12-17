@@ -51,13 +51,13 @@ def main():
     window.usage.snapshots['antigravity'] = Snapshot(now, limits, quota_groups=pools)
     window.usage.cards['antigravity'][0].setText('Example data')
     try:
-        for mode in ('mini', 'capsule', 'tray', 'taskbar', 'orbit'):
+        for mode in ('capsule', 'tray', 'taskbar', 'orbit'):
             for card in window.usage.cards.values():
                 card[0].setText('Example data')
             window.bar.apply_options(replace(window.bar.options, surface_mode=mode,
                 tray_mode=mode == 'tray', appearance='dark', quota_display='remaining', placement='bottom'))
             app.processEvents()
-            if mode in ('mini', 'capsule'):
+            if mode == 'capsule':
                 window.bar.compact.ribbon.grab().save(str(output / f'{mode}.png'))
             elif mode == 'orbit':
                 from PySide6.QtCore import Qt

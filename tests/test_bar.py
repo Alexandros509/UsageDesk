@@ -586,6 +586,30 @@ def test_dock_edge_and_preference(bar, placement):
     assert widget.y() == (area.bottom() - widget.height() + 1 if placement == "bottom" else area.top())
 
 
+@pytest.mark.parametrize("edge", ["top", "bottom"])
+def test_taskbar_save_keeps_docked_workspace(bar, monkeypatch, edge):
+    from unittest.mock import Mock
+
+    widget, _, _, app = bar
+    options = replace(widget.options, placement=edge, taskbar_style="dock",
+                      enabled_modes=("classic", "taskbar"))
+    assert widget.apply_options(options)
+    app.processEvents()
+    remove = Mock(wraps=widget.dock.remove)
+    update = Mock(wraps=widget.dock.update)
+    refresh = Mock(wraps=widget.compact.refresh)
+    monkeypatch.setattr(widget.dock, 'remove', remove)
+    monkeypatch.setattr(widget.dock, 'update', update)
+    monkeypatch.setattr(widget.compact, 'refresh', refresh)
+    assert widget.apply_options(replace(widget.options, dock_size=24))
+    assert widget.store.load().dock_size == 24
+    remove.assert_not_called()
+    update.assert_called_once()
+    refresh.assert_called_once()
+    assert widget.apply_options(replace(widget.options, placement="floating"))
+    remove.assert_called_once()
+
+
 class FakeScreen:
     def __init__(self, area, scale):
         self.area, self.scale = area, scale

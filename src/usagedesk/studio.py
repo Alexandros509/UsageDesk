@@ -46,9 +46,6 @@ def nav_icon(key):
             if key == 'taskbar':
                 p.drawLine(2, 11, 16, 11)
                 p.drawLine(7, 11, 7, 15)
-            elif key == 'mini':
-                p.drawLine(6, 3, 6, 15)
-                p.drawLine(12, 3, 12, 15)
             else:
                 p.drawLine(2, 7, 16, 7)
     return QIcon(image)

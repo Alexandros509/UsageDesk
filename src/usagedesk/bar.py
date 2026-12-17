@@ -225,10 +225,11 @@ class UsageBar(BarCanvas):
         self._signature = None
         self.refresh()
 
-    def refresh(self, *_):
+    def refresh(self, *_, refresh_compact=True):
         # Snapshot lists can change in place. Compare their contents once per tick.
         snapshot_state = snapshot_key(self.pane.snapshots)
-        self.compact.refresh(snapshot_state)
+        if refresh_compact:
+            self.compact.refresh(snapshot_state)
         if 'classic' not in self.options.active_modes:
             return
         # Keep pointer targets stable on the one-second controller tick.
@@ -326,7 +327,7 @@ class UsageBar(BarCanvas):
                           enabled_modes=None, resume_modes=self.options.enabled_modes,
                           taskbar_enabled=False, resume_taskbar=self.options.taskbar_enabled,
                           resume_surface=self.options.surface_mode
-                          if self.options.surface_mode in ('classic', 'mini', 'capsule', 'orbit')
+                          if self.options.surface_mode in ('classic', 'capsule', 'orbit')
                           else self.options.resume_surface)
         try:
             if self.isVisible():
@@ -431,21 +432,27 @@ class UsageBar(BarCanvas):
         except OSError:
             QMessageBox.warning(dialog, tr('저장 실패'), tr('표시 설정을 저장할 수 없습니다.'))
             return False
-        self.dock.remove()
+        # Releasing a live AppBar resizes other maximized windows twice.
+        keep_edge = ('classic' in options.active_modes and self.isVisible()
+                     and options.placement in ('top', 'bottom')
+                     and options.placement == self.options.placement)
+        if not keep_edge:
+            self.dock.remove()
+            self._active_monitor_id = None
         self.options = options
-        self._active_monitor_id = None
         if 'classic' not in options.active_modes:
             self.hide()
             self.compact.show()
             return True
         target = self.target_screen()
-        if target is not None and not options.tray_mode:
+        if target is not None and not options.tray_mode and self._active_monitor_id != screen_id(target):
+            if keep_edge:
+                self.dock.remove()
             self.place_on_screen(target)
-        self.refresh()
+        # show_bar also refreshes the compact surfaces and updates the AppBar.
+        self.refresh(refresh_compact=False)
         self.show_bar()
-        if self.options.placement in ("top", "bottom"):
-            self.dock.update()
-        else:
+        if self.options.placement not in ("top", "bottom"):
             position = self.store.position()
             if position is not None:
                 self.move(position)

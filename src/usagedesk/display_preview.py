@@ -185,7 +185,7 @@ class DisplayPreview(QWidget):
         self.controller.services = service_pairs(pane.snapshots, pane.errors, {})
         mode = {1: 'orbit', 2: 'classic', 3: 'taskbar'}.get(editor.tabs.currentIndex(), o.surface_mode)
         view = getattr(editor, 'view', '')
-        if editor.tabs.currentIndex() == 0 and view in ('classic', 'mini', 'capsule', 'tray'):
+        if editor.tabs.currentIndex() == 0 and view in ('classic', 'capsule', 'tray'):
             mode = view
         overview = view == 'services'
         visible = set(o.active_modes) if overview else {mode}
@@ -215,15 +215,13 @@ class DisplayPreview(QWidget):
         self.editor.style_box.updateGeometry()
         self.rows = []
         pairs = []
-        if visible.intersection(('mini', 'capsule', 'tray')):
+        if visible.intersection(('capsule', 'tray')):
             connected = tuple(k for k, session in pane.sessions.items() if session.tokens is not None)
             pairs = display_pairs(pane.snapshots, o, self.select, {}, connected)
         if 'classic' in visible:
             bar.ensurePolished()
             bar.rebuild({})
             self.rows = wrap_items(bar.items, width) if bar.width() > width else [bar.items]
-        slots = max(1, (width-112)//126)
-        ribbons = [pairs[i:i+slots] for i in range(0, len(pairs), slots)] or [[]]
         focus = [next((q for q in pairs if q.key == o.focus_key), pairs[0])] if pairs else []
         # Reserve the footer, a scrollable settings row and any preview controls.
         available = max(44, editor.height()-214
@@ -233,8 +231,6 @@ class DisplayPreview(QWidget):
         height = (bar.height()+7)*len(self.rows)
         if 'orbit' in visible:
             height += self.orbit_height
-        if 'mini' in visible:
-            height += 54*len(ribbons)
         if 'capsule' in visible:
             height += 54
         if 'tray' in visible and not tasks:
@@ -276,13 +272,8 @@ class DisplayPreview(QWidget):
                     p.translate(0, bar.height()+7)
                 bar.items, bar.program_separator, original_width = original
                 bar.setFixedWidth(original_width)
-            for key, lines in (('mini', ribbons), ('capsule', [focus])):
-                if key in visible:
-                    for i, line in enumerate(lines):
-                        p.save()
-                        self.draw_ribbon(p, line, width, i == len(lines)-1, key)
-                        p.restore()
-                        p.translate(0, 54)
+            if 'capsule' in visible:
+                self.draw_capsule(p, focus, width)
             if not visible:
                 p.drawText(QRect(0, 0, width, height), Qt.AlignCenter, tr('사용 안 함'))
             p.restore()
@@ -308,28 +299,34 @@ class DisplayPreview(QWidget):
             scroll = self.scroll.verticalScrollBar()
             scroll.setValue(scroll.maximum())
 
-    def draw_ribbon(self, p, pairs, width, last, mode):
-        x = 14
+    def draw_capsule(self, p, focus, width):
+        chip = QuotaChip(self.controller, focus[0], parent=self) if focus else None
+        content = chip.width() if chip else 100
+        total = content + 128
+        p.save()
+        scale = min(1, (width-1)/total)
+        p.translate(0, (54-46*scale)/2)
+        p.scale(scale, scale)
         p.setBrush(self.bar.colors()[1])
         p.setPen(self.bar.colors()[2])
-        p.drawRoundedRect(0, 4, min(width-1, 116+126*len(pairs)), 46, 12, 12)
-        for pair in pairs:
-            chip = QuotaChip(self.controller, pair, parent=self)
+        p.drawRoundedRect(0, 0, total, 46, 20, 20)
+        if chip:
             chip.hide()
-            chip.resize(126, 38)
-            p.drawPixmap(x, 8, transparent_grab(chip))
+            chip.resize(content, 40)
+            p.drawPixmap(20, 3, transparent_grab(chip))
             chip.deleteLater()
-            x += 126
-        if not last:
-            return
-        symbols = ('next' if mode == 'capsule' else 'grid', 'tray', 'settings')
-        for symbol in symbols:
+        else:
+            p.setPen(self.bar.colors()[0])
+            p.drawText(QRect(20, 3, content, 40), Qt.AlignCenter, tr('계정 연결'))
+        x = content + 30
+        for symbol in ('next', 'tray', 'settings'):
             button = ToolButton(self.controller, symbol, '', self.refresh)
             button.setParent(self)
             button.hide()
-            p.drawPixmap(x, 12, transparent_grab(button))
+            p.drawPixmap(x, 8, transparent_grab(button))
             button.deleteLater()
             x += 30
+        p.restore()
 
     def draw_orbit(self, p, width):
         o = self.bar.options

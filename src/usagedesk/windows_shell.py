@@ -15,6 +15,49 @@ class Shell:
     fullscreen: bool = False
 
 
+def watch_taskbar_activation(notify):
+    """Listen for Explorer activation on the GUI thread. Polling covers Explorer restarts."""
+    import ctypes
+    from ctypes import wintypes
+
+    import pywintypes
+    import win32gui
+    import win32process
+
+    taskbar = win32gui.FindWindow("Shell_TrayWnd", None)
+    if not taskbar:
+        return None
+    try:
+        _, pid = win32process.GetWindowThreadProcessId(taskbar)
+    except pywintypes.error as exc:
+        raise OSError("Explorer restarted during registration") from exc
+    if not pid:
+        return None
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    callback_type = ctypes.WINFUNCTYPE(None, wintypes.HANDLE, wintypes.DWORD, wintypes.HWND,
+                                     wintypes.LONG, wintypes.LONG, wintypes.DWORD, wintypes.DWORD)
+    user.SetWinEventHook.argtypes = (wintypes.DWORD, wintypes.DWORD, wintypes.HMODULE,
+                                     callback_type, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD)
+    user.SetWinEventHook.restype = wintypes.HANDLE
+    user.UnhookWinEvent.argtypes = (wintypes.HANDLE,)
+
+    @callback_type
+    def foreground(_hook, _event, hwnd, *_):
+        if hwnd:
+            notify()
+
+    # EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT. No code runs in Explorer.
+    handle = user.SetWinEventHook(3, 3, None, foreground, pid, 0, 0)
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    def stop(_callback=foreground):
+        # Keep the ctypes callback alive until the hook is removed.
+        user.UnhookWinEvent(handle)
+
+    return stop
+
+
 def restore_if_covered(hwnd: int) -> None:
     """Restore the strip only when Explorer covers it, without stealing focus."""
     import pywintypes

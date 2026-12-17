@@ -92,7 +92,7 @@ class QuotaChip(QAbstractButton):
             self.setMinimumWidth(200)
             self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         else:
-            self.setFixedWidth(126)
+            self.setFixedWidth(276 if controller.bar.options.provider_names else 194)
         self.setCursor(Qt.PointingHandCursor)
         self.update_pair(pair)
 
@@ -114,29 +114,51 @@ class QuotaChip(QAbstractButton):
         side = 50 if self.expanded else 34
         paint_pair(painter, QRectF(3, (self.height() - side) / 2, side, side), self.pair, bar)
         left = side + 10
-        named = bar.options.provider_names or self.expanded
         muted = QColor(fg)
         muted.setAlpha(184)
-        if named:
-            painter.setFont(ui_font(13 if self.expanded else 11, True))
-            painter.setPen(fg if self.expanded else muted)
-            name = self.pair.label
-            if not self.expanded and ' · ' in name:
-                name = name.split(' · ', 1)[1]
-            label = painter.fontMetrics().elidedText(name, Qt.ElideRight, self.width() - left - 4)
-            painter.drawText(QRect(left, 3 if self.expanded else 0, self.width()-left, 18),
-                             Qt.AlignVCenter, label)
         quotas = (self.pair.five, self.pair.week)
         if not self.expanded:
-            painter.setFont(ui_font(13, True))
-            top = 17 if named else 9
+            if bar.options.provider_names:
+                name = self.pair.label.split(' · ', 1)[-1]
+                painter.setFont(ui_font(12, True))
+                painter.setPen(fg)
+                painter.drawText(QRect(left, 0, 78, 20), Qt.AlignVCenter,
+                                 painter.fontMetrics().elidedText(name, Qt.ElideRight, 78))
+                painter.setPen(muted)
+                painter.setFont(ui_font(11))
+                painter.drawText(QRect(left, 19, 78, 18), Qt.AlignVCenter,
+                                 tr('잔량') if bar.options.quota_display == 'remaining' else tr('사용량'))
+                left += 82
             for i, q in enumerate(quotas):
+                x = left + i*75
+                painter.setPen(border)
+                painter.drawLine(x, 5, x, 33)
+                accent = QColor(fg)
+                if bar.options.theme != 'mono':
+                    dark = bg.lightness() < 128
+                    accent = QColor(('#7de6ca', '#b5c5ff')[i] if dark else ('#006652', '#3949a5')[i])
+                tint = QColor(accent)
+                tint.setAlpha(32)
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(tint)
+                painter.drawRoundedRect(QRectF(x+5, 2, 22, 17), 4, 4)
+                painter.setPen(accent)
+                painter.setFont(ui_font(12, True))
+                painter.drawText(QRect(x+5, 0, 22, 20), Qt.AlignCenter, ('5h', '7d')[i])
                 painter.setPen(fg if q else muted)
-                painter.drawText(QRect(left + i*41, top, 39, 20), Qt.AlignCenter,
+                painter.setFont(ui_font(14, True))
+                painter.drawText(QRect(x+26, 0, 43, 20), Qt.AlignVCenter | Qt.AlignRight,
                                  brief(self.pair, q, bar.options))
-            painter.setPen(QPen(border, 1))
-            painter.drawLine(left+40, top+5, left+40, top+15)
+                painter.setPen(muted)
+                painter.setFont(ui_font(11))
+                reset = reset_countdown(q) if q and q.reset_at_utc else '—'
+                painter.drawText(QRect(x+4, 19, 67, 18), Qt.AlignCenter,
+                                 painter.fontMetrics().elidedText(reset, Qt.ElideRight, 67))
             return
+        painter.setFont(ui_font(13, True))
+        painter.setPen(fg)
+        label = painter.fontMetrics().elidedText(self.pair.label, Qt.ElideRight, self.width() - left - 4)
+        painter.drawText(QRect(left, 3, self.width()-left, 18), Qt.AlignVCenter, label)
         col = (self.width() - left) // 2
         for i, q in enumerate(quotas):
             x = left + i*col
@@ -278,7 +300,7 @@ class CompactRibbon(QWidget):
         super().__init__(controller.bar.owner, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.controller = controller
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setWindowTitle(tr('UsageDesk · 미니 표시'))
+        self.setWindowTitle(tr('UsageDesk · 집중 캡슐'))
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.row = QHBoxLayout(self)
         self.row.setContentsMargins(5, 3, 5, 3)
@@ -289,16 +311,9 @@ class CompactRibbon(QWidget):
 
     def refresh(self):
         c, bar = self.controller, self.controller.bar
-        pairs = c.pairs
-        capsule = self.mode == 'capsule'
-        if capsule and pairs:
-            pairs = [c.focused_pair()]
-        screen = self.ribbon_screen()
-        maximum = screen.availableGeometry().width() - 24
-        slots = max(1, (maximum - 120) // 128)
-        hidden = len(pairs) > slots
-        pairs = pairs[:slots]
-        signature = (tuple(p.key for p in pairs), capsule, hidden, bar.options.provider_names)
+        pairs = [c.focused_pair()] if c.pairs else []
+        maximum = self.ribbon_screen().availableGeometry().width() - 24
+        signature = (tuple(p.key for p in pairs), bar.options.provider_names)
         if signature != self.signature:
             self.signature = signature
             clear_layout(self.row)
@@ -320,11 +335,12 @@ class CompactRibbon(QWidget):
             spacer.setFixedWidth(6)
             self.row.addWidget(spacer)
             for symbol, tip, callback in (
-                ('next' if capsule else 'grid', tr('다음 서비스') if capsule else tr('전체 서비스'),
-                 c.cycle_focus if capsule else lambda: c.show_popup(point=self.pos())),
-                ('tray', tr('트레이 한 칸으로 접기'), bar.tray_only),
+                ('next', tr('다음 서비스'), c.cycle_focus),
+                ('tray', tr('집중 캡슐만 트레이로 접기'), c.fold_capsule),
                 ('settings', tr('표시 설정'), bar.settings_dialog),
             ):
+                if symbol == 'tray' and not getattr(bar.owner, 'tray_available', True):
+                    continue
                 self.row.addWidget(ToolButton(c, symbol, tip, callback))
             # Children added to an already visible parent are shown asynchronously;
             # include them before measuring the newly selected display mode.
@@ -338,7 +354,7 @@ class CompactRibbon(QWidget):
         self.reposition()
 
     def paintEvent(self, _event):
-        panel(self, 20 if self.mode == 'capsule' else 14)
+        panel(self, 20)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         fg, _, border = self.controller.bar.colors()
@@ -374,9 +390,6 @@ class CompactRibbon(QWidget):
             gap = 10
             if 'orbit' in modes and placement != 'top':
                 gap += 84
-            if self.mode == 'capsule' and 'mini' in modes and (
-                    (bar.options.mini_placement == 'top') == (placement == 'top')):
-                gap += 54
             if placement == 'top' and 'classic' in modes:
                 gap += bar.height()+12
             saved = QPoint(area.right()-self.width()-8, area.top()+gap if placement == 'top'
@@ -414,7 +427,7 @@ class CompactRibbon(QWidget):
             try:
                 self.save_location()
             except OSError:
-                self.setToolTip(tr('미니바 위치를 저장할 수 없습니다.'))
+                self.setToolTip(tr('집중 캡슐 위치를 저장할 수 없습니다.'))
 
 
 def set_taskbar_identity(hwnd, provider):
@@ -488,6 +501,7 @@ class CompactSurfaces(QObject):
         self.orbit = None
         self.services = {}
         self.ribbons = {}
+        self.capsule_folded = False
         self.popup = None
         self.strip = None
         self.windows = {}
@@ -557,6 +571,8 @@ class CompactSurfaces(QObject):
         mode = self.bar.options.active_modes
         if mode != self.mode:
             self.mode = mode
+            if "capsule" not in mode:
+                self.capsule_folded = False
             if self.popup:
                 self.popup.hide()
         if self.popup and self.popup.isVisible():
@@ -603,18 +619,30 @@ class CompactSurfaces(QObject):
             self.orbit.restore()
             self.orbit.show()
             self.orbit.raise_()
-        for key in ('mini', 'capsule'):
-            if key in modes:
-                if key not in self.ribbons:
-                    self.ribbons[key] = CompactRibbon(self, key)
-                    self.ribbons[key].refresh()
-                ribbon = self.ribbons[key]
-                ribbon.show()
-                ribbon.raise_()
+        if 'capsule' in modes and not self.capsule_folded:
+            self.restore_capsule()
         if (not getattr(self.bar.owner, 'tray_available', True)
                 and not set(modes).difference(('tray', 'taskbar'))
                 and not self.windows and not (self.strip and self.strip.buttons)):
             self.bar.owner.open_tab(0)
+
+    def fold_capsule(self):
+        if not getattr(self.bar.owner, 'tray_available', True):
+            return
+        self.capsule_folded = True
+        self.ribbons['capsule'].hide()
+
+    def restore_capsule(self):
+        if 'capsule' not in self.bar.options.active_modes:
+            return
+        self.capsule_folded = False
+        if 'capsule' not in self.ribbons:
+            self.ribbons['capsule'] = CompactRibbon(self, 'capsule')
+        ribbon = self.ribbons['capsule']
+        if not ribbon.isVisible():
+            ribbon.refresh()
+            ribbon.show()
+        ribbon.raise_()
 
     def show_popup(self, key=None, point=None):
         if isinstance(key, bool):
