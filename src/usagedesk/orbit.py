@@ -8,10 +8,8 @@ from PySide6.QtWidgets import QAbstractButton, QApplication, QScrollArea, QWidge
 
 from .i18n import tr
 from .monitors import keep_on_screen, screen_id
-from .quota_paint import paint_pair, panel, service_image, ui_font
+from .quota_paint import SERVICE_COLORS, paint_pair, panel, service_image, ui_font
 from .quota_view import brief, pair_tooltip, value
-
-COLORS = {'claude': '#ffa373', 'codex': '#60dfcb', 'antigravity': '#77adff', 'grokbot': '#d1b0ff'}
 
 
 def position(point, area):
@@ -117,7 +115,7 @@ class Preview(QWidget):
             for i, pair in enumerate(self.rows):
                 y = 30+i*33
                 p.drawPixmap(QRect(13, y+3, 23, 23), service_image(bar, pair))
-                p.setPen(QColor(COLORS[pair.provider]))
+                p.setPen(QColor(SERVICE_COLORS[pair.provider]))
                 p.setFont(ui_font(14, True))
                 p.drawText(44, y+20, pair.label)
                 p.setPen(QColor('#f2f6ff'))
@@ -158,7 +156,7 @@ class Item(QAbstractButton):
                 p.drawText(47, 35, '  '.join(brief(pair, q, bar.options) for q in (pair.five, pair.week)))
             if self.underMouse() or self.hasFocus():
                 p.setRenderHint(QPainter.Antialiasing)
-                p.setPen(QPen(QColor(COLORS[self.key]), 2))
+                p.setPen(QPen(QColor(SERVICE_COLORS[self.key]), 2))
                 r = 22 if self.width() == 46 else 13
                 p.drawRoundedRect(self.rect().adjusted(1,1,-1,-1), r, r)
 
@@ -228,7 +226,7 @@ class Dial(QWidget):
                         continue
                     rect = QRectF(50-radius, 50-radius, radius*2, radius*2)
                     start = (130-i*90)*16
-                    color = QColor(COLORS[key])
+                    color = QColor(SERVICE_COLORS[key])
                     color.setAlpha(66)
                     p.setPen(QPen(color, 7, Qt.SolidLine, Qt.FlatCap))
                     p.drawArc(rect, start, -80*16)
@@ -240,9 +238,11 @@ class Dial(QWidget):
 
 class Orbit(Dial):
     def __init__(self, controller):
-        super().__init__(controller.bar, Qt.Tool | Qt.FramelessWindowHint |
+        # Windows can hide an owned tool while Qt still reports it visible.
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint |
                          Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint)
         self.controller = controller
+        self.setAttribute(Qt.WA_QuitOnClose, False)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setFixedSize(60, 60)

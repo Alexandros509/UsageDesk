@@ -41,12 +41,12 @@ imply sponsorship or API compatibility guarantees.
 - Use: independently implemented bounded Windows subprocess adapter and group/bucket response parser. No upstream Rust implementation, Antigravity executable or Google credentials are bundled.
 - Original license: [Gemini-Usage-MIT.txt](licenses/Gemini-Usage-MIT.txt).
 
-## Lobe Icons — MIT
+## Lobe Icons — MIT (earlier releases)
 
 - Repository: https://github.com/lobehub/lobe-icons
 - Reviewed commit: `82e641b4fece9d1028a127149af9ded00df5ac0c`
 - Files: `packages/static-svg/icons/claude.svg`, `openai.svg`, `grok.svg`, `antigravity.svg`.
-- Use: original SVG paths; white marks rendered on colored rounded tiles in the UI.
+- Use: earlier versions and legacy screenshots. The current UI uses UsageDesk service artwork.
 - Copyright (c) 2023 LobeHub.
 - Original license: [Lobe-Icons-LICENSE.txt](licenses/Lobe-Icons-LICENSE.txt).
 - Brand names and marks belong to their respective owners. The license does not imply endorsement.
@@ -86,9 +86,8 @@ fonts used for screenshots are not bundled.
 
 The UsageDesk dial is original vector artwork rendered by `scripts/package_icon.py`.
 
-`grokbot.svg` is an original simplified vector identification mark based on the
-user's supplied Grok Bot screenshot. It is not an extracted official logo asset.
-Grok Bot's name and visual identity belong to their respective owners.
+UsageDesk uses custom service symbols CL05, CXC08-A, GM-18-170 and K25.
+They do not imply endorsement by the service owners.
 
 README screenshots render real Qt widgets with synthetic quota values, fictional
 paths and an isolated data directory. They contain no real account credentials

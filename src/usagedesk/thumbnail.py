@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from .applog import AppLog
 from .formatting import reset_countdown
 from .i18n import tr
-from .quota_paint import paint_pair, ui_font
+from .quota_paint import paint_heading, paint_pair, ui_font
 from .quota_view import brief
 
 
@@ -21,7 +21,7 @@ def preview(pair, controller):
         p.setPen(QColor('#f1f6ff'))
         p.setFont(ui_font(17, True))
         mode = tr('잔량') if bar.options.quota_display == 'remaining' else tr('사용량')
-        p.drawText(105, 31, pair.label + ' · ' + mode)
+        paint_heading(p, 105, 31, pair, mode, bar.options)
         for i, (period, quota) in enumerate((('5h', pair.five), ('7d', pair.week))):
             y = 65 + i * 33
             p.setPen(QColor('#9baec9'))

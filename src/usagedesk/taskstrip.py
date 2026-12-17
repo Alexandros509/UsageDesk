@@ -7,7 +7,7 @@ from .applog import AppLog
 from .formatting import reset_countdown
 from .i18n import tr
 from .monitors import keep_on_screen
-from .quota_paint import paint_pair, ui_font
+from .quota_paint import paint_heading, paint_pair, ui_font
 from .quota_view import brief, pair_tooltip
 from .taskbar_layout import Taskbar, plan_taskbar
 from .windows_shell import Shell, read_shell, restore_if_covered, watch_taskbar_activation
@@ -39,7 +39,7 @@ def paint_usage(p, pair, bar):
     p.setPen(QColor('#f4f8ff'))
     p.setFont(ui_font(13, True))
     mode = tr('잔량') if bar.options.quota_display == 'remaining' else tr('사용량')
-    p.drawText(54, 31, pair.label+'  ·  '+mode)
+    paint_heading(p, 54, 31, pair, mode, bar.options)
     for j, (label, quota) in enumerate((('5h', pair.five), ('7d', pair.week))):
         top = 65+j*24
         p.setPen(QColor('#a4b8d3'))

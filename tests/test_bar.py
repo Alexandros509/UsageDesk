@@ -463,6 +463,18 @@ def test_settings_select_programs_persist_and_launch_only_on_bar_click(bar):
     dialog.deleteLater()
 
 
+def test_service_artwork_keeps_tile_colors_and_transparent_gemini(bar):
+    images = {key: pixmap.toImage() for key, pixmap in bar[0].service_images.items()}
+    for key, color in (("claude", "#dc7955"), ("codex", "#244548"), ("grok", "#17191e")):
+        assert images[key].pixelColor(48, 5).name() == color
+        assert images[key].pixelColor(0, 0).alpha() == 0
+    assert images["grokbot"] == images["grok"]
+    gemini = images["antigravity"]
+    assert gemini.pixelColor(48, 48).alpha() == 0
+    for x, y in ((48, 14), (82, 48), (48, 82), (14, 48)):
+        assert gemini.pixelColor(x, y).alpha() == 255
+
+
 def test_old_selected_claude_array_alias_still_selects_deduplicated_window(bar):
     _, _, _, app = bar
     snapshot = normalize_usage("claude", {

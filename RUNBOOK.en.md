@@ -7,7 +7,7 @@ Run commands in PowerShell at the repository root. Adding or pushing this docume
 
 ## 1. Freeze the release source
 
-- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.2` for the app, pyproject and ZIP, `v0.2.0-beta.2` for the GitHub tag and Python-normalized `0.2.0b2` in uv.lock.
+- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.3` for the app, pyproject and ZIP, `v0.2.0-beta.3` for the GitHub tag and Python-normalized `0.2.0b3` in uv.lock.
 - Increment each prerelease counter through `alpha.N`, `beta.N` and `rc.N`. Drop the suffix for stable releases. During initial development, increment minor for new features and patch for compatible fixes. Document compatibility changes in CHANGELOG.md.
 - Prepare the development environment with `setup.ps1` on Windows 11 x64. Skip this if it is already installed.
 - For application changes, align the version in `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py` and both READMEs. Do not replace an already published version's ZIP with different contents.
@@ -53,7 +53,7 @@ If the build modifies tracked files, review and commit those changes, update the
 
 ## 4. Verify EXE behavior
 
-In 0.1.0a30, switch **Bar display → Display mode** through Classic full bar, Mini dock, Single tray icon, Focus capsule and Taskbar button per service. Check dragging, collapse/restore, capsule cycling and restart persistence, popup contrast and resets, and service window icons/minimize/disposal on mode changes. Double rings pair inner 5h and outer weekly quotas only within the same account/shared pool. Missing periods must not become 0%, and independent pools must never be combined. `scripts/render_compact.py --output <dedicated-output-folder>` renders Qt surfaces with synthetic quotas. Offscreen window tests do not establish actual Explorer button placement.
+In beta.3, enable the full bar, focus capsule, single tray icon, floating button and taskbar in **Display and launcher**. Close Settings to the tray and verify that the floating button stays visible. Check capsule-only folding, capsule cycling and restart persistence, popup contrast and resets, and service window icons/minimize/disposal on mode changes. Double rings pair inner 5h and outer weekly quotas only within the same account/shared pool. Missing periods must not become 0%, and independent pools must never be combined. `scripts/render_compact.py --output <dedicated-output-folder>` renders Qt surfaces with synthetic quotas. Offscreen window tests do not establish actual Explorer button placement.
 
 Toggle service names off/on and verify width reduction/restoration. Icons, hover details, accessible names and gauges must remain available. Enabled CPU readings must fit below each icon without overlap. Check Compact/Standard/Prominent sizes, restart, tray restoration and unchanged program names. In Custom mode, uncheck all Grok quotas and enable entire-service hiding: Grok's name, icon and CPU area must disappear while separately selected Grok Bot remains visible. Antigravity captions must show only periods such as 5h/7d regardless of the name setting. Verify that hover details and Usage details still identify each model group.
 

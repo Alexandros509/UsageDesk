@@ -1,26 +1,12 @@
-# Service logos
+# Service artwork
 
-The original UsageDesk dial is drawn by scripts/package_icon.py. The borderless variant is reserved for the floating button.
+The UsageDesk dial is drawn by scripts/package_icon.py. The floating button uses its borderless variant.
 
-`grokbot.svg` is a simplified vector identification mark drawn for this project
-from the user-supplied Grok Bot reference. It is not a downloaded official asset.
-The name and visual identity remain their owner's trademarks.
+UsageDesk symbol studies v7 provide the complete service tiles.
 
-Current vector source: lobehub/lobe-icons, commit 82e641b4fece9d1028a127149af9ded00df5ac0c.
+- claude.svg — Claude CL05
+- openai.svg — Codex CXC08-A
+- antigravity.svg — Gemini GM-18-170. Four explicit contours preserve the transparent gaps without SVG clip paths in Qt.
+- grok.svg — K25 for Grok and Grok Bot
 
-- claude.svg: packages/static-svg/icons/claude.svg
-- openai.svg: packages/static-svg/icons/openai.svg
-- grok.svg: packages/static-svg/icons/grok.svg (white mark on a black tile)
-- antigravity.svg: packages/static-svg/icons/antigravity.svg
-
-MIT copyright (c) 2023 LobeHub; license in licenses/Lobe-Icons-LICENSE.txt.
-Original SVG paths are preserved. The Qt UI renders the marks in white on rounded
-orange (Claude) and dark teal (ChatGPT/OpenAI) tiles to match the user's reference.
-Codex uses the ChatGPT/OpenAI knot mark as explicitly requested; the service label
-and data still refer to Codex usage. No official affiliation is implied.
-
-Replaced in 0.1.0a6: the prior dotted Claude and blue-clock Codex images came from
-f-is-h/Usage4Claude commit e0030f1ada6014eadce3c58c785ecb4039a74e52,
-Usage4Claude/Resources/Assets.xcassets/AppIconReverse.imageset/icon.reverse@2x.png
-and CodexIconReverse.imageset/icon.codex.reverse@2x.png. They were a mistaken match
-for the user's intended service logos and are no longer used.
+The symbols are unofficial. Service names belong to their respective owners.

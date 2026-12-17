@@ -1,5 +1,15 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-beta.3
+
+[beta.2와 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.2...v0.2.0-beta.3)
+
+- Claude, Codex, Gemini, Grok 아이콘을 교체했습니다. Grok과 Grok Bot은 같은 아이콘을 사용합니다.
+- 집중 캡슐에 5h와 7d 비율 및 초기화까지 남은 시간을 나란히 표시합니다. 아래쪽 화살표를 누르면 캡슐만 트레이로 접히고 다른 화면은 유지됩니다.
+- 설정 창을 최소화하거나 닫아 트레이로 보내도 플로팅 버튼이 마지막 위치에 남습니다.
+- 트레이와 작업 표시줄의 사용량 미리보기에 플로팅 버튼과 같은 서비스별 이름 색상을 적용했습니다.
+- 미니 도킹바를 제외했습니다. 전체 바, 집중 캡슐, 트레이 한 칸, 플로팅 버튼, 작업 표시줄을 원하는 조합으로 사용할 수 있습니다.
+
 ## 0.2.0-beta.2
 
 [beta.1과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.1...v0.2.0-beta.2)

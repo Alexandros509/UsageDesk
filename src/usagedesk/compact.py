@@ -27,7 +27,7 @@ from .formatting import (
 )
 from .i18n import tr
 from .monitors import choose_screen, keep_on_screen, screen_id
-from .quota_paint import paint_pair, panel, ui_font
+from .quota_paint import label_color, paint_pair, panel, ui_font
 from .quota_view import (
     brief,
     display_pairs,
@@ -156,7 +156,7 @@ class QuotaChip(QAbstractButton):
                                  painter.fontMetrics().elidedText(reset, Qt.ElideRight, 67))
             return
         painter.setFont(ui_font(13, True))
-        painter.setPen(fg)
+        painter.setPen(label_color(self.pair.provider, bar.options, light=bg.lightness() >= 128))
         label = painter.fontMetrics().elidedText(self.pair.label, Qt.ElideRight, self.width() - left - 4)
         painter.drawText(QRect(left, 3, self.width()-left, 18), Qt.AlignVCenter, label)
         col = (self.width() - left) // 2
@@ -616,8 +616,11 @@ class CompactSurfaces(QObject):
             from .orbit import Orbit
             if self.orbit is None:
                 self.orbit = Orbit(self)
-            self.orbit.restore()
-            self.orbit.show()
+            if not self.orbit.isVisible():
+                self.orbit.restore()
+                self.orbit.show()
+            else:
+                self.orbit.collapse()
             self.orbit.raise_()
         if 'capsule' in modes and not self.capsule_folded:
             self.restore_capsule()
@@ -754,7 +757,11 @@ class CompactSurfaces(QObject):
 
     def shutdown(self, *_):
         self.close_taskbar()
-        for widget in (*self.ribbons.values(), self.popup, self.orbit):
+        if self.orbit is not None:
+            self.orbit.hide()
+            self.orbit.deleteLater()
+            self.orbit = None
+        for widget in (*self.ribbons.values(), self.popup):
             if widget is not None:
                 try:
                     widget.hide()

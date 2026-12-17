@@ -7,9 +7,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer, QUrl
 from PySide6.QtGui import (
-    QColor,
     QDesktopServices,
     QPainter,
     QPixmap,
@@ -52,20 +51,20 @@ PBT_APMRESUMEAUTOMATIC = 0x0012
 
 
 def service_icon(provider):
-    """Render the reference's familiar brand mark on a compact rounded tile."""
-    filename = {"claude": "claude.svg", "codex": "openai.svg", "grok": "grok.svg", 'grokbot': 'grokbot.svg',
-                'antigravity': 'antigravity.svg'}[provider]
-    svg = (Path(__file__).parent / "assets" / filename).read_bytes()
-    renderer = QSvgRenderer(svg.replace(b"currentColor", b"#ffffff"))
+    """Render the complete service artwork, including any tile background."""
+    filename = {
+        "claude": "claude.svg",
+        "codex": "openai.svg",
+        "grok": "grok.svg",
+        "grokbot": "grok.svg",
+        "antigravity": "antigravity.svg",
+    }[provider]
+    renderer = QSvgRenderer((Path(__file__).parent / "assets" / filename).read_bytes())
     pixmap = QPixmap(96, 96)
     pixmap.fill(Qt.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.Antialiasing)
-    painter.setPen(Qt.NoPen)
-    painter.setBrush(QColor({"claude": "#d97757", "codex": "#233c3f", "grok": "#111111", 'grokbot': '#303747',
-                            'antigravity': '#1c3255'}[provider]))
-    painter.drawRoundedRect(QRectF(0, 0, 96, 96), 20, 20)
-    renderer.render(painter, QRectF(14, 14, 68, 68))
+    renderer.render(painter)
     painter.end()
     return pixmap
 

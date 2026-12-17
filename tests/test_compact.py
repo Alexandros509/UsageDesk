@@ -264,6 +264,42 @@ def test_orbit_and_taskbar(window):
     assert not orbit.isVisible() and surface.windows
 
 
+@pytest.mark.parametrize("modes", [("orbit", "tray"), ("orbit", "classic", "tray", "taskbar")])
+def test_orbit_survives_settings_close_and_minimize(window, modes):
+    widget, app = window
+    widget.show()
+    bar = widget.bar
+    assert bar.apply_options(replace(bar.options, enabled_modes=modes, taskbar_style="dock",
+                                     taskbar_services=("claude",)))
+    app.processEvents()
+    orbit = bar.compact.orbit
+    assert orbit.parentWidget() is None
+    orbit.move(app.primaryScreen().availableGeometry().center())
+    before = orbit.pos()
+    for action in (widget.showMinimized, widget.showNormal, widget.close):
+        action()
+        app.processEvents()
+        assert orbit.isVisible() and orbit.pos() == before
+        if QApplication.platformName() == "windows":
+            import win32gui
+
+            assert win32gui.IsWindowVisible(int(orbit.winId()))
+    assert not widget.isVisible()
+    QTest.mouseClick(orbit, Qt.LeftButton)
+    assert orbit.expansion.isVisible()
+    bar.compact.shutdown()
+    assert not orbit.isVisible()
+
+
+def test_service_name_colors_follow_orbit_on_dark_and_keep_contrast_on_light():
+    from usagedesk.quota_paint import SERVICE_COLORS, label_color
+
+    for provider, color in SERVICE_COLORS.items():
+        assert label_color(provider, DisplayOptions()).name() == color
+        assert label_color(provider, DisplayOptions(), light=True).lightness() < 128
+        assert label_color(provider, DisplayOptions(theme="mono")).name() == "#f3f5f8"
+
+
 def test_orbit_cursor_only(window):
     from usagedesk.quota_view import service_pairs
     widget, _ = window

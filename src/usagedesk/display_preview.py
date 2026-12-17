@@ -20,7 +20,7 @@ from .compact import QuotaChip, ToolButton
 from .formatting import reset_countdown
 from .i18n import tr
 from .orbit import Dial, Item, placement
-from .quota_paint import paint_pair, ui_font
+from .quota_paint import label_color, paint_pair, ui_font
 from .quota_view import brief, display_pairs, service_pairs, snapshot_key
 from .taskstrip import Shell, layout, paint_backplate, paint_usage
 
@@ -410,9 +410,10 @@ class DisplayPreview(QWidget):
             p.drawText(QPoint(12, height-56), self.scene.currentText() if keys else tr('선택 없음'))
         if self.peek in self.hits and target.top() < 118:
             pair = self.controller.services[self.peek]
-            p.setPen(QColor('#f4f8ff'))
+            p.setPen(label_color(pair.provider, o))
             single_line = target.top() < 68
             p.drawText(12, 15 if single_line else 23, pair.label)
+            p.setPen(QColor("#f4f8ff"))
             for j, (label, quota) in enumerate((('5h', pair.five), ('7d', pair.week))):
                 countdown = reset_countdown(quota) if quota else '—'
                 x, y = (106+j*178, 15) if single_line else (12, 42+j*18)

@@ -5,6 +5,24 @@ from .formatting import resolve_limit_color_hex
 from .quota_view import value
 from .shapes import paint_double_gauge
 
+SERVICE_COLORS = {'claude': '#ffa373', 'codex': '#60dfcb', 'antigravity': '#77adff',
+                  'grokbot': '#d1b0ff', 'grok': '#d1b0ff'}
+_LIGHT_COLORS = {'claude': '#a64013', 'codex': '#00695d', 'antigravity': '#2158ab',
+                 'grokbot': '#7041a5', 'grok': '#7041a5'}
+
+
+def label_color(provider, options, *, light=False):
+    default = '#202633' if light else '#f3f5f8'
+    palette = _LIGHT_COLORS if light else SERVICE_COLORS
+    return QColor(default if options.theme == 'mono' else palette.get(provider, default))
+
+
+def paint_heading(painter, x, y, pair, mode, options):
+    painter.setPen(label_color(pair.provider, options))
+    painter.drawText(x, y, pair.label)
+    painter.setPen(QColor('#d2dbea'))
+    painter.drawText(x + painter.fontMetrics().horizontalAdvance(pair.label), y, '  ·  ' + mode)
+
 
 def ui_font(size, bold=False):
     font = QFont('Segoe UI')
