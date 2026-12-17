@@ -15,6 +15,25 @@ class Shell:
     fullscreen: bool = False
 
 
+def restore_if_covered(hwnd: int) -> None:
+    """Restore the strip only when Explorer covers it, without stealing focus."""
+    import pywintypes
+    import win32con as flags
+    import win32gui as win
+
+    try:
+        left, top, _, bottom = win.GetWindowRect(hwnd)
+        # First button center in native pixels, including on mixed-DPI monitors.
+        hit = win.WindowFromPoint((left + (bottom - top) // 2, (top + bottom) // 2))
+        if not hit or hit == hwnd:
+            return
+        if win.GetAncestor(hit, flags.GA_ROOT) == win.FindWindow("Shell_TrayWnd", None):
+            win.SetWindowPos(hwnd, flags.HWND_TOPMOST, 0, 0, 0, 0,
+                             flags.SWP_NOSIZE | flags.SWP_NOMOVE | flags.SWP_NOACTIVATE)
+    except pywintypes.error as exc:
+        raise OSError("Taskbar hit test unavailable") from exc
+
+
 def read_shell(screen):
     if QApplication.platformName() != "windows":
         return None

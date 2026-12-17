@@ -257,6 +257,44 @@ def test_bar_updates_stale_data_and_clears_on_disconnect(bar):
     assert any(item[2] == "로그인" for item in widget.items)
 
 
+@pytest.mark.parametrize("target", ["handle", "detail", "program", "refresh", "settings", "menu"])
+def test_floating_bar_drag_from_any_target_moves_without_click(bar, monkeypatch, target):
+    widget, pane, owner, app = bar
+    entry = LauncherEntry("Example", r"C:\apps\example.exe", r"C:\apps")
+    owner.entries = [entry]
+    widget.options = replace(widget.options, placement="floating", programs=(entry.id,))
+    owner.launch = owner.opened.append
+    monkeypatch.setattr(pane, "refresh_all", lambda: owner.opened.append("refresh"))
+    monkeypatch.setattr(widget, "settings_dialog", lambda: owner.opened.append("settings"))
+    monkeypatch.setattr(owner.tray_menu, "popup", lambda *_: owner.opened.append("menu"))
+    widget.show_bar()
+    app.processEvents()
+    point = (QPoint(12, widget.height() // 2) if target == "handle" else
+             next(item[0].center() for item in widget.items if item[1] == target))
+    start = widget.pos()
+    delta = QPoint(0, QApplication.startDragDistance() + 25)
+    QTest.mousePress(widget, Qt.LeftButton, pos=point)
+    QTest.mouseMove(widget, point + delta)
+    assert widget.pos() == start + delta
+    QTest.mouseRelease(widget, Qt.LeftButton, pos=point)
+    assert not owner.opened
+    assert widget.store.position() == widget.pos() == start + delta
+    assert widget.drag_offset is None
+
+
+def test_bar_small_pointer_jitter_still_clicks(bar):
+    widget, _, owner, app = bar
+    widget.show_bar()
+    app.processEvents()
+    start = widget.pos()
+    point = widget.items[0][0].center()
+    QTest.mousePress(widget, Qt.LeftButton, pos=point)
+    QTest.mouseMove(widget, point + QPoint(1, 1))
+    QTest.mouseRelease(widget, Qt.LeftButton, pos=point + QPoint(1, 1))
+    assert owner.opened == [0]
+    assert widget.pos() == start
+
+
 def test_bar_click_opens_detail_without_starting_auth_or_requests(bar, monkeypatch):
     widget, pane, owner, app = bar
     calls = []

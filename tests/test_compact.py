@@ -351,6 +351,43 @@ def test_strip_switch_and_popup(window):
     assert not strip.timer.isActive()
 
 
+def test_strip_survives_minimizing_settings_and_closes_with_controller(window):
+    widget, app = window
+    bar = widget.bar
+    widget.show()
+    assert bar.apply_options(replace(bar.options, enabled_modes=("taskbar",),
+                                     taskbar_style="dock", taskbar_services=("codex",),
+                                     dock_hide=False, dock_fullscreen=False))
+    strip = bar.compact.strip
+    widget.showMinimized()
+    app.processEvents()
+    assert strip.parentWidget() is None and strip.isVisible()
+    if QApplication.platformName() == "windows":
+        import win32gui
+
+        assert win32gui.IsWindowVisible(int(strip.winId()))
+    bar.compact.shutdown()
+    assert not strip.timer.isActive() and not strip.isVisible()
+
+
+def test_strip_reclaims_z_order_only_from_explorer(monkeypatch):
+    import win32con
+    import win32gui
+
+    from usagedesk.windows_shell import restore_if_covered
+
+    moves = []
+    monkeypatch.setattr(win32gui, "GetWindowRect", lambda _: (100, 200, 300, 240))
+    monkeypatch.setattr(win32gui, "GetAncestor", lambda h, _: h)
+    monkeypatch.setattr(win32gui, "FindWindow", lambda *_: 22)
+    monkeypatch.setattr(win32gui, "SetWindowPos", lambda *args: moves.append(args))
+    for hit in (11, 33, 22):
+        monkeypatch.setattr(win32gui, "WindowFromPoint", lambda _, h=hit: h)
+        restore_if_covered(11)
+    assert moves == [(11, win32con.HWND_TOPMOST, 0, 0, 0, 0,
+                      win32con.SWP_NOSIZE | win32con.SWP_NOMOVE | win32con.SWP_NOACTIVATE)]
+
+
 def test_strip_hover_and_dismiss(window):
     from PySide6.QtCore import QEvent, QPointF
     from PySide6.QtGui import QEnterEvent

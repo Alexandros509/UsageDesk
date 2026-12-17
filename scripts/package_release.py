@@ -16,7 +16,7 @@ def public_files():
     files = {ROOT / name for name in names}
     for pattern in ("src/**/*.py", "src/**/*.svg", "src/**/*.png", "src/**/*.ico",
                     "src/**/README.md", "tests/**/*.py", "scripts/*.py", "scripts/*.ps1",
-                    "packaging/*.py", "packaging/*.json", "licenses/**/*", "docs/images/*.png", "docs/verification-alpha2.md", "docs/verification-alpha3.md", "docs/verification-alpha4.md", "docs/verification-alpha5.md", "docs/verification-beta1.md"):
+                    "packaging/*.py", "packaging/*.json", "licenses/**/*", "docs/images/*.png", "docs/verification-alpha2.md", "docs/verification-alpha3.md", "docs/verification-alpha4.md", "docs/verification-alpha5.md", "docs/verification-beta1.md", "docs/verification-beta2.md"):
         files.update(p for p in ROOT.glob(pattern) if p.is_file())
     return sorted(files)
 

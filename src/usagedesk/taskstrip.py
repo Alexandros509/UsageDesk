@@ -10,7 +10,7 @@ from .monitors import keep_on_screen
 from .quota_paint import paint_pair, ui_font
 from .quota_view import brief, pair_tooltip
 from .taskbar_layout import Taskbar, plan_taskbar
-from .windows_shell import Shell, read_shell
+from .windows_shell import Shell, read_shell, restore_if_covered
 
 
 def layout(screen, shell, count, options):
@@ -102,8 +102,11 @@ class ServiceButton(QToolButton):
 
 class TaskStrip(QWidget):
     def __init__(self, controller, probe=read_shell):
-        super().__init__(controller.bar.owner, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint |
+        # Windows hides owned tools on minimize without updating Qt's isVisible().
+        # CompactSurfaces owns the strip's lifetime independently of the settings window.
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint |
                          Qt.WindowDoesNotAcceptFocus | Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_QuitOnClose, False)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.probe = probe
@@ -210,5 +213,12 @@ class TaskStrip(QWidget):
             button.setGeometry(target.x()-frame.x()+i*(side+options.dock_gap), target.y()-frame.y(), side, side)
         if not self.isVisible():
             self.show()
-        if moved and QApplication.platformName() == 'windows' and not QApplication.activePopupWidget():
-            self.raise_()
+        if QApplication.platformName() == 'windows' and not QApplication.activePopupWidget():
+            if moved:
+                self.raise_()
+            elif not self.raised:
+                try:
+                    restore_if_covered(int(self.winId()))
+                except OSError:
+                    # Explorer can restart between the geometry probe and the hit test.
+                    return

@@ -12,10 +12,10 @@
 *An independent Windows desktop utility that tracks real-time quotas and reset timers for Claude, Codex, Grok, Grok Bot, and Antigravity with shape-coded gauges and pace graphs — while launching your favorite apps, documents, and web links from the same bar.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.2.0--beta.1-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-0.2.0--beta.2-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20577%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20586%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -74,13 +74,15 @@
 
 ---
 
-[Changelog](CHANGELOG.md) · [Latest public prerelease 0.2.0-beta.1](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.1) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
+[Changelog](CHANGELOG.md) · [Latest public prerelease 0.2.0-beta.2](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.2) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
 
 **Windows x64** · Extract the complete unsigned portable ZIP and run `UsageDesk\UsageDesk.exe`. Older builds can use a34 to discover SemVer updates, or download this release directly. Update checks open GitHub. Exit the app and replace the whole folder at the same path to keep your pin. Back up settings before downgrading, as older versions may reject folder entries.
 
 **Local builds** · Pin `dist\current\UsageDesk.exe` once. After seven startup checks, `build.ps1` refreshes that copy and retains the previous copy under dist. If it is running, exit it and run `.\.venv\Scripts\python.exe scripts/promote_build.py`. Service buttons exist while the app runs.
 
-[Verification matrix (Korean)](docs/verification-beta1.md) · **Display and launcher → Taskbar** · Enable it independently or choose taskbar-only mode. Windows buttons use native ordering and thumbnail previews. **Dock beside tray** shows a separate strip on the primary display. Adjust icon size, spacing, tray gap, automatic hiding and full-screen behavior. The strip estimates available space and moves above the taskbar when crowded. Explorer versions and third-party taskbars may report different bounds. Hover to see quotas and click for details.
+[Verification matrix (Korean)](docs/verification-beta2.md) · **Display and launcher → Taskbar** · Enable it independently or choose taskbar-only mode. Windows buttons use native ordering and thumbnail previews. **Dock beside tray** shows a separate strip on the primary display. Adjust icon size, spacing, tray gap, automatic hiding and full-screen behavior. The strip estimates available space and moves above the taskbar when crowded. Explorer versions and third-party taskbars may report different bounds. Hover to see quotas and click for details.
+
+**Beta.2** keeps the strip visible when you minimize Settings. If Explorer covers the strip, UsageDesk restores it without activating the window. To free up room, open [Windows taskbar settings](https://support.microsoft.com/windows/experience/personalization/customize-the-taskbar-in-windows), set taskbar alignment to **Left**, and choose **Search icon only** or **Hide**. In UsageDesk you can also reduce icon spacing and allow shrinking before the strip moves above the taskbar. Windows does not reserve space for this strip.
 
 **Multiple displays** · Open **Display and launcher → Full bar** or another display page. Under **Show together**, check any combination of the six modes and click **Save**. The counter shows how many are enabled. The left menu selects a settings page. **Default display** keeps the other modes active. **Services** previews the group. Clearing all six leaves the app menu in the system tray.
 
@@ -284,7 +286,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # Windows DPAPI secret vault & atomic config storage
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows desktop integration
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # 577 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
+├── tests/                   # 586 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, third-party license texts
 └── .github/workflows/       # Windows CI (version sync check · Ruff · pytest)
@@ -299,7 +301,7 @@ UsageDesk/
 | **`httpx`** | Direct HTTPS provider queries with timeout control, `Retry-After`, and Cloudflare detection |
 | **Windows DPAPI & Win32 (`pywin32`)** | Current-user credential encryption, AppBar docking, `WM_POWERBROADCAST` wake detection, global hotkeys, `HKCU\...\Run` autostart |
 | **PyInstaller** | Deterministic Windows x64 portable folder bundle isolated from external PATH DLLs |
-| **`pytest` + `Ruff` + GitHub Actions** | 577 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
+| **`pytest` + `Ruff` + GitHub Actions** | 586 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
 
 ---
 
@@ -371,7 +373,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | Mode | Requirements | Command / Output | Notes |
 | --- | --- | --- | --- |
 | **Quick Start (Source)** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | Installs Python 3.13 and pinned dependencies from `uv.lock` into local `.venv`. |
-| **Portable Beta EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.2.0-beta.1\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
+| **Portable Beta EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.2.0-beta.2\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
 | **Release Archive Packaging** | Verification & checksums | `python scripts/package_release.py` | Generates binary ZIP, corresponding source ZIP, and SHA-256 checksums. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | **Debug UI Simulator** | Preview UI/alerts without accounts | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | Unlocks live sliders in General settings to test gauges, Pace Graph, and badges offline. |
 
@@ -430,7 +432,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | **Middle-click any gauge** | **1-click used ↔ remaining toggle** with damped spring arc animation |
 | **Right-click a provider badge** | Refresh that provider only · Toggle used/remaining · Switch account · Open official status page |
 | **Right-click bar / `⋯` menu** | Move to monitor · Placement mode · Unified settings · Check for updates · Exit |
-| **Drag left grip handle** | Reposition floating bar (remembers the target display as last used monitor) |
+| **Left-drag anywhere on the floating full bar** | Move from a gauge, shortcut, control or empty space. Releasing after a drag saves the position without triggering a click. Top and bottom docks stay fixed. |
 | **Global Hotkeys (`Hotkey settings`)** | Assign `Ctrl` / `Alt` (+ `Shift`) + key (`A–Z`, `0–9`, `F1–F11`) for Toggle Bar, Usage Window, Program Menu, and Refresh Default shortcuts are `Ctrl+Alt+B/U/P/R` respectively. You can edit, clear, or restore them. |
 
 <details>
@@ -460,14 +462,14 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 
 ## ✅ Verification & Key Engineering Decisions
 
-### Automated Verification Summary (`0.2.0-beta.1`)
+### Automated Verification Summary (`0.2.0-beta.2`)
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| **`pytest` Unit & Integration Suite** | **577 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
+| **`pytest` Unit & Integration Suite** | **586 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
 | **KO/EN i18n AST + Live UI Check** | **PASS (100% parity)** | Verifies every `tr()` literal exists in `i18n_catalog.py` and spawns an English process checking all live widgets for zero Korean leaks |
 | **Ruff Lint (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | Full `E4/E7/E9/F/I/UP/B` compliance |
-| **Version Sync Check** | **PASS (`0.2.0-beta.1`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
+| **Version Sync Check** | **PASS (`0.2.0-beta.2`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
 | **GUI & Portable EXE Smoke Checks** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` and `build.ps1` → `smoke_package.py` launch & clean exit |
 | **GitHub Actions Windows CI** | **Configured** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — runs automatically on push & PR |
 

@@ -84,6 +84,7 @@ class UsageBar(BarCanvas):
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.items = []
+        self._press_global = None
         self.drag_offset = None
         self._positioned = False
         self._signature = None
@@ -562,8 +563,11 @@ class UsageBar(BarCanvas):
         menu.popup(global_pos)
 
     def event(self, event):
+        if event.type() in (QEvent.Hide, QEvent.UngrabMouse) and self._press_global is not None:
+            self._press_global = self.drag_offset = self._drag_screen = None
+            self.unsetCursor()
         if event.type() == QEvent.ToolTip and hasattr(self, "items"):
-            if self.drag_offset is None:
+            if self._press_global is None:
                 text, rect = self.tooltip_at(event.pos())
                 QToolTip.showText(event.globalPos(), text, self, rect, 20000)
                 event.accept()
@@ -583,19 +587,27 @@ class UsageBar(BarCanvas):
                 if rect.contains(event.position().toPoint()) and action == "detail" and quota is not None:
                     self.toggle_quota_display()
                     return
-        elif (event.button() == Qt.LeftButton and event.position().x() < 28
-              and self.options.placement == "floating"):
-            self.drag_offset = event.globalPosition().toPoint() - self.pos()
+        elif event.button() == Qt.LeftButton:
+            self._press_global = event.globalPosition().toPoint()
+
+    def _drag_to(self, pointer):
+        if self.options.placement != "floating":
+            return
+        if self.drag_offset is None:
+            if (pointer - self._press_global).manhattanLength() < QApplication.startDragDistance():
+                return
+            self.drag_offset = self._press_global - self.pos()
             self.setCursor(Qt.ClosedHandCursor)
+        position = pointer - self.drag_offset
+        screen = QApplication.screenAt(pointer)
+        if screen:
+            self._drag_screen = screen
+            position = keep_on_screen(QRect(position, self.size()), screen.availableGeometry())
+        self.move(position)
 
     def mouseMoveEvent(self, event):
-        if self.drag_offset is not None:
-            position = event.globalPosition().toPoint() - self.drag_offset
-            screen = QApplication.screenAt(event.globalPosition().toPoint())
-            if screen:
-                self._drag_screen = screen
-                position = keep_on_screen(QRect(position, self.size()), screen.availableGeometry())
-            self.move(position)
+        if self._press_global is not None and event.buttons() & Qt.LeftButton:
+            self._drag_to(event.globalPosition().toPoint())
             return
         self.setCursor(Qt.OpenHandCursor if event.position().x() < 28
                        and self.options.placement == "floating" else Qt.PointingHandCursor)
@@ -607,8 +619,12 @@ class UsageBar(BarCanvas):
                         else tr('드래그하여 이동 · 오른쪽 클릭으로 메뉴 열기'))
 
     def mouseReleaseEvent(self, event):
-        if event.button() != Qt.LeftButton:
+        if event.button() != Qt.LeftButton or self._press_global is None:
             return
+        # Windows may coalesce moves during a quick flick.
+        self._drag_to(event.globalPosition().toPoint())
+        pressed = self.mapFromGlobal(self._press_global)
+        self._press_global = None
         if self.drag_offset is not None:
             screen = self._drag_screen or screen_at(self.frameGeometry().center(), self.screens())
             if screen is not None:
@@ -624,10 +640,10 @@ class UsageBar(BarCanvas):
             self._positioned = True
             self.relayout()
             self.persist_position()
-            self.setCursor(Qt.OpenHandCursor)
+            self.unsetCursor()
             return
         for rect, action, _text, _quota, provider, _tooltip in self.items:
-            if rect.contains(event.position().toPoint()):
+            if rect.contains(pressed) and rect.contains(event.position().toPoint()):
                 if action in ("detail", "provider"):
                     self.owner.open_tab(0)
                 elif action == "program":

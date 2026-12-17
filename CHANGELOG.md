@@ -1,5 +1,14 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-beta.2
+
+[beta.1과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.1...v0.2.0-beta.2)
+
+- 떠 있는 전체 바에서 한도, 프로그램, 설정 버튼을 포함한 모든 영역을 왼쪽 버튼으로 끌어 이동할 수 있습니다. 짧은 클릭은 기존 동작을 유지합니다.
+- 트레이 왼쪽 밀착 아이콘이 설정 창을 최소화할 때 함께 사라지는 문제를 수정했습니다.
+- Windows 작업 표시줄이 밀착 아이콘을 가렸을 때 포커스를 빼앗지 않고 다시 표시합니다.
+- [검증 기록](docs/verification-beta2.md)에 드래그와 작업 표시줄 동작, 공간이 부족할 때의 설정을 정리했습니다.
+
 ## 0.2.0-beta.1
 
 [alpha.5와 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-alpha.5...v0.2.0-beta.1)
