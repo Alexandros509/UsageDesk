@@ -44,6 +44,7 @@ from .formatting import reset_countdown as reset_countdown
 from .formatting import short_label as short_label
 from .i18n import tr
 from .monitors import choose_screen, keep_on_screen, screen_at, screen_id, screen_label
+from .quota_view import snapshot_key
 
 WM_POWERBROADCAST = 0x0218
 PBT_APMRESUMESUSPEND = 0x0007
@@ -225,7 +226,7 @@ class UsageBar(BarCanvas):
 
     def refresh(self, *_):
         # Snapshot lists can change in place. Compare their contents once per tick.
-        snapshot_state = repr(self.pane.snapshots)
+        snapshot_state = snapshot_key(self.pane.snapshots)
         self.compact.refresh(snapshot_state)
         if 'classic' not in self.options.active_modes:
             return
@@ -250,7 +251,7 @@ class UsageBar(BarCanvas):
         if signature != self._signature:
             self._signature = signature
             self.rebuild(dict(stale))
-        self.update()
+            self.update()
 
     def _tick_transition(self):
         if self._transition_start is None:

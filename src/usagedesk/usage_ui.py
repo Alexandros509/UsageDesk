@@ -689,9 +689,7 @@ class UsagePane(QWidget):
             path = dialog.cli_path
             dialog.deleteLater()
             if accepted:
-                epoch = session.reset()
-                self.usage.start_login(key, time.monotonic())
-                self.submit(key, "fetch", lambda: session.connect(epoch, path))
+                self.submit(key, "fetch", self.usage.connect(key, time.monotonic(), path))
             return
         if key in {"grok", "grokbot"}:
             dialog = GrokLoginDialog(self) if key == "grok" else GrokBotLoginDialog(self)
@@ -701,13 +699,8 @@ class UsagePane(QWidget):
                 dialog.cookie = ""
             dialog.deleteLater()
             if accepted:
-                session = self.sessions[key]
-                epoch = session.reset()
-                self.usage.start_login(key, time.monotonic())
-                if key == "grokbot":
-                    self.submit(key, "fetch", lambda: session.connect(epoch, source, cookie))
-                else:
-                    self.submit(key, "fetch", lambda: session.connect(epoch))
+                args = (source, cookie) if key == "grokbot" else ()
+                self.submit(key, "fetch", self.usage.connect(key, time.monotonic(), *args))
             return
 
         session = self.sessions[key]
@@ -722,12 +715,11 @@ class UsagePane(QWidget):
         transaction, code = dialog.transaction, dialog.code
         dialog.transaction = dialog.code = None
         dialog.deleteLater()
-        self.usage.start_login(key, time.monotonic(), clear=add_mode)
-        self.submit(
-            key,
-            "fetch",
-            lambda: session.login(epoch, transaction, code, add_mode=add_mode),
-        )
+        if not self.closed and epoch == session.epoch:
+            operation = self.usage.authorize(
+                key, epoch, transaction, code, time.monotonic(), adding=add_mode
+            )
+            self.submit(key, "fetch", operation)
 
     def add_account(self, key: str) -> None:
         if key in CONFIGS:
@@ -851,6 +843,12 @@ class UsagePane(QWidget):
         if self.closed or self.debug_config.enabled:
             return
         now = time.monotonic()
+        if (not self.tasks and not self.snapshots and not self.errors
+                and not any(s.tokens is not None for s in self.sessions.values())
+                and not self._refresh_feedback_until):
+            return
+        if now >= self._refresh_feedback_until:
+            self._refresh_feedback_until = 0.0
         for key, verify in self.usage.tick(self.tasks, now):
             if verify:
                 self.refresh(key, manual=True, bypass_backoff=False)
@@ -886,21 +884,18 @@ class UsagePane(QWidget):
 
     def _sync_account_bar(self, key):
         holder, combo, _, rename, remove = self.account_bars[key]
-        session = self.sessions[key]
-        accounts = session.list_accounts()
-        holder.setVisible(bool(accounts))
-        items = [(account.display_name, account.id) for account in accounts]
-        active = session.active_account() if items else None
+        items, active_id = self.usage.account_choices(key)
+        holder.setVisible(bool(items))
         # Preserve an open account picker when only the refresh clock ticks.
         with QSignalBlocker(combo):
             if items != [(combo.itemText(i), combo.itemData(i)) for i in range(combo.count())]:
                 combo.clear()
                 for name, account_id in items:
                     combo.addItem(name, account_id)
-            if active is not None:
-                combo.setCurrentIndex(max(0, combo.findData(active.id)))
-        rename.setEnabled(active is not None)
-        remove.setEnabled(active is not None)
+            if active_id is not None:
+                combo.setCurrentIndex(max(0, combo.findData(active_id)))
+        rename.setEnabled(active_id is not None)
+        remove.setEnabled(active_id is not None)
 
     def render(self):
         now = datetime.now(UTC)

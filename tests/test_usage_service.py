@@ -135,3 +135,31 @@ def test_vault_round_trip_legacy_multi_empty_and_error():
     store.save.side_effect = ProviderError("STORAGE_ERROR")
     with pytest.raises(ProviderError, match="STORAGE_ERROR"):
         repo.save(records, active)
+
+
+def test_settings_failure_does_not_apply_alerts():
+    from usagedesk.application.settings import SettingsService
+    from usagedesk.rules.settings import AppPreferences
+
+    store, alerts = Mock(), Mock()
+    service = SettingsService(store, alerts)
+    store.save.side_effect = OSError("write failed")
+    prefs = AppPreferences(onboarding_completed=True, acknowledged_version="0.2.0-alpha.5")
+    with pytest.raises(OSError):
+        service.save(prefs, Mock())
+    alerts.update_config.assert_not_called()
+    store.save.side_effect = None
+    reset = service.reset(prefs)
+    assert reset.onboarding_completed and reset.acknowledged_version == prefs.acknowledged_version
+    alerts.reset_defaults.assert_called_once()
+
+
+def test_worker_resolves_current_connection_and_never_logs_cookie():
+    s, source = create("grokbot")
+    s.connections = {"grokbot": source}
+    source.reset.return_value = 8
+    op = s.connect("grokbot", 5, "cursor", "fake-cookie")
+    source.connect = Mock(return_value=reading(12))
+    assert op().limits[0].used_percent == 12
+    source.connect.assert_called_once_with(8, "cursor", "fake-cookie")
+    assert "fake-cookie" not in repr(op) + repr(s.log.mock_calls)

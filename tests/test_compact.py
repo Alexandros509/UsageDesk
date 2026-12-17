@@ -583,6 +583,29 @@ def test_small_taskbar_preview_preserves_all_hit_targets(window):
                 assert preview.scroll.viewport().rect().contains(rect.toAlignedRect())
 
 
+def test_multi_selection_is_visible_on_every_surface_and_survives_navigation(window):
+    widget, app = window
+    widget.show()
+    widget.navigate(4)
+    ed = widget.display_editor
+    for index, key in ((7, "mini"), (8, "capsule"), (9, "tray"), (10, "orbit"), (11, "taskbar")):
+        widget.navigate(index)
+        app.processEvents()
+        assert all(c.isVisible() and c.isEnabled() for c in ed.mode_checks.values())
+        ed.mode_checks[key].click()
+        assert ed.mode_checks["classic"].isChecked()
+        assert key in ed.value().active_modes
+    assert "6/6" in ed.mode_count.text()
+    ed.activate.click()
+    assert len(ed.value().active_modes) == 6
+    ed.mode_checks["taskbar"].click()
+    assert not ed.enable_strip.isChecked()
+    ed.enable_strip.click()
+    assert len(ed.value().active_modes) == 6
+    ed.validate()
+    assert len(widget.bar.store.load().active_modes) == 6
+
+
 def test_six_modes_independent_and_restore(window):
     from usagedesk.display_options import BAR_MODES
 
@@ -789,3 +812,13 @@ def test_missing_five_hour_value_stays_unknown_during_weekly_exhaustion():
     five = quota('five_hour', None, 18000)
     snap = Snapshot(datetime.now(UTC), [five, quota('seven_day', 100, 604800)])
     assert effective_usage(five, 'claude', snap) == (None, None, False)
+
+
+def test_all_six_mode_subsets_round_trip(tmp_path):
+    from usagedesk.display_options import BAR_MODES
+
+    store = DisplayStore(tmp_path)
+    for mask in range(1 << len(BAR_MODES)):
+        enabled = tuple(key for i, key in enumerate(BAR_MODES) if mask & (1 << i))
+        store.save(DisplayOptions(enabled_modes=enabled, surface_mode=next(iter(enabled), "classic")))
+        assert store.load().active_modes == enabled

@@ -21,7 +21,7 @@ from .formatting import reset_countdown
 from .i18n import tr
 from .orbit import Dial, Item, placement
 from .quota_paint import paint_pair, ui_font
-from .quota_view import brief, pair_quotas, service_pairs
+from .quota_view import brief, display_pairs, service_pairs, snapshot_key
 from .taskstrip import Shell, layout, paint_backplate, paint_usage
 
 
@@ -171,7 +171,7 @@ class DisplayPreview(QWidget):
         if not self.isVisible():
             return
         pane = self.bar.pane
-        signature = repr((pane.snapshots, pane.errors))
+        signature = (snapshot_key(pane.snapshots), tuple(pane.errors.items()))
         if signature != getattr(self, '_last_data', None):
             self._last_data = signature
             self.refresh()
@@ -216,11 +216,8 @@ class DisplayPreview(QWidget):
         self.rows = []
         pairs = []
         if visible.intersection(('mini', 'capsule', 'tray')):
-            for key, snapshot in pane.snapshots.items():
-                if o.hide_unselected and o.mode == 'custom' and not any(
-                        s.startswith(key + '/') for s in o.selected):
-                    continue
-                pairs.extend(pair_quotas(key, snapshot, self.select(snapshot, key, o)))
+            connected = tuple(k for k, session in pane.sessions.items() if session.tokens is not None)
+            pairs = display_pairs(pane.snapshots, o, self.select, {}, connected)
         if 'classic' in visible:
             bar.ensurePolished()
             bar.rebuild({})
@@ -230,7 +227,7 @@ class DisplayPreview(QWidget):
         focus = [next((q for q in pairs if q.key == o.focus_key), pairs[0])] if pairs else []
         # Reserve the footer, a scrollable settings row and any preview controls.
         available = max(44, editor.height()-214
-                        - (50 if editor.mode_bar.isVisible() else 0)
+                        - (editor.mode_bar.sizeHint().height() + 12 if editor.mode_bar.isVisible() else 0)
                         - (78 if self.scenarios.isVisible() else 0))
         self.orbit_height = min(142 if short or overview else 196, available-2)
         height = (bar.height()+7)*len(self.rows)

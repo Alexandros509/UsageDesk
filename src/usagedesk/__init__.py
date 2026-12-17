@@ -1,3 +1,3 @@
 """UsageDesk: independent Windows launcher, with gated provider integration."""
 
-__version__ = "0.2.0-alpha.5"
+__version__ = "0.2.0-beta.1"

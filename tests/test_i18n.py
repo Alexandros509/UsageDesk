@@ -24,7 +24,7 @@ def test_catalog_preserves_format_fields_and_has_no_korean_values():
 
 def test_all_translation_calls_are_catalogued():
     root = Path(__file__).parents[1] / 'src' / 'usagedesk'
-    for path in root.glob('*.py'):
+    for path in root.rglob('*.py'):
         for node in ast.walk(ast.parse(path.read_text('utf-8'))):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'tr':
                 assert isinstance(node.args[0], ast.Constant), path

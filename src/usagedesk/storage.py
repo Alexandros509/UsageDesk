@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .i18n import tr
-from .launcher import LauncherEntry
+from .rules.launch import LauncherEntry
 
 MAX_BYTES = 1024 * 1024
 

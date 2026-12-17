@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__
+from .application.settings import SettingsService
 from .applog import AppLog
 from .bar import UsageBar
 from .cpu import CpuMonitor
@@ -503,6 +504,7 @@ class MainWindow(QMainWindow):
         }
 
         self.usage = UsagePane(self.store.directory, self, prefs=self.prefs)
+        self.settings_service = SettingsService(self.pref_store, self.usage.notifications)
         self.usage.notifications.emit = self.show_tray_notification
         self.usage.toggle_quota_display_requested.connect(self.toggle_quota_display)
         self.usage.open_diagnostics_requested.connect(lambda: self.open_tab(6))
@@ -580,9 +582,12 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.display_page, tr("바 표시"))
         self.data_page = DataSettingsPage(self)
         self.tabs.addTab(self.data_page, tr("데이터·알림"))
-        self.diagnostics_page = DiagnosticsPage(self)
-        self.tabs.addTab(self.diagnostics_page, tr("연결 진단"))
-        self.reset_display_editor()
+        self._diagnostics_page = None
+        diagnostics_host = QWidget()
+        self.diagnostics_layout = QVBoxLayout(diagnostics_host)
+        self.diagnostics_layout.setContentsMargins(0, 0, 0, 0)
+        self.tabs.addTab(diagnostics_host, tr("연결 진단"))
+        self._display_editor = None
         self.search = SettingsSearch(self)
         top_line.addWidget(self.search, 1)
         content_layout.insertWidget(1, self.search.results)
@@ -620,19 +625,17 @@ class MainWindow(QMainWindow):
             graph_style=style,
             pace_weekdays_only=bool(weekdays_only),
         ).sanitized()
-        self.prefs = updated
         try:
-            self.pref_store.save(updated)
-        except OSError:
-            pass
-        self.usage.set_preferences(updated)
+            self.prefs = self.settings_service.save(updated)
+        except OSError as exc:
+            self.statusBar().showMessage(str(exc))
+            return
+        self.usage.set_preferences(self.prefs)
         if hasattr(self, "data_page"):
             self.data_page.load_from_owner()
 
     def apply_data_preferences(self, prefs: AppPreferences, notif_config) -> None:
-        self.prefs = prefs.sanitized()
-        self.pref_store.save(self.prefs)
-        self.usage.notifications.update_config(notif_config)
+        self.prefs = self.settings_service.save(prefs, notif_config)
         self.usage.set_preferences(self.prefs)
         self.bar.refresh()
         self.render()
@@ -645,18 +648,13 @@ class MainWindow(QMainWindow):
 
     def reset_all_defaults(self) -> str:
         # Preserve connected accounts and registered programs; reset display, data, alerts, hotkeys.
-        self.bar.apply_options(DisplayOptions())
-        default_prefs = AppPreferences(
-            onboarding_completed=self.prefs.onboarding_completed,
-            acknowledged_version=self.prefs.acknowledged_version,
-        )
-        self.prefs = default_prefs
         try:
-            self.pref_store.save(default_prefs)
-        except OSError:
-            pass
-        self.usage.notifications.reset_defaults()
-        self.usage.set_preferences(default_prefs)
+            self.prefs = self.settings_service.reset(self.prefs)
+        except OSError as exc:
+            return str(exc)
+        self.usage.set_preferences(self.prefs)
+        if not self.bar.apply_options(DisplayOptions()):
+            return tr("표시 설정을 저장할 수 없습니다.")
         hotkey_error = ""
         try:
             self.hotkeys.apply(default_hotkeys())
@@ -959,8 +957,9 @@ class MainWindow(QMainWindow):
     def poll(self):
         if self.polling or self.quitting:
             return
-        self.polling = True
-        self.submit(("poll", None), self.launcher.poll)
+        if self.launcher.needs_poll:
+            self.polling = True
+            self.submit(("poll", None), self.launcher.poll)
         enabled = self.bar.options.cpu_ai or self.bar.options.cpu_programs
         if enabled and not self.cpu_pending and time.monotonic() - self.cpu_last >= 2:
             self.cpu_pending = True
@@ -1031,7 +1030,7 @@ class MainWindow(QMainWindow):
             self.launch_pending.discard(entry_id)
         if kind == "poll":
             self.polling = False
-            if not error and value != self.statuses:
+            if not error and any(self.statuses.get(k) != v for k, v in value.items()):
                 self.statuses.update(value)
                 self.render()
         elif error:
@@ -1050,13 +1049,26 @@ class MainWindow(QMainWindow):
             )
             self.render()
 
+    @property
+    def diagnostics_page(self):
+        if self._diagnostics_page is None:
+            self._diagnostics_page = DiagnosticsPage(self)
+            self.diagnostics_layout.addWidget(self._diagnostics_page)
+        return self._diagnostics_page
+
+    @property
+    def display_editor(self):
+        if self._display_editor is None:
+            self.reset_display_editor()
+        return self._display_editor
+
     def reset_display_editor(self):
-        old = getattr(self, "display_editor", None)
+        old = self._display_editor
         if old is not None:
             self.display_layout.removeWidget(old)
             old.hide()
             old.deleteLater()
-        self.display_editor = DisplayEditor(self)
+        self._display_editor = DisplayEditor(self)
         self.display_layout.addWidget(self.display_editor)
         self.display_editor.go(self.pages[self.studio_page][0] if self.studio_page in (4,7,8,9,10,11,12,13) else 'classic')
         if hasattr(self, "search"):
@@ -1097,11 +1109,15 @@ class MainWindow(QMainWindow):
 
     def settings_tab_changed(self, index):
         self._sync_nav_header(index)
+        if index == 6:
+            self.diagnostics_page.show()
         if index == 5:
             self.data_page.show_graph(False)
         if index == 4:
-            editor = self.display_editor
-            if editor.value() == editor.baseline and not getattr(self.search, "jumping", False):
+            editor = self._display_editor
+            if editor is None:
+                self.reset_display_editor()
+            elif editor.value() == editor.baseline and not getattr(self.search, "jumping", False):
                 self.reset_display_editor()
             else:
                 editor.preview.refresh()
@@ -1150,8 +1166,8 @@ class MainWindow(QMainWindow):
         self.bar.hide()
         self.bar.compact.shutdown()
         self.usage.shutdown()
-        if hasattr(self, "diagnostics_page"):
-            self.diagnostics_page.shutdown()
+        if self._diagnostics_page is not None:
+            self._diagnostics_page.shutdown()
         self.timer.stop()
         self.pool.clear()
         self.tray.hide()

@@ -102,3 +102,33 @@ def pair_tooltip(pair, options):
     if pair.status:
         lines.append(pair.status)
     return '\n'.join(lines)
+
+
+def reading_key(snapshot):
+    """Freeze mutable collections so even an in-place edit invalidates the view."""
+    if snapshot is None:
+        return None
+    return (
+        snapshot.fetched_at, tuple(snapshot.limits), tuple(snapshot.notes),
+        tuple(snapshot.warnings), tuple(snapshot.aliases.items()), snapshot.extra_usage_enabled,
+        tuple(snapshot.quota_groups.items()), snapshot.extra_usage, snapshot.codex_credits,
+    )
+
+
+def snapshot_key(snapshots):
+    return tuple((key, reading_key(snapshot)) for key, snapshot in snapshots.items())
+
+
+def display_pairs(snapshots, options, select, statuses, authenticated):
+    """Apply the same provider order and visibility rules in the preview and live ribbons."""
+    pairs = []
+    for provider in PROVIDER_NAMES:
+        snapshot = snapshots.get(provider)
+        if snapshot is None and provider not in authenticated:
+            continue
+        if options.hide_unselected and options.mode == 'custom' and not any(
+                key.startswith(provider + '/') for key in options.selected):
+            continue
+        limits = select(snapshot, provider, options)
+        pairs.extend(pair_quotas(provider, snapshot, limits, statuses.get(provider, '')))
+    return pairs

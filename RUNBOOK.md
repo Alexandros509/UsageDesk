@@ -7,7 +7,7 @@ Windows x64 포터블 배포를 준비·검증·게시하고 문제가 생겼을
 
 ## 1. 배포할 소스 확정
 
-- a34 이후에는 [SemVer 2.0](https://semver.org/lang/ko/)을 적용합니다. 앱·pyproject·ZIP에는 `0.2.0-alpha.5`, GitHub 태그에는 `v0.2.0-alpha.5`을 씁니다. uv.lock에는 Python 정규형 `0.2.0a5`이 기록됩니다.
+- a34 이후에는 [SemVer 2.0](https://semver.org/lang/ko/)을 적용합니다. 앱·pyproject·ZIP에는 `0.2.0-beta.1`, GitHub 태그에는 `v0.2.0-beta.1`을 씁니다. uv.lock에는 Python 정규형 `0.2.0b1`이 기록됩니다.
 - 개발 중에는 `alpha.N`, `beta.N`, `rc.N` 순으로 검증하고 정식판에서 접미사를 제거합니다. 같은 단계에서는 번호를 올립니다. 초기 개발 중 새 기능은 부버전, 호환되는 수정은 수버전을 올립니다. 호환성 변경은 CHANGELOG.md에 기록합니다.
 - Windows 11 x64에서 `setup.ps1`로 개발 환경을 준비합니다. 이미 준비했다면 다시 실행할 필요가 없습니다.
 - 기능 변경 시 `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py`, 두 README의 버전을 맞춥니다. 이미 게시한 버전의 ZIP을 다른 내용으로 교체하지 않습니다.
@@ -118,7 +118,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Release draft creation failed' }
 
 초안에서 변경 사항·설치/업데이트 방법·알려진 제한을 한국어와 영어로 작성합니다.
 대상 커밋, 버전, 첨부 파일 3개, 해시, 고지와 대응 소스를 재확인합니다.
-서명하지 않은 알파 배포라는 점을 명시하고, 검토가 끝난 뒤 GitHub에서 명시적으로 게시합니다.
+서명하지 않은 베타 배포라는 점을 명시하고, 검토가 끝난 뒤 GitHub에서 명시적으로 게시합니다.
 문서 푸시와 Release 게시를 별개 작업으로 취급합니다.
 
 ## 7. 설치 교체와 롤백

@@ -69,15 +69,16 @@ class SettingsSearch(QWidget):
         self.query.returnPressed.connect(self.first)
         self.changed.toggled.connect(self.refresh)
         self.baselines = {}
-        for index in (2, 3, 4, 5):
+        for index in (2, 3, 5):
             self.capture(index)
 
     def fields(self, index):
-        editor = self.owner.display_editor
+        editor = self.owner._display_editor
         root = editor.tabs if index == 4 else self.owner.tabs.widget(index)
         for kind in (QCheckBox, QComboBox, QSlider, QKeySequenceEdit):
             yield from (c for c in root.findChildren(kind) if not c.property("mirror"))
         if index == 4:
+            yield from editor.mode_checks.values()
             yield from editor.color_buttons.values()
 
     def capture(self, index):
@@ -100,7 +101,11 @@ class SettingsSearch(QWidget):
         self.results.setVisible(changed or bool(query))
         count = sum(value(w) != old for fields in self.baselines.values() for w, old in fields.items())
         edits = sum(value(w) != old for w, old in self.baselines.get(4, {}).items())
-        self.owner.display_editor.pending.setText(tr('저장 전 변경 {p0}개', p0=edits) if edits else '')
+        if self.owner._display_editor is None and (changed or query):
+            self.owner.reset_display_editor()
+            return
+        if self.owner._display_editor is not None:
+            self.owner.display_editor.pending.setText(tr('저장 전 변경 {p0}개', p0=edits) if edits else '')
         self.changed.setText(tr('변경만 보기') + (f'  ·  {count}' if count else ''))
         if not (changed or query):
             return

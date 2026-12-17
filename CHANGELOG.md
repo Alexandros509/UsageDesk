@@ -1,5 +1,15 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-beta.1
+
+[alpha.5와 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-alpha.5...v0.2.0-beta.1)
+
+- 각 표시 설정의 미리보기 아래에서 여섯 모드를 동시에 선택합니다. 선택 개수를 표시하고 창 너비에 맞춰 체크박스를 다시 배치합니다.
+- 기본 표시 방식과 개별 모드 사용 여부를 분리했습니다. 기존 설정과 모드별 위치를 유지합니다.
+- 표시 편집기와 진단 화면을 필요할 때 생성하고 유휴 상태의 프로그램 조회와 화면 갱신을 줄였습니다.
+- 사용량 응답 변환, 계정 연결, 알림 규칙, 설정 저장, 실행 대상 검증, 단축키 등록, Windows 연동과 업데이트 선택을 분리했습니다.
+- [검증 기록](docs/verification-beta1.md)에 테스트와 성능 측정 조건을 정리했습니다.
+
 ## 0.2.0-alpha.5
 
 [이전 시험판과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-alpha.4...v0.2.0-alpha.5)

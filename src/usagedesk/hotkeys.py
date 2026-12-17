@@ -18,6 +18,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .adapters.windows_keys import (
+    WindowsKeys as WindowsKeys,
+)
+from .application.shortcuts import change_bindings
 from .i18n import tr
 
 ACTIONS = {"toggle": tr('바 표시·숨기기'), "usage": tr('사용량 창 열기'),
@@ -52,21 +56,6 @@ def parse_key(text):
     modifiers = (2 if mods & Qt.ControlModifier else 0) | (1 if mods & Qt.AltModifier else 0)
     modifiers |= 4 if mods & Qt.ShiftModifier else 0
     return modifiers, vk
-
-
-class WindowsKeys:
-    def __init__(self):
-        self.user = ctypes.WinDLL("user32", use_last_error=True)
-        self.user.RegisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.UINT, wintypes.UINT]
-        self.user.RegisterHotKey.restype = wintypes.BOOL
-        self.user.UnregisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int]
-        self.user.UnregisterHotKey.restype = wintypes.BOOL
-
-    def register(self, identifier, combo):
-        return bool(self.user.RegisterHotKey(None, identifier, combo[0] | 0x4000, combo[1]))
-
-    def unregister(self, identifier):
-        self.user.UnregisterHotKey(None, identifier)
 
 
 class Hotkeys(QAbstractNativeEventFilter):
@@ -113,30 +102,14 @@ class Hotkeys(QAbstractNativeEventFilter):
         clean = {"enabled": config["enabled"], "keys": normalized}
         if not clean["enabled"]:
             wanted = {}
-        added = {}
         try:
-            for combo in wanted:
-                if combo in self.bindings:
-                    continue
-                occupied = {v[0] for v in (*self.bindings.values(), *added.values())}
-                identifier = next(i for i in range(0x6000, 0xBFFF) if i not in occupied)
-                if not self.backend.register(identifier, combo):
-                    raise ValueError(tr('단축키 {p0}을 등록할 수 없습니다. 다른 조합을 선택하세요.',
-                                        p0=normalized[wanted[combo]]))
-                added[combo] = (identifier, wanted[combo])
-            if persist:
-                self.write(clean)
+            self.bindings = change_bindings(
+                self.backend, self.bindings, wanted, clean, self.write if persist else None
+            )
         except (OSError, ValueError):
-            for identifier, _ in added.values():
-                self.backend.unregister(identifier)
             if not persist:
                 self.config = clean
             raise
-        for combo, (identifier, _) in self.bindings.items():
-            if combo not in wanted:
-                self.backend.unregister(identifier)
-        all_bindings = self.bindings | added
-        self.bindings = {c: (all_bindings[c][0], a) for c, a in wanted.items()}
         self.config, self.error = clean, ""
 
     def dispatch(self, identifier):

@@ -311,6 +311,8 @@ def test_display_save_stays_visible_when_content_scrolls(window, app, size):
     app.processEvents()
     editor = window.display_editor
     save = editor.findChild(QPushButton, 'saveDisplay')
+    for check in editor.mode_checks.values():
+        assert check.width() >= check.sizeHint().width()
     before = save.mapTo(window, QPoint(0, 0))
     scroll = editor.display_scroll.verticalScrollBar()
     scroll.setValue(scroll.maximum())
@@ -347,3 +349,28 @@ def test_folder_launcher_persists_kind_and_never_runs_file(window, tmp_path, mon
     with pytest.raises(ValueError):
         window.launcher.start(restored)
     assert len(calls) == 1
+
+
+def test_lazy_pages_and_search_preserve_unsaved_mode_choices(window):
+    assert window._display_editor is None and window._diagnostics_page is None
+    window.search.query.setText("mini")
+    assert window._display_editor is not None
+    ed = window.display_editor
+    ed.mode_checks["mini"].click()
+    assert ed.mode_checks["mini"] in window.search.baselines[4]
+    window.navigate(6)
+    assert window._diagnostics_page is not None
+    window.navigate(4)
+    assert window.display_editor is ed
+    assert set(ed.value().active_modes) == {"classic", "mini"}
+
+
+def test_idle_launcher_submits_no_worker_until_tracking(window, monkeypatch):
+    jobs = []
+    monkeypatch.setattr(window, "submit", lambda kind, op: jobs.append(kind))
+    window.poll()
+    assert ("poll", None) not in jobs
+    window.launcher.needs_poll = True
+    window.poll()
+    window.poll()
+    assert jobs.count(("poll", None)) == 1

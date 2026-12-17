@@ -16,6 +16,7 @@ from .ports import (
     AccountSource,
     Cadence,
     EventLog,
+    LinkedSource,
     ProviderError,
     Reading,
     UsageNotifications,
@@ -34,10 +35,12 @@ class UsageService:
         *,
         revision: Callable[[str], object | None],
         uses_cursor: Callable[[], bool],
+        connections: Mapping[str, LinkedSource] | None = None,
         uniform: Callable[[float, float], float] = random.uniform,
     ):
         self.sessions = sessions
         self.accounts = accounts
+        self.connections = connections or {}
         self.notifications = notifications
         self.names = names
         self.log = log
@@ -99,6 +102,24 @@ class UsageService:
             self.clear_reading(key)
         self.policies[key].reconnect()
         self.policies[key].begin(now, True)
+
+    def connect(self, key, now, *arguments):
+        epoch = self.sessions[key].reset()
+        self.start_login(key, now)
+        # Credentials stay in the worker closure, outside the display model and logs.
+        return lambda: self.connections[key].connect(epoch, *arguments)
+
+    def authorize(self, key, epoch, transaction, code, now, *, adding):
+        if epoch != self.sessions[key].epoch:
+            raise ProviderError("CANCELLED")
+        self.start_login(key, now, clear=adding)
+        return lambda: self.accounts[key].login(epoch, transaction, code, add_mode=adding)
+
+    def account_choices(self, key):
+        source = self.accounts[key]
+        items = [(a.display_name, a.id) for a in source.list_accounts()]
+        active = source.active_account() if items else None
+        return items, active.id if active else None
 
     def switch_account(self, key, account_id):
         if not self.accounts[key].switch_account(account_id):

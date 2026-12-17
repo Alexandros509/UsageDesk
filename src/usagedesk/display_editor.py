@@ -551,9 +551,9 @@ class DisplayDialog(QDialog):
             limits.setVisible(mode not in ('orbit', 'taskbar'))
             limit_note.setVisible(mode not in ('orbit', 'taskbar'))
             self.tabs.setTabEnabled(2, classic)
-            self.task_switch.setEnabled(mode != 'taskbar')
+            self.task_switch.setEnabled(hasattr(self, 'activate') or mode != 'taskbar')
             self.task_switch.blockSignals(True)
-            self.task_switch.setChecked(mode == 'taskbar' or self.taskbar_enabled.isChecked())
+            self.task_switch.setChecked(self.taskbar_enabled.isChecked() or (mode == 'taskbar' and not hasattr(self, 'activate')))
             self.task_switch.blockSignals(False)
         self.surface_mode.currentIndexChanged.connect(sync_sections)
         self.taskbar_enabled.toggled.connect(sync_sections)
@@ -762,17 +762,26 @@ class DisplayEditor(DisplayDialog):
         self.activate = QPushButton()
         self.activate.clicked.connect(self.activate_mode)
         self.mode_bar = QWidget()
-        row = QHBoxLayout(self.mode_bar)
-        row.setContentsMargins(0, 0, 0, 0)
-        self.current_check = QCheckBox()
-        row.addWidget(self.current_check)
-        row.addWidget(self.activate, 1)
+        panel = QVBoxLayout(self.mode_bar)
+        panel.setContentsMargins(0, 0, 0, 0)
+        panel.setSpacing(4)
+        row = QHBoxLayout()
+        panel.addLayout(row)
+        self.mode_count = QLabel()
+        row.addWidget(self.mode_count)
+        row.addStretch()
+        self.mode_grid = QGridLayout()
+        self.mode_grid.setVerticalSpacing(2)
+        self.mode_grid.setHorizontalSpacing(8)
+        panel.addLayout(self.mode_grid)
+        self.mode_columns = 0
+        self.arrange_modes()
+        row.addWidget(self.activate)
         self.default_label = QLabel(tr('기본 표시 방식'))
         self.default_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        row.addWidget(self.default_label, 1)
+        row.addWidget(self.default_label)
         self.mode_bar.setMinimumHeight(32)
         self.layout().insertWidget(0, self.mode_bar)
-        self.current_check.toggled.connect(lambda checked: self.mode_checks[self.view].setChecked(checked))
         for check in self.mode_checks.values():
             check.toggled.connect(self.update_activation)
         self.surface_mode.currentIndexChanged.connect(
@@ -790,12 +799,30 @@ class DisplayEditor(DisplayDialog):
         self.tabs.currentChanged.connect(self.preview.refresh)
         for combo in self.tabs.findChildren(QComboBox):
             combo.currentIndexChanged.connect(self.preview.refresh)
-        for check in self.tabs.findChildren(QCheckBox):
+        for check in [*self.tabs.findChildren(QCheckBox), *self.mode_checks.values()]:
             check.toggled.connect(self.preview.refresh)
         for button in self.color_buttons.values():
             button.clicked.connect(self.preview.refresh)
         owner.usage.changed.connect(self.preview.refresh_data)
         self.preview.refresh()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, 'mode_columns'):
+            self.arrange_modes()
+
+    def arrange_modes(self):
+        widths = [c.sizeHint().width() for c in self.mode_checks.values()]
+        available = self.width() - self.layout().contentsMargins().left() - self.layout().contentsMargins().right()
+        for columns in (6, 3, 2):
+            needed = sum(max(widths[i::columns]) for i in range(columns)) + 8 * (columns - 1)
+            if needed <= available:
+                break
+        if columns != self.mode_columns:
+            self.mode_columns = columns
+            for i, check in enumerate(self.mode_checks.values()):
+                self.mode_grid.removeWidget(check)
+                self.mode_grid.addWidget(check, i // columns, i % columns)
 
     def reveal_mode(self):
         if getattr(self, 'view', '') in ('classic', 'mini', 'capsule', 'tray'):
@@ -810,15 +837,14 @@ class DisplayEditor(DisplayDialog):
 
     def update_activation(self):
         mode = getattr(self, 'view', '')
-        self.mode_bar.setVisible(mode in self.mode_checks)
+        self.mode_count.setText(tr('동시에 표시') + f"  {sum(c.isChecked() for c in self.mode_checks.values())}/6")
+        self.mode_bar.setVisible(mode != 'colors')
         if mode not in self.mode_checks:
+            self.activate.hide()
+            self.default_label.hide()
             return
-        active = self.mode_checks[mode].isChecked()
-        default = active and self.value().surface_mode == mode
-        self.current_check.blockSignals(True)
-        self.current_check.setChecked(active)
-        self.current_check.setText(self.mode_names[mode])
-        self.current_check.blockSignals(False)
+        self.current_check = self.mode_checks[mode]
+        default = self.current_check.isChecked() and self.value().surface_mode == mode
         self.activate.setVisible(not default)
         self.default_label.setVisible(default)
         self.activate.setText(tr('기본 표시 방식으로 선택'))
@@ -848,7 +874,7 @@ class DisplayEditor(DisplayDialog):
         for section, visible in (
             (self.basic, True),
             (self.visual, key in ('colors', 'classic', 'mini', 'capsule')),
-            (self.mode_group, key == 'services'),
+            (self.mode_group, False),
             (self.targets, key == 'services'),
             (self.orbit_controls, key == 'orbit'),
         ):

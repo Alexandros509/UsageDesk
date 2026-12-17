@@ -147,7 +147,7 @@ def main() -> int:
     window.pool.waitForDone()  # Only waits for local requests, never for launched CMD lifetime.
     window.usage.shutdown()
     window.usage.pool.waitForDone()
-    if hasattr(window, "diagnostics_page"):
+    if getattr(window, "_diagnostics_page", None) is not None:
         window.diagnostics_page.shutdown()
     AppLog.end_session()
     server.close()

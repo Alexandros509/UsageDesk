@@ -11,11 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_internal_imports_are_acyclic():
     graph = TopologicalSorter()
-    for path in (ROOT / 'src' / 'usagedesk').glob('*.py'):
+    root = ROOT / 'src' / 'usagedesk'
+    for path in root.rglob('*.py'):
+        name = '.'.join(path.relative_to(root).with_suffix('').parts)
         for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
-            if isinstance(node, ast.ImportFrom) and node.level == 1:
+            if isinstance(node, ast.ImportFrom) and node.level:
                 deps = [node.module] if node.module else [alias.name for alias in node.names]
-                graph.add(path.stem, *(dep.split('.')[0] for dep in deps))
+                prefix = name.split('.')[:-node.level]
+                graph.add(name, *('.'.join([*prefix, dep]) for dep in deps))
     graph.prepare()
 
 
@@ -56,3 +59,24 @@ def test_quota_domain_has_no_runtime_adapters():
             assert node.level == 0 and node.module in sys.stdlib_module_names
         elif isinstance(node, ast.Import):
             assert all(item.name.split('.')[0] in sys.stdlib_module_names for item in node.names)
+
+
+def test_core_dependencies_are_inward_only():
+    root = ROOT / 'src' / 'usagedesk'
+    core = {'accounts', 'domain', 'quota_rules', 'taskbar_layout', 'messages', 'i18n_catalog',
+            'ports', 'usage_service', 'account_repository'}
+    for package in ('rules', 'application'):
+        core.update(package + '.' + path.stem for path in (root / package).glob('*.py'))
+    for name in core:
+        path = root.joinpath(*name.split('.')).with_suffix('.py')
+        for node in ast.walk(ast.parse(path.read_text('utf-8'))):
+            if isinstance(node, ast.ImportFrom) and node.level:
+                target = '.'.join([*name.split('.')[:-node.level], node.module or ''])
+                assert target in core, (name, target)
+                if name.startswith('rules.'):
+                    assert target not in {'ports', 'usage_service', 'account_repository'}
+                    assert not target.startswith('application.')
+            elif isinstance(node, ast.ImportFrom):
+                assert node.module.split('.')[0] in sys.stdlib_module_names, (name, node.module)
+            elif isinstance(node, ast.Import):
+                assert all(i.name.split('.')[0] in sys.stdlib_module_names for i in node.names), name

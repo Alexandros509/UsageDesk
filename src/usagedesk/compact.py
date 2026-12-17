@@ -30,10 +30,12 @@ from .monitors import choose_screen, keep_on_screen, screen_id
 from .quota_paint import paint_pair, panel, ui_font
 from .quota_view import (
     brief,
-    pair_quotas,
+    display_pairs,
     pair_tooltip,
     percent,
+    reading_key,
     service_pairs,
+    snapshot_key,
 )
 
 
@@ -179,7 +181,7 @@ class QuotaContent(QWidget):
         bar = self.controller.bar
         fg, _, _ = bar.colors()
         self.setStyleSheet(f'QLabel {{color:{fg.name()}; background:transparent; font-size:12px;}}')
-        signature = (tuple(repr(p) for p in pairs), bar.options, details)
+        signature = (tuple((p, reading_key(p.snapshot)) for p in pairs), bar.options, details)
         if signature == self.keys:
             return
         self.keys = signature
@@ -501,17 +503,8 @@ class CompactSurfaces(QObject):
             (w for w in self.ribbons.values() if w.isVisible()), None)
 
     def collect(self, statuses, authenticated):
-        pairs = []
-        for provider in PROVIDER_NAMES:
-            snapshot = self.bar.pane.snapshots.get(provider)
-            if snapshot is None and provider not in authenticated:
-                continue
-            if self.bar.options.hide_unselected and self.bar.options.mode == 'custom' and not any(
-                    key.startswith(provider + '/') for key in self.bar.options.selected):
-                continue
-            limits = self.select_limits(snapshot, provider, self.bar.options)
-            pairs.extend(pair_quotas(provider, snapshot, limits, statuses.get(provider, '')))
-        return pairs
+        return display_pairs(self.bar.pane.snapshots, self.bar.options, self.select_limits,
+                             statuses, authenticated)
 
     def focused_pair(self):
         return next((p for p in self.pairs if p.key == self.bar.options.focus_key), self.pairs[0])
@@ -549,7 +542,7 @@ class CompactSurfaces(QObject):
             return
         pane = self.bar.pane
         if snapshot_state is None:
-            snapshot_state = repr(pane.snapshots)
+            snapshot_state = snapshot_key(pane.snapshots)
         statuses = {key: card[0].text() for key, card in pane.cards.items()}
         authenticated = tuple(key for key in PROVIDER_NAMES
                               if getattr(pane.sessions.get(key), 'tokens', None) is not None)

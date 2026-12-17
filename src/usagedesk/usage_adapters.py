@@ -31,6 +31,7 @@ def create_usage_service(directory):
         NotificationCoordinator(directory),
         PROVIDER_NAMES,
         AppLog,
+        connections={key: source for key, source in sessions.items() if key not in CONFIGS},
         revision=revision,
         uses_cursor=lambda: sessions["grokbot"].source == "cursor",
     )

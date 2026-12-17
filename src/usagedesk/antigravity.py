@@ -22,7 +22,7 @@ from pathlib import Path
 from .domain import QuotaLimit
 from .i18n import tr
 from .oauth import ProviderError
-from .providers import Snapshot
+from .rules.reading import Snapshot
 
 INSTALL_URL = 'https://antigravity.google/docs/getting-started'
 OUTPUT_LIMIT = 1024 * 1024
