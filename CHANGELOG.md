@@ -1,5 +1,12 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-beta.4
+
+[beta.3과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.3...v0.2.0-beta.4)
+
+- Gemini 아이콘의 안쪽 별을 18°로 유지하고 배율을 170%에서 150%로 줄였습니다. 네 조각 사이의 틈이 좁아지고 작은 크기에서 색이 더 선명하게 보입니다.
+- 전체 바와 접힌 집중 캡슐, 플로팅 버튼의 펼친 목록에도 서비스별 이름 색상을 적용했습니다. Claude는 주황, Codex는 청록, Gemini(Antigravity)는 파랑, Grok과 Grok Bot은 보라색입니다. 밝은 배경에서는 색을 진하게 조정하고 단색 테마는 유지합니다.
+
 ## 0.2.0-beta.3
 
 [beta.2와 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.2...v0.2.0-beta.3)

@@ -108,6 +108,33 @@ def test_display_editor_exposes_all_modes_and_preserves_previous_placement(windo
         app.processEvents()
 
 
+@pytest.mark.parametrize("appearance", ["light", "dark"])
+def test_bar_and_capsule_paint_service_names_with_orbit_palette(window, monkeypatch, appearance):
+    from PySide6.QtGui import QPainter
+
+    from usagedesk.quota_paint import label_color
+
+    widget, app = window
+    bar = widget.bar
+    assert bar.apply_options(replace(bar.options, enabled_modes=("classic", "capsule"),
+                                     appearance=appearance, provider_names=True))
+    app.processEvents()
+    chip = bar.compact.ribbon.chips[0]
+    drawn = []
+    draw = QPainter.drawText
+
+    def record(painter, *args):
+        drawn.append((args[-1], painter.pen().color()))
+        return draw(painter, *args)
+
+    monkeypatch.setattr(QPainter, "drawText", record)
+    expected = label_color(chip.pair.provider, bar.options, light=appearance == "light")
+    for surface in (bar, chip):
+        drawn.clear()
+        surface.grab()
+        assert (chip.pair.label, expected) in drawn
+
+
 def test_capsule_collapses_and_restores_without_reserving_the_entire_screen(window):
     widget, app = window
     bar = widget.bar

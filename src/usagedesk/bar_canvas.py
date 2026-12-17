@@ -31,6 +31,7 @@ from .formatting import (
     weekly_explanation,
 )
 from .i18n import tr
+from .quota_paint import label_color
 from .quota_rules import effective_usage
 from .shapes import paint_quota_gauge
 
@@ -307,8 +308,10 @@ class BarCanvas(QWidget):
                     continue
                 painter.drawPixmap(QRect(rect.left() + 5, (rect.height() - 23) // 2, 23, 23), pixmap)
                 caption = painter.fontMetrics().elidedText(text, Qt.ElideRight, rect.width() - 28)
+                painter.setPen(label_color(provider, self.options, light=background.lightness() >= 128))
                 painter.drawText(rect.adjusted(28, 0, 0, -12 if self.options.cpu_ai else 0), Qt.AlignCenter, caption)
                 if self.options.cpu_ai:
+                    painter.setPen(foreground)
                     painter.save()
                     font = QFont(self.font())
                     font.setPointSizeF(max(7, font.pointSizeF() - 2))

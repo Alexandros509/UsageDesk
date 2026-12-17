@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QAbstractButton, QApplication, QScrollArea, QWidge
 
 from .i18n import tr
 from .monitors import keep_on_screen, screen_id
-from .quota_paint import SERVICE_COLORS, paint_pair, panel, service_image, ui_font
+from .quota_paint import SERVICE_COLORS, label_color, paint_pair, panel, service_image, ui_font
 from .quota_view import brief, pair_tooltip, value
 
 
@@ -115,7 +115,7 @@ class Preview(QWidget):
             for i, pair in enumerate(self.rows):
                 y = 30+i*33
                 p.drawPixmap(QRect(13, y+3, 23, 23), service_image(bar, pair))
-                p.setPen(QColor(SERVICE_COLORS[pair.provider]))
+                p.setPen(label_color(pair.provider, bar.options))
                 p.setFont(ui_font(14, True))
                 p.drawText(44, y+20, pair.label)
                 p.setPen(QColor('#f2f6ff'))
@@ -150,8 +150,11 @@ class Item(QAbstractButton):
         with QPainter(self) as p:
             paint_pair(p, QRectF(4, 4, 38, 38), pair, bar)
             if self.width() > 46:
+                fg, bg, _ = bar.colors()
+                p.setPen(label_color(pair.provider, bar.options, light=bg.lightness() >= 128))
                 p.setFont(ui_font(12, True))
                 p.drawText(47, 18, pair.label)
+                p.setPen(fg)
                 p.setFont(ui_font(12))
                 p.drawText(47, 35, '  '.join(brief(pair, q, bar.options) for q in (pair.five, pair.week)))
             if self.underMouse() or self.hasFocus():

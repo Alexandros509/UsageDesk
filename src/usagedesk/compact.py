@@ -121,7 +121,7 @@ class QuotaChip(QAbstractButton):
             if bar.options.provider_names:
                 name = self.pair.label.split(' · ', 1)[-1]
                 painter.setFont(ui_font(12, True))
-                painter.setPen(fg)
+                painter.setPen(label_color(self.pair.provider, bar.options, light=bg.lightness() >= 128))
                 painter.drawText(QRect(left, 0, 78, 20), Qt.AlignVCenter,
                                  painter.fontMetrics().elidedText(name, Qt.ElideRight, 78))
                 painter.setPen(muted)

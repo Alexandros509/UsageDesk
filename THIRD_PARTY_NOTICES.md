@@ -86,7 +86,7 @@ fonts used for screenshots are not bundled.
 
 The UsageDesk dial is original vector artwork rendered by `scripts/package_icon.py`.
 
-UsageDesk uses custom service symbols CL05, CXC08-A, GM-18-170 and K25.
+UsageDesk uses custom service symbols CL05, CXC08-A, GM-18-150 and K25.
 They do not imply endorsement by the service owners.
 
 README screenshots render real Qt widgets with synthetic quota values, fictional
