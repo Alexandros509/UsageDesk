@@ -6,6 +6,8 @@ MIT가 포함 라이브러리의 라이선스를 대체하지 않습니다.
 
 ## 받는 파일
 
+- `UsageDesk-<version>-Setup.exe`는 현재 사용자용 설치 파일입니다. 같은 이름 뒤에
+  `.sha256`이 붙은 파일과 `Get-FileHash` 결과를 비교할 수 있습니다.
 - `UsageDesk-<version>-windows-x64.zip`: 압축을 풀고 UsageDesk.exe를 실행합니다.
   `_internal` 폴더를 포함한 전체 폴더를 함께 유지하세요.
 - `UsageDesk-<version>-sources.zip`: 동일 버전의 프로젝트 소스, 빌드 스크립트,
@@ -15,6 +17,20 @@ MIT가 포함 라이브러리의 라이선스를 대체하지 않습니다.
 배포자는 위 파일을 같은 Release에 함께 게시해야 합니다. 외부 링크만으로
 소스 제공을 대신하지 않습니다. 현재 버전은 서명하지 않은 Windows x64 베타
 빌드입니다. SmartScreen 평판이나 코드 서명을 획득했다고 주장하지 않습니다.
+
+## 설치형 EXE 빌드
+
+포터블 패키징을 마친 뒤 Windows에서 NSIS 3.13으로
+`python scripts/build_installer.py --makensis "C:\Program Files (x86)\NSIS\makensis.exe"`를
+실행합니다. 컴파일러가 PATH에 있으면 인수를 생략할 수 있습니다. 빌드 스크립트는
+`dist/<version>`의 ZIP 체크섬을 대조한 뒤 같은 폴더에 Setup.exe와 별도 해시를 생성합니다.
+beta.6에서는 기존 릴리스에 설치 파일을 추가했으므로 설치 스크립트는
+저장소의 [빌드 도구](scripts/build_installer.py)와 [NSIS 정의](packaging/UsageDesk.nsi)를 사용하세요.
+
+설치 위치의 `app`은 업데이트 시 교체되므로 `Uninstall.exe`는 상위에 둡니다.
+제거 프로그램은 설치 당시 목록에 있는 파일만 지웁니다. 이후 버전에서 추가된 파일은
+남을 수 있습니다. 배포 전 이전 설치본에서 업데이트 후 바로가기와 설정 유지,
+제거 동작을 확인하세요.
 
 ## 라이선스와 교체 권리
 

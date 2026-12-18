@@ -40,7 +40,9 @@
   </a>
 </p>
 
-<sub>Windows 11 x64 (Python 3.13 + uv 소스 실행 · PyInstaller 포터블 베타 빌드) &nbsp;·&nbsp; <a href="#-개인정보--로컬-저장-및-보안-정책">로컬 DPAPI 암호화 · 텔레메트리 없음</a></sub>
+<sub>Windows 11 x64 · 설치형 EXE · 포터블 ZIP · Python 3.13 + uv &nbsp;·&nbsp; <a href="#-개인정보--로컬-저장-및-보안-정책">로컬 DPAPI 암호화 · 텔레메트리 없음</a></sub>
+
+**[beta.6 설치형 EXE 다운로드](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.6/UsageDesk-0.2.0-beta.6-Setup.exe)** · [설치 파일 SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.6/UsageDesk-0.2.0-beta.6-Setup.exe.sha256) · [포터블 ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.6/UsageDesk-0.2.0-beta.6-windows-x64.zip)
 
 <p>
   <a href="#-프로젝트-배경--비교--적합성">배경·비교</a> ·
@@ -84,7 +86,11 @@
 | --- | --- | --- |
 | ![밀착 툴팁](docs/images/strip-hover.png) | ![기본 미리보기](docs/images/button-preview.png) | ![기간별 사용량](docs/images/quota-popup.png) |
 
-### 자체 업데이트
+### Windows 설치와 자체 업데이트
+
+처음 사용한다면 설치형 EXE를 실행하세요. 관리자 권한 없이 현재 사용자 계정에 설치되며 설치 위치와 바탕 화면 바로가기 생성을 선택할 수 있습니다. 기본 실행 경로는 `%LOCALAPPDATA%\Programs\UsageDesk\app\UsageDesk.exe`입니다. 시작 메뉴에서 실행하고 Windows **설정 → 앱 → 설치된 앱**에서 제거할 수 있습니다. 제거해도 사용자 설정은 남습니다.
+
+포터블에서 설치형으로 옮길 때는 기존 앱을 트레이에서 종료하고 별도 폴더에 설치하세요. 기본 설정은 그대로 사용합니다. 작업 표시줄에 기존 경로를 고정했다면 새 시작 메뉴 항목을 다시 고정하세요. 두 배포판 모두 앱에서 자체 업데이트할 수 있으며 업데이트마다 설치 파일을 다시 받을 필요가 없습니다.
 
 **beta.5 사용자**는 **일반·업데이트 → 시험판도 받기 → 업데이트 확인 → 다운로드 및 검증 → 업데이트 및 재시작**을 선택하세요. 자동 다운로드가 켜져 있다면 검증이 끝난 뒤 재시작만 승인하면 됩니다.
 
@@ -395,7 +401,8 @@ UsageDesk/
 | --- | --- | --- | --- |
 | **소스 빠른 시작** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | `uv.lock` 기준으로 Python 3.13과 의존성을 프로젝트 내부 `.venv`에 격리 설치합니다. |
 | **포터블 베타 EXE 빌드** | 로컬 배포 / EXE 실행 | `.\build.ps1` | `dist\0.2.0-beta.6\UsageDesk\`에 포터블 폴더를 생성하고 자동 스모크 테스트까지 검증합니다. **EXE만 옮기지 말고 폴더 전체를 이동**하세요. |
-| **릴리스 아카이브 패키징** | 배포 검수 / 무결성 확인 | `python scripts/package_release.py` | EXE ZIP · 대응 소스 ZIP · `SHA256SUMS` 체크섬을 함께 생성합니다. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
+| **릴리스 아카이브 패키징** | 배포 검수 / 무결성 확인 | `python scripts/package_release.py` | EXE ZIP · 대응 소스 ZIP · `SHA256SUMS.txt` 체크섬을 함께 생성합니다. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
+| **설치형 EXE 빌드** | Windows x64 · NSIS 3.13 | `python scripts/build_installer.py` | 패키징한 ZIP을 검증하고 사용자별 설치 파일과 SHA-256 파일을 생성합니다. |
 | **디버그 UI 시뮬레이터** | 실제 계정 없이 UI/알림/그래프 테스트 | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | 일반 설정 하단에 슬라이더 시뮬레이터가 열려 바·페이스 그래프·배지를 실시간으로 시험할 수 있습니다. |
 
 ### 2. 서비스별 지원 기능 매트릭스

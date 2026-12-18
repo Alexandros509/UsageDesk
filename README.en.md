@@ -40,7 +40,9 @@
   </a>
 </p>
 
-<sub>Windows 11 x64 (Python 3.13 + uv source run · PyInstaller portable beta build) &nbsp;·&nbsp; <a href="#-privacy-local-storage--security-policy">Local DPAPI Encryption · Zero Telemetry</a></sub>
+<sub>Windows 11 x64 · Installer EXE · Portable ZIP · Python 3.13 + uv &nbsp;·&nbsp; <a href="#-privacy-local-storage--security-policy">Local DPAPI Encryption · Zero Telemetry</a></sub>
+
+**[Download the beta.6 installer](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.6/UsageDesk-0.2.0-beta.6-Setup.exe)** · [Installer SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.6/UsageDesk-0.2.0-beta.6-Setup.exe.sha256) · [Portable ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.6/UsageDesk-0.2.0-beta.6-windows-x64.zip)
 
 <p>
   <a href="#-background-comparison--fit-check">Background &amp; Fit</a> ·
@@ -84,7 +86,11 @@ Percentages and reset times now align to separate right edges in taskbar hover c
 | --- | --- | --- |
 | ![Taskbar hover](docs/images/strip-hover-en.png) | ![Taskbar preview](docs/images/button-preview-en.png) | ![Quota columns](docs/images/quota-popup-en.png) |
 
-### In-app updates
+### Windows installation and in-app updates
+
+Run Setup for a per-user installation without administrator privileges. Choose the destination and optional desktop shortcut. The default executable is `%LOCALAPPDATA%\Programs\UsageDesk\app\UsageDesk.exe`. Launch from Start and uninstall via **Settings → Apps → Installed apps**. Uninstalling preserves user settings.
+
+When switching from portable, quit the existing app from the tray and install into a separate directory. Both builds use the same default settings. Replace any old taskbar pin with the new Start menu entry. Both builds support in-app updates without rerunning Setup.
 
 **From beta.5**, enable **Include prereleases** in General settings, then choose **Check for updates → Download and verify → Update and restart**. If automatic downloads are enabled, confirm the restart after verification.
 
@@ -396,6 +402,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | **Quick Start (Source)** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | Installs Python 3.13 and pinned dependencies from `uv.lock` into local `.venv`. |
 | **Portable Beta EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.2.0-beta.6\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
 | **Release Archive Packaging** | Verification & checksums | `python scripts/package_release.py` | Generates binary ZIP, corresponding source ZIP, and SHA-256 checksums. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
+| **Windows installer** | Windows x64 · NSIS 3.13 | `python scripts/build_installer.py` | Verifies the packaged ZIP and creates a per-user installer and its SHA-256 file. |
 | **Debug UI Simulator** | Preview UI/alerts without accounts | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | Unlocks live sliders in General settings to test gauges, Pace Graph, and badges offline. |
 
 ### 2. Provider Capability Matrix
