@@ -2,7 +2,7 @@
 
 # UsageDesk 배포 런북
 
-Windows x64 포터블 배포를 준비·검증·게시하고 문제가 생겼을 때 복구하는 절차입니다.
+Windows x64 설치형과 포터블 배포를 준비·검증·게시하고 문제가 생겼을 때 복구하는 절차입니다.
 명령은 저장소 루트의 PowerShell에서 실행합니다. 이 문서를 추가하거나 Git에 푸시하는 것만으로 Release가 게시되지는 않습니다.
 
 ## 1. 배포할 소스 확정
@@ -101,29 +101,21 @@ Get-FileHash -Algorithm SHA256 -LiteralPath `
 - 소스 ZIP: 같은 버전의 앱 소스·빌드 스크립트·양언어 문서와 `third-party-sources`의 대응 의존성 소스를 포함해야 합니다.
 - 추출한 EXE를 깨끗한 시험 설정으로 실행합니다. ZIP 검사 실패, 누락된 고지·소스, 개인정보 포함이 있으면 게시를 중단합니다.
 
-## 6. GitHub Release 초안과 게시
+## 6. Windows 설치형과 포터블 동시 게시
 
-아래 명령은 **초안만 생성**합니다. 기존 태그/Release가 있으면 먼저 상태를 확인하고 덮어쓰지 않습니다.
+검토한 새 버전을 main에 푸시한 뒤 Windows 서명 키가 있는 계정에서 아래 명령을 실행합니다.
+3~5절의 검사와 빌드도 다시 실행합니다. PowerShell 7, 로그인한 GitHub CLI와 NSIS 3.13이 필요합니다.
+아래 경로에 변경 사항, 설치·업데이트 방법, 코드 서명 관련 제한을 포함한 한·영 릴리스 노트를 저장하세요.
 
-```powershell
-gh auth status
-if ($LASTEXITCODE -ne 0) { throw 'GitHub authentication required' }
-gh release create "v$releaseVersion" `
-  (Join-Path $releaseDir "UsageDesk-$releaseVersion-windows-x64.zip") `
-  (Join-Path $releaseDir "UsageDesk-$releaseVersion-sources.zip") `
-  (Join-Path $releaseDir 'update.json') `
-  (Join-Path $releaseDir 'update.json.sig') `
-  (Join-Path $releaseDir 'SHA256SUMS.txt') `
-  --repo Alexandros509/UsageDesk --target $releaseCommit `
-  --title "UsageDesk $releaseVersion" --draft --prerelease `
-  --notes 'Draft: add reviewed Korean and English release notes before publishing.'
-if ($LASTEXITCODE -ne 0) { throw 'Release draft creation failed' }
-```
+~~~powershell
+.\.venv\Scripts\python.exe scripts/publish_release.py --publish --notes-file .release-cache\release-notes.md
+~~~
 
-초안에서 변경 사항·설치/업데이트 방법·알려진 제한을 한국어와 영어로 작성합니다.
-대상 커밋, 버전, 첨부 파일 5개, 해시, 고지와 대응 소스를 재확인합니다.
-서명하지 않은 베타 배포라는 점을 명시하고, 검토가 끝난 뒤 GitHub에서 명시적으로 게시합니다.
-문서 푸시와 Release 게시를 별개 작업으로 취급합니다.
+스크립트가 작업 트리와 원격 커밋, 태그 중복을 확인하고 앱·업데이터 테스트와 두 패키지 빌드, 로컬 업데이트 서명을 실행합니다.
+초안의 Setup.exe, 설치 파일용 .sha256, ZIP 두 개, SHA256SUMS.txt, update.json, update.json.sig 총 7개를 로컬 SHA-256과 대조합니다.
+게시할 때 베타도 Pre-release를 해제하고 Latest를 지정한 뒤 결과를 재검증합니다. 버전명의 베타 접미사를 유지해 정식판 채널에서는 제외됩니다.
+업로드가 실패하면 초안을 먼저 확인하세요. 기존 태그나 릴리스를 덮어쓰지 않습니다.
+인수를 모두 빼면 로컬 파일만 검사합니다. 컴파일러가 PATH나 로컬 NSIS 캐시에 없으면 --makensis로 경로를 지정합니다.
 
 ## 7. 설치 교체와 롤백
 

@@ -2,7 +2,7 @@
 
 # UsageDesk release runbook
 
-Prepare, verify and publish a Windows x64 portable release, then recover if an update fails.
+Prepare, verify and publish a Windows x64 installer and portable release, then recover if an update fails.
 Run commands in PowerShell at the repository root. Adding or pushing this document does not publish a GitHub Release.
 
 ## 1. Freeze the release source
@@ -101,29 +101,22 @@ Compare the calculated hashes with `SHA256SUMS.txt` and extract both ZIPs to sep
 - Source ZIP: include matching application sources, build scripts, bilingual documentation and corresponding dependency archives under `third-party-sources`.
 - Run the extracted EXE with clean test settings. Stop publication for archive failures, missing notices/sources or included private data.
 
-## 6. Create and publish the GitHub Release
+## 6. Publish the Windows installer and portable ZIP together
 
-The following command creates a **draft only**. If the tag or Release already exists, inspect its state first rather than overwriting it.
+Run this command from the Windows signing account after pushing the reviewed version to main.
+It repeats the checks and builds in sections 3–5. Use PowerShell 7, authenticated GitHub CLI and NSIS 3.13.
+Save reviewed bilingual release notes at the path below. Include changes, installation, update instructions and any signing limitations.
 
-```powershell
-gh auth status
-if ($LASTEXITCODE -ne 0) { throw 'GitHub authentication required' }
-gh release create "v$releaseVersion" `
-  (Join-Path $releaseDir "UsageDesk-$releaseVersion-windows-x64.zip") `
-  (Join-Path $releaseDir "UsageDesk-$releaseVersion-sources.zip") `
-  (Join-Path $releaseDir 'update.json') `
-  (Join-Path $releaseDir 'update.json.sig') `
-  (Join-Path $releaseDir 'SHA256SUMS.txt') `
-  --repo Alexandros509/UsageDesk --target $releaseCommit `
-  --title "UsageDesk $releaseVersion" --draft --prerelease `
-  --notes 'Draft: add reviewed Korean and English release notes before publishing.'
-if ($LASTEXITCODE -ne 0) { throw 'Release draft creation failed' }
-```
+~~~powershell
+.\.venv\Scripts\python.exe scripts/publish_release.py --publish --notes-file .release-cache\release-notes.md
+~~~
 
-Write reviewed Korean and English notes covering changes, installation/update instructions and known limitations.
-Recheck the target commit, version, five attached files, hashes, notices and corresponding sources.
-Identify the build as an unsigned beta, then explicitly publish it on GitHub after review.
-Treat documentation pushes and Release publication as separate operations.
+The script checks the clean commit and new tag, tests the app and updater, builds both packages and signs the update metadata locally.
+It compares the seven draft assets against local SHA-256 digests before publishing and verifies GitHub Latest afterward.
+The assets are Setup.exe, its .sha256, both ZIPs, SHA256SUMS.txt, update.json and update.json.sig.
+Beta tags retain their SemVer suffix and use GitHub Latest with Pre-release off. Stable-only clients still skip beta tags.
+If an upload fails, inspect the draft before retrying. Existing tags and releases are never overwritten.
+Omit both arguments to verify local files only. Use --makensis to specify a compiler outside PATH or the local NSIS cache.
 
 ## 7. Replace an installation and roll back
 
