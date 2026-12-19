@@ -5,7 +5,17 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import (
+    QObject,
+    QRunnable,
+    QSettings,
+    Qt,
+    QThreadPool,
+    QTimer,
+    QUrl,
+    Signal,
+    Slot,
+)
 from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -380,6 +390,7 @@ class MainWindow(QMainWindow):
         self._nav_group.setExclusive(True)
         self._nav_buttons: dict[int, QPushButton] = {}
 
+        self.view_state = QSettings(str(store.directory / 'view.ini'), QSettings.IniFormat)
         self._nav_sections = {}
 
         self.pages = {
@@ -402,14 +413,14 @@ class MainWindow(QMainWindow):
             sec.setAccessibleName(title)
             self.sections.append(sec)
             side_layout.addWidget(sec)
+            group_key = 'nav/' + self.pages[indices[0]][0]
             def expand(opened):
                 sec.setText(('-   ' if opened else '+   ') + title)
                 for i in indices:
                     self._nav_buttons[i].setVisible(opened)
-                if opened:
-                    for other in self.sections:
-                        if other is not sec:
-                            other.setChecked(False)
+                self.view_state.setValue(group_key, opened)
+            sec.setContextMenuPolicy(Qt.CustomContextMenu)
+            sec.customContextMenuRequested.connect(lambda pos: self.section_menu(sec, pos, self.sections))
             for i in indices:
                 key, name = self.pages[i]
                 button = QPushButton(nav_icon(key), name)
@@ -422,9 +433,11 @@ class MainWindow(QMainWindow):
                 self._nav_sections[i] = sec
                 side_layout.addWidget(button)
             sec.toggled.connect(expand)
-            expand(False)
+            opened = self.view_state.value(group_key, False, type=bool)
+            sec.setChecked(opened)
+            expand(opened)
         section(tr('사용량 관리'), (0, 14, 5, 6))
-        section(tr('화면과 실행'), (4, 8, 9, 10, 11, 12, 13, 1))
+        section(tr('화면과 실행'), (12, 4, 8, 9, 10, 11, 13, 1))
         section(tr('환경 설정'), (2, 3))
         side_layout.addStretch()
 
@@ -438,6 +451,12 @@ class MainWindow(QMainWindow):
         rail.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         rail.setWidgetResizable(True)
         rail.setWidget(sidebar)
+        self.nav_rail = rail
+        def restore_rail():
+            scroll = rail.verticalScrollBar()
+            scroll.setValue(self.view_state.value('nav/scroll', 0, type=int))
+            scroll.valueChanged.connect(lambda v: self.view_state.setValue('nav/scroll', v))
+        QTimer.singleShot(0, rail, restore_rail)
         shell_layout.addWidget(rail)
 
         main_content = QWidget()
@@ -591,7 +610,12 @@ class MainWindow(QMainWindow):
         top_line.addWidget(self.search, 1)
         content_layout.insertWidget(1, self.search.results)
         self.tabs.currentChanged.connect(self.settings_tab_changed)
+        initial_group = self._nav_sections[self.tabs.currentIndex()]
+        was_open = initial_group.isChecked()
         self._sync_nav_header(self.tabs.currentIndex())
+        if not was_open and self.view_state.contains('nav/initialized'):
+            initial_group.setChecked(False)
+        self.view_state.setValue('nav/initialized', True)
         QApplication.instance().aboutToQuit.connect(self.hotkeys.close)
         self.destroyed.connect(self.hotkeys.close)
         self.render()
@@ -1051,6 +1075,13 @@ class MainWindow(QMainWindow):
         if hasattr(self, "search"):
             self.search.capture(4)
 
+    def section_menu(self, button, point, sections):
+        menu = QMenu(button)
+        for text, opened in ((tr('모두 펼치기'), True), (tr('모두 접기'), False)):
+            menu.addAction(text, lambda checked=False, value=opened: [s.setChecked(value) for s in sections])
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        menu.popup(button.mapToGlobal(point))
+
     def navigate(self, index):
         page = 4 if 8 <= index <= 13 else 5 if index == 14 else index
         self.tabs.setCurrentIndex(page)
@@ -1076,7 +1107,7 @@ class MainWindow(QMainWindow):
             9: tr('알림 영역의 앱 아이콘을 누르면 전체 사용량이 열립니다.'),
             10: tr('버튼 위치에 맞춰 펼침 방향을 바꿉니다.'),
             11: tr('서비스별 잔량을 표시할 위치와 방식을 선택합니다.'),
-            12: tr('플로팅과 작업 표시줄의 표시 대상을 따로 고릅니다.'),
+            12: tr('모드별로 표시할 서비스와 기간을 선택합니다.'),
             13: tr('게이지, 색상, 사용량 기준과 화면 모드를 조정합니다.'),
             14: tr('사용량 상세 화면의 그래프와 시간 형식입니다.'),
         }.get(index, subtitle)

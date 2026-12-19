@@ -110,9 +110,9 @@ def test_grok_logo_quota_and_settings_are_available(bar, monkeypatch):
     ])
     pane.render()
     assert not widget.service_images["grok"].isNull()
-    item = next(i for i in widget.items if i[4] == "grok" and i[3])
-    assert item[2] == "100%"
-    assert "통합 주간 한도" in widget.tooltip_at(item[0].center())[0]
+    # The account tab keeps CLI data, while the bar exclusively uses Cursor.
+    assert not any(i[4] == "grok" for i in widget.items)
+    assert pane.snapshots["grok"].limits[0].used_percent == 100
     options = replace(widget.options, mode="custom", selected=("grok/account",))
     dialog = DisplayDialog(widget, options, pane.snapshots)
     assert dialog.checks["grok/account"].isChecked()
@@ -155,6 +155,8 @@ def test_four_connected_services_fit_narrow_bar_without_overlap(bar, monkeypatch
     pane.sessions['grokbot'].tokens = True
     pane.snapshots['grokbot'] = Snapshot(datetime.now(UTC), [
         QuotaLimit('weekly', '주간 한도', 38, datetime.now(UTC) + timedelta(days=5), 604800)])
+    pane.snapshots['antigravity'] = Snapshot(datetime.now(UTC), [
+        QuotaLimit('agy/gemini-5h', 'Gemini · 5h', 40, window_seconds=18000)])
     widget.options = replace(widget.options, reset_display='inline')
     pane.render()
     assert widget.width() <= 776
@@ -762,10 +764,10 @@ def test_hide_unselected_services_persists_and_keeps_selected_provider(bar, tmp_
     assert [item[4] for item in widget.items if item[1] == 'provider'] == ['codex']
     widget.options = replace(widget.options, selected=(), hide_unselected=False)
     widget.refresh()
-    assert len([item for item in widget.items if item[1] == 'provider']) == 3
+    assert [item[4] for item in widget.items if item[1] == 'provider'] == ['claude', 'codex']
     widget.options = replace(widget.options, mode='smart', hide_unselected=True)
     widget.refresh()
-    assert len([item for item in widget.items if item[1] == 'provider']) == 3
+    assert [item[4] for item in widget.items if item[1] == 'provider'] == ['claude', 'codex']
     dialog = DisplayDialog(widget, widget.options, pane.snapshots)
     assert dialog.value().hide_unselected
     dialog.deleteLater()
@@ -832,12 +834,12 @@ def test_grok_period_without_percentage_keeps_unknown_gauge_and_reset(bar, basis
     widget, pane, _, app = bar
     widget.available_geometry = lambda: QRect(0, 0, 1920, 1080)
     reset = datetime.now(UTC) + timedelta(days=2)
-    pane.snapshots['grok'] = Snapshot(datetime.now(UTC), [QuotaLimit('account', '주간 한도', None, reset, 604800)])
-    pane.sessions['grok'].tokens = True
-    pane.errors['grok'] = 'USAGE_UNAVAILABLE'
+    pane.snapshots['grokbot'] = Snapshot(datetime.now(UTC), [QuotaLimit('weekly', '주간 한도', None, reset, 604800)])
+    pane.sessions['grokbot'].tokens = True
+    pane.errors['grokbot'] = 'USAGE_UNAVAILABLE'
     widget.options = replace(widget.options, quota_display=basis, reset_display='inline', percentages=percentages)
     pane.render()
-    item = next(item for item in widget.items if item[4] == 'grok' and item[3])
+    item = next(item for item in widget.items if item[4] == 'grokbot' and item[3])
     assert item[2] == ('—' if percentages else '')
     assert quota_caption(item[3], widget.options).endswith(' │ 7d')
     tooltip = widget.tooltip_at(item[0].center())[0]
@@ -850,10 +852,10 @@ def test_grok_period_without_percentage_keeps_unknown_gauge_and_reset(bar, basis
 
 def test_connected_missing_usage_is_not_labeled_login(bar):
     widget, pane, _, _ = bar
-    pane.sessions['grok'].tokens = True
-    pane.errors['grok'] = 'USAGE_UNAVAILABLE'
+    pane.sessions['grokbot'].tokens = True
+    pane.errors['grokbot'] = 'USAGE_UNAVAILABLE'
     pane.render()
-    item = next(item for item in widget.items if item[4] == 'grok' and item[1] == 'detail')
+    item = next(item for item in widget.items if item[4] == 'grokbot' and item[1] == 'detail')
     assert item[2] == '사용률 미제공'
 
 
@@ -885,11 +887,12 @@ def test_hidden_provider_names_save_width_keep_icons_cpu_and_hover(bar, size, cp
     widget.refresh()
     assert widget.width() < named_width and widget.height() == named_height
     providers = [i for i in widget.items if i[1] == 'provider']
-    assert len(providers) == len(PROVIDER_NAMES)
+    assert {i[4] for i in providers} == set(PROVIDER_NAMES) - {'grok'}
     for rect, _, text, _, key, tooltip in providers:
         assert text == '' and not widget.service_images[key].isNull()
-        assert PROVIDER_NAMES[key] in tooltip
-        assert PROVIDER_NAMES[key] in widget.tooltip_at(rect.center())[0]
+        label = 'Grok' if key == 'grokbot' else PROVIDER_NAMES[key]
+        assert label in tooltip
+        assert label in widget.tooltip_at(rect.center())[0]
         if cpu:
             assert 'CPU 12.5%' in tooltip
         else:

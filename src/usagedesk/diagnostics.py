@@ -102,6 +102,15 @@ class DiagnosticsPage(QWidget):
             btn_row.addWidget(btn)
         btn_row.addStretch()
         layout.addLayout(btn_row)
+        display_row = QHBoxLayout()
+        for title, action in ((tr('표시 진단 복사'), self.copy_display),
+                              (tr('서비스 배치'), lambda: owner.navigate(12)),
+                              (tr('표시 설정 백업 복원'), self.restore_display)):
+            button = QPushButton(title)
+            button.clicked.connect(action)
+            display_row.addWidget(button)
+        display_row.addStretch()
+        layout.addLayout(display_row)
 
         self.status_label = QLabel(tr("진단을 실행하면 각 서비스의 연결 상태를 점검합니다."))
         self.status_label.setWordWrap(True)
@@ -123,6 +132,50 @@ class DiagnosticsPage(QWidget):
         self.cards_layout.addStretch()
         scroll.setWidget(self.cards_container)
         layout.addWidget(scroll, 1)
+
+    def display_report(self):
+        from .display_options import visible_limits
+        from .quota_view import SERVICES
+
+        pane, options = self.owner.usage, self.owner.bar.options
+        lines = ['UsageDesk / ' + tr('표시 진단')]
+        for key, name in SERVICES.items():
+            snapshot = pane.snapshots.get(key)
+            connected = pane.sessions[key].tokens is not None or snapshot is not None
+            status = tr('연결됨') if connected else tr('미연결')
+            if pane.errors.get(key):
+                status = tr('조회 실패')
+            summary = []
+            for mode in ('classic', 'capsule', 'tray'):
+                count = len(visible_limits(snapshot, key, options, mode))
+                value = tr('숨김') if options.mask(mode, key) == 0 else str(count)
+                summary.append(f'{mode}={value}')
+            for mode, keys in (('orbit', options.orbit_services), ('taskbar', options.taskbar_services)):
+                summary.append(f"{mode}={int(key in keys or ('auto' in keys and connected))}")
+            lines.append(' · '.join([name, status, *summary]))
+        return '\n'.join(lines)
+
+    def copy_display(self):
+        from PySide6.QtWidgets import QApplication
+        QApplication.clipboard().setText(self.display_report())
+        self.status_label.setText(tr('표시 진단을 복사했습니다. 계정 정보와 사용량 수치는 제외됩니다.'))
+
+    def restore_display(self):
+        bar = self.owner.bar
+        if not bar.store.backup.is_file():
+            QMessageBox.information(self, tr('표시 항목'), tr('복원할 백업이 없습니다.'))
+            return
+        if QMessageBox.question(self, tr('표시 항목'), tr('현재 표시 설정을 이전 백업으로 바꿀까요?'),
+                                QMessageBox.Yes | QMessageBox.No) != QMessageBox.Yes:
+            return
+        try:
+            if not bar.store.restore_backup() or not bar.apply_options(bar.store.load(), self):
+                raise OSError
+        except OSError:
+            QMessageBox.warning(self, tr('표시 항목'), tr('표시 설정을 저장할 수 없습니다.'))
+            return
+        self.owner.reset_display_editor()
+        self.owner.navigate(12)
 
     def _refresh_runtime_summary(self) -> None:
         outcome = AppLog.previous_session_outcome()

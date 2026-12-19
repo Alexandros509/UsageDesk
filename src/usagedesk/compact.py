@@ -31,6 +31,7 @@ from .quota_paint import label_color, paint_pair, panel, ui_font
 from .quota_view import (
     brief,
     display_pairs,
+    filtered_services,
     pair_tooltip,
     percent,
     reading_key,
@@ -223,7 +224,8 @@ class QuotaContent(QWidget):
             self.rows.addWidget(label)
         for pair in pairs:
             chip = QuotaChip(self.controller, pair, expanded=True, parent=self)
-            chip.clicked.connect(lambda checked=False, key=pair.key: self.controller.show_popup(key))
+            chip.clicked.connect(lambda checked=False, key=pair.key: self.controller.show_popup(
+                key, source=getattr(self.controller.popup, 'source', 'tray')))
             self.rows.addWidget(chip)
             if details:
                 for quota in pair.extras:
@@ -286,9 +288,10 @@ class QuotaPopup(QWidget):
         panel(self, 16)
 
     def refresh(self):
-        pairs = self.controller.pairs
+        pairs = self.controller.pairs if getattr(self, 'source', 'tray') == 'capsule' else self.controller.tray_pairs
         if self.key and self.key.startswith('service:'):
-            pairs = list(self.controller.services.values())
+            source = self.controller.task_services if getattr(self, 'source', '') == 'taskbar' else self.controller.services
+            pairs = list(source.values())
         if self.key:
             selected = [p for p in pairs if p.key == self.key]
             if selected:
@@ -331,7 +334,7 @@ class CompactRibbon(QWidget):
             self.row.addWidget(grip)
             for pair in pairs:
                 chip = QuotaChip(c, pair, parent=self)
-                chip.clicked.connect(lambda checked=False, key=pair.key: c.show_popup(key, self.mapToGlobal(QPoint(0, 0))))
+                chip.clicked.connect(lambda checked=False, key=pair.key: c.show_popup(key, self.mapToGlobal(QPoint(0, 0)), 'capsule'))
                 self.chips.append(chip)
                 self.row.addWidget(chip)
             if not pairs:
@@ -505,6 +508,8 @@ class CompactSurfaces(QObject):
         super().__init__(bar)
         self.bar, self.select_limits = bar, select_limits
         self.pairs = []
+        self.tray_pairs = []
+        self.task_services = {}
         self.orbit = None
         self.services = {}
         self.ribbons = {}
@@ -545,8 +550,9 @@ class CompactSurfaces(QObject):
         icon = QIcon()
         remaining = min((q.remaining_percent for q in (pair.five, pair.week)
                          if q and q.remaining_percent is not None), default=101)
+        artwork = self.icon(pair)
         for size in (16, 24, 32, 48):
-            pixmap = self.bar.owner.windowIcon().pixmap(size, size)
+            pixmap = artwork.pixmap(size, size)
             if remaining <= 20 and not pixmap.isNull():
                 painter = QPainter(pixmap)
                 painter.setRenderHint(QPainter.Antialiasing)
@@ -573,7 +579,11 @@ class CompactSurfaces(QObject):
         if signature == self.last_signature:
             return
         self.pairs = self.collect(statuses, authenticated)
-        self.services = service_pairs(pane.snapshots, pane.errors, statuses)
+        self.tray_pairs = display_pairs(pane.snapshots, self.bar.options, self.select_limits,
+                                        statuses, authenticated, 'tray')
+        services = service_pairs(pane.snapshots, pane.errors, statuses)
+        self.services = filtered_services(services, self.bar.options, 'orbit')
+        self.task_services = filtered_services(services, self.bar.options, 'taskbar')
         self.last_signature = signature
         mode = self.bar.options.active_modes
         if mode != self.mode:
@@ -591,9 +601,9 @@ class CompactSurfaces(QObject):
                 ribbon.hide()
         tray = getattr(self.bar.owner, 'tray', None)
         if tray:
-            if 'tray' in mode and self.pairs:
+            if 'tray' in mode and self.tray_pairs:
                 # A single service supplies the icon; independent pools are never averaged.
-                pair = min(self.pairs, key=lambda p: min(
+                pair = min(self.tray_pairs, key=lambda p: min(
                     (q.remaining_percent for q in (p.five, p.week) if q and q.remaining_percent is not None), default=101))
                 tray.setIcon(self.tray_icon(pair))
                 tray.setToolTip('UsageDesk\n' + pair_tooltip(pair, self.bar.options))
@@ -654,7 +664,7 @@ class CompactSurfaces(QObject):
             ribbon.show()
         ribbon.raise_()
 
-    def show_popup(self, key=None, point=None):
+    def show_popup(self, key=None, point=None, source='tray'):
         if isinstance(key, bool):
             key = None
         self.refresh()
@@ -662,6 +672,9 @@ class CompactSurfaces(QObject):
             self.popup = QuotaPopup(self)
         if point is None and self.popup.isVisible():
             point = self.popup.anchor
+        if key and key.startswith('service:') and source == 'tray':
+            source = 'orbit'
+        self.popup.source = source
         self.popup.key = key
         tray = getattr(self.bar.owner, 'tray', None)
         if point is None:
@@ -700,7 +713,7 @@ class CompactSurfaces(QObject):
     def sync_taskbar(self, authenticated):
         by_provider = {}
         selected = self.bar.options.taskbar_services
-        for provider, pair in self.services.items():
+        for provider, pair in self.task_services.items():
             connected = provider in self.bar.pane.snapshots or provider in authenticated
             if provider in selected or ('auto' in selected and connected):
                 by_provider[provider] = [pair]

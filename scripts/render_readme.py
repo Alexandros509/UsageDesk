@@ -154,6 +154,19 @@ window.resize(1040, 1290)
 for _ in range(4):
     app.processEvents()
 suffix = "-en" if args.language == "en" else ""
+editor.preview.select_mode('taskbar')
+editor.preview.peek = 'claude'
+editor.preview.refresh()
+app.processEvents()
+window.grab().save(str(output / f"service-layout{suffix}.png"))
+window.navigate(9)
+window.resize(1060, 980)
+for _ in range(4):
+    app.processEvents()
+window.grab().save(str(output / f"tray-settings{suffix}.png"))
+window.navigate(10)
+for _ in range(4):
+    app.processEvents()
 window.grab().save(str(output / f"orbit-settings{suffix}.png"))
 window.navigate(11)
 editor.taskbar_enabled.setChecked(True)
@@ -187,7 +200,7 @@ panel = window.language_page.updates
 window.resize(940, 1080)
 with patch("usagedesk.update_ui.portable.supported", return_value=True):
     panel.manual = True
-    panel.checked(UpdateInfo("0.2.0-beta.7", "", (
+    panel.checked(UpdateInfo("0.2.0-beta.8", "", (
         "Example only · No update is being downloaded.\n• Improved readability in compact views."
         if args.language == "en" else "예시 화면 · 실제 배포 또는 다운로드가 아닙니다.\n• 작은 화면에서 사용량을 읽기 쉽게 개선했습니다."
     )), None)
@@ -310,4 +323,4 @@ window.usage.shutdown()
 window.usage.pool.waitForDone()
 window.bar.hide()
 window.hide()
-print("Rendered 20 README screenshots with isolated synthetic data.")
+print("Rendered 22 README screenshots with isolated synthetic data.")

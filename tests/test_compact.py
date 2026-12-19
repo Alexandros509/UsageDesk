@@ -922,6 +922,8 @@ def test_default_button_keeps_other_modes_and_preview_updates(window):
     assert set(ed.value().active_modes) == {'classic', 'capsule', 'orbit', 'taskbar'}
     widget.navigate(12)
     app.processEvents()
+    assert ed.preview.mode == 'taskbar'
+    ed.preview.select_mode('all')
     height = ed.preview.image.height()
     ed.mode_checks['capsule'].click()
     assert ed.preview.image.height() < height
@@ -1044,3 +1046,94 @@ def test_all_five_mode_subsets_round_trip(tmp_path):
         enabled = tuple(key for i, key in enumerate(BAR_MODES) if mask & (1 << i))
         store.save(DisplayOptions(enabled_modes=enabled, surface_mode=next(iter(enabled), "classic")))
         assert store.load().active_modes == enabled
+
+
+def test_service_matrix_scopes_all_five_modes(window):
+    widget, app = window
+    widget.show()
+    widget.navigate(12)
+    ed = widget.display_editor
+    app.processEvents()
+    ed.task_auto.setChecked(False)
+    ed.task_checks['claude'].setChecked(True)
+    for mode in ed.mode_names:
+        ed.preview.select_mode(mode)
+        assert ed.preview.mode == mode
+        ed.period_boxes['claude', 1].click()
+        assert ed.value().mask(mode, 'claude') == 1
+    ed.columns['tray']['claude'].click()
+    assert ed.preview.mode == 'tray'
+    assert ed.value().mask('tray', 'claude') == 0
+    assert ed.value().mask('classic', 'claude') == 1
+    assert widget.bar.options.periods == ()
+    ed.accept()
+    app.processEvents()
+    assert widget.bar.store.load().periods == ed.value().periods
+    assert all(pair.provider != 'claude' for pair in widget.bar.compact.tray_pairs)
+    assert widget.bar.compact.services['claude'].week is None
+    assert widget.bar.compact.task_services['claude'].week is None
+    assert widget.bar.compact.focused_pair().five
+
+
+def test_tray_preview_defaults_to_list_without_polluting_live_data(window):
+    widget, app = window
+    widget.show()
+    before = dict(widget.usage.snapshots)
+    widget.navigate(9)
+    app.processEvents()
+    preview = widget.display_editor.preview
+    assert preview.mode == 'tray' and preview.states['tray'].currentIndex() == 2
+    assert len(preview.rows_hit) == 4 and not preview.hits
+    assert 'Gemini' in preview.source.text()
+    point = next(iter(preview.rows_hit.values())).center()
+    QTest.mouseClick(preview.image, Qt.LeftButton, pos=point)
+    assert preview.states['tray'].currentIndex() == 3
+    assert widget.usage.snapshots == before
+    assert 'grokbot' not in widget.usage.snapshots
+
+
+def test_sidebar_independent_and_remembered_folds(window):
+    widget, app = window
+    widget.show()
+    for group in widget.sections:
+        group.setChecked(True)
+    widget.navigate(4)
+    app.processEvents()
+    ed = widget.display_editor
+    assert all(g.isChecked() for g in widget.sections)
+    ed.basic.fold_button.click()
+    assert ed.basic.isHidden()
+    widget.navigate(9)
+    assert ed.basic.fold_button.isChecked()
+    widget.navigate(4)
+    assert not ed.basic.fold_button.isChecked()
+    assert widget._nav_sections[12] == widget.sections[1]
+
+
+def test_display_report_excludes_values_and_private_text(window):
+    widget, _ = window
+    widget.usage.snapshots['claude'].notes.append('someone@example.com')
+    report = widget.diagnostics_page.display_report()
+    assert 'Claude' in report and 'someone' not in report and '%' not in report
+
+
+def test_display_backup_and_explicit_hide_roundtrip(tmp_path):
+    store = DisplayStore(tmp_path)
+    original = DisplayOptions(mode='custom', selected=('claude/five_hour',))
+    store.save(original)
+    store.save(replace(original, periods=('classic/claude/0', 'tray/claude/2')))
+    assert store.load().mask('classic', 'claude') == 0
+    assert store.restore_backup()
+    assert store.load() == original
+
+
+def test_empty_selection_credits_not_substituted(window):
+    widget, _ = window
+    pane = widget.usage
+    pane.tasks.clear()
+    pane.snapshots['codex'].notes.append('남은 크레딧: 0')
+    widget.bar.options = replace(widget.bar.options, mode='custom', selected=())
+    widget.bar.refresh()
+    details = [item[2] for item in widget.bar.items if item[1] == 'detail']
+    assert details.count('기본 한도 표시') == 2
+    assert widget.bar.compact.services['claude'].five.used_percent == 28

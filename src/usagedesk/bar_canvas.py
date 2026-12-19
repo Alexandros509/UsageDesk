@@ -39,14 +39,20 @@ from .shapes import paint_quota_gauge
 def empty_provider_text(pane, provider):
     if provider in pane.tasks:
         return tr("조회 중…")
+    if pane.errors.get(provider) in ('AUTH_REQUIRED', 'INVALID_SESSION', 'LOCAL_AUTH_MISSING'):
+        return tr('Cursor 재연결') if provider == 'grokbot' else tr('재연결')
     snapshot = pane.snapshots.get(provider)
     if snapshot:
-        return snapshot.notes[0][:24] if snapshot.notes else tr("선택 없음")
+        if snapshot.limits:
+            return tr("기본 한도 표시") if any(q.used_percent is not None for q in snapshot.limits) else tr("사용률 미제공")
+        return tr("사용률 미제공") if provider == 'codex' else tr("한도 확인")
     if pane.errors.get(provider) == "USAGE_UNAVAILABLE":
         return tr("사용률 미제공")
     if pane.sessions[provider].tokens is not None and pane.errors.get(provider) != "AUTH_REQUIRED":
-        return tr("조회 불가") if pane.errors.get(provider) else tr("조회 대기")
-    return tr("로그인")
+        return tr("다시 시도") if pane.errors.get(provider) else tr("조회 대기")
+    if provider == 'grokbot':
+        return tr('Cursor 재연결')
+    return tr('재연결') if pane.errors.get(provider) == 'AUTH_REQUIRED' else tr("로그인")
 
 
 def program_label(name, metrics):
@@ -121,9 +127,12 @@ class BarCanvas(QWidget):
                      if key in self.pane.cards and
                      (key not in {'grokbot', 'antigravity'} or key in self.pane.snapshots
                       or self.pane.sessions[key].tokens is not None)]
+        providers = [(key, 'Grok' if key == 'grokbot' else name) for key, name in providers
+                     if self.options.mask('classic', key) != 0 and
+                     key != 'grok']
         if self.options.hide_unselected and self.options.mode == "custom":
             providers = [(key, name) for key, name in providers
-                         if any(s.startswith(key + "/") for s in self.options.selected)]
+                         if self.options.mask('classic', key) or any(s.startswith(key + "/") for s in self.options.selected)]
         budgets, demands, title_widths = {}, {}, {}
         for provider, name in providers:
             snapshot = self.pane.snapshots.get(provider)

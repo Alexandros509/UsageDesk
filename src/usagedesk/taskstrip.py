@@ -85,7 +85,7 @@ class ServiceButton(QToolButton):
                 painter.setPen(Qt.NoPen)
                 painter.setBrush(QColor(127, 151, 180, 75))
                 painter.drawRoundedRect(self.rect(), 8, 8)
-            paint_pair(painter, QRectF(self.rect()), controller.services[self.key],
+            paint_pair(painter, QRectF(self.rect()), controller.task_services[self.key],
                        controller.bar, raised=self.strip.raised)
 
     def event(self, event):
@@ -141,7 +141,7 @@ class TaskStrip(QWidget):
                 self.buttons[key] = button
                 button.show()
         for key, button in self.buttons.items():
-            pair = self.controller.services[key]
+            pair = self.controller.task_services[key]
             button.setToolTip(pair_tooltip(pair, self.controller.bar.options))
             button.setAccessibleName(button.toolTip())
             button.update()
@@ -162,7 +162,7 @@ class TaskStrip(QWidget):
         button = self.hovered
         if button is None or not button.isVisible():
             return
-        self.tip.pair = self.controller.services[button.key]
+        self.tip.pair = self.controller.task_services[button.key]
         self.tip.setFixedSize(usage_width(self.tip.pair), 108)
         self.tip.setAccessibleName(button.toolTip())
         self.tip.update()
@@ -207,7 +207,7 @@ class TaskStrip(QWidget):
 
     def open_detail(self, key):
         self.dismiss()
-        self.controller.show_popup('service:'+key, self.buttons[key].mapToGlobal(QPoint()))
+        self.controller.show_popup('service:'+key, self.buttons[key].mapToGlobal(QPoint()), 'taskbar')
 
     def place(self):
         screen = QApplication.primaryScreen()

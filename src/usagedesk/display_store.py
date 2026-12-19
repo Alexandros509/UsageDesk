@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+
 from PySide6.QtCore import QPoint, QSettings
 
 from .display_options import BAR_MODES, DisplayOptions
@@ -27,7 +29,24 @@ def _valid_hex(value, default: str) -> str:
 
 class DisplayStore:
     def __init__(self, directory):
-        self.settings = QSettings(str(directory / "display.ini"), QSettings.IniFormat)
+        self.path = directory / "display.ini"
+        self.backup = directory / "display.previous.ini"
+        self.settings = QSettings(str(self.path), QSettings.IniFormat)
+
+    def restore_backup(self):
+        if not self.backup.is_file():
+            return False
+        source = QSettings(str(self.backup), QSettings.IniFormat)
+        keys = source.allKeys()
+        if not keys or source.status() != QSettings.NoError:
+            return False
+        if self.path.exists():
+            shutil.copyfile(self.path, self.path.with_suffix('.recovery.ini'))
+        self.settings.clear()
+        for key in keys:
+            self.settings.setValue(key, source.value(key))
+        self.sync()
+        return True
 
     def load(self):
         def choice(key, allowed, default):
@@ -122,10 +141,18 @@ class DisplayStore:
             boolean('dock_shrink', 'false'), boolean('dock_hide'), boolean('dock_fullscreen'),
             enabled, modes('resume_modes'),
             ribbon_placement('capsule'),
+            tuple(k for k in selection('periods') if len(k.split('/')) == 3
+                  and k.split('/')[0] in BAR_MODES and k.split('/')[1] in SERVICES
+                  and k.split('/')[2] in ('0', '1', '2', '3')),
         )
 
     def save(self, options):
+        if self.path.is_file() and self.settings.status() == QSettings.NoError and self.settings.contains('mode'):
+            old = self.load()
+            if not self.backup.exists() or options.periods != old.periods or options.selected != old.selected:
+                shutil.copyfile(self.path, self.backup)
         self.migrate_position()
+        self.settings.setValue("periods", list(options.periods))
         for key in ('enabled_modes', 'resume_modes'):
             modes = getattr(options, key)
             if modes is None:

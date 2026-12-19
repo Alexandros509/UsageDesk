@@ -650,7 +650,16 @@ class UsageBar(BarCanvas):
             return
         for rect, action, _text, _quota, provider, _tooltip in self.items:
             if rect.contains(pressed) and rect.contains(event.position().toPoint()):
-                if action in ("detail", "provider"):
+                if action == "detail" and _text == tr('기본 한도 표시') and provider:
+                    prefix = f'classic/{provider}/'
+                    periods = tuple(x for x in self.options.periods if not x.startswith(prefix))
+                    self.apply_options(replace(self.options, periods=periods + (prefix + ('2' if provider == 'grokbot' else '3'),)))
+                elif action == "detail" and _text in (tr('재연결'), tr('Cursor 재연결')):
+                    self.owner.open_tab(0)
+                    self.pane.login(provider)
+                elif action == "detail" and _text == tr('다시 시도'):
+                    self.pane.refresh(provider, True)
+                elif action in ("detail", "provider"):
                     self.owner.open_tab(0)
                 elif action == "program":
                     entry = next((e for e in getattr(self.owner, "entries", ())

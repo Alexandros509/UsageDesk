@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from .domain import QuotaLimit
 from .formatting import (
     DEFAULT_ELEMENT_COLORS,
+    limit_shape,
 )
 from .i18n import tr
 from .quota_view import SERVICES
@@ -64,6 +65,14 @@ class DisplayOptions:
     resume_modes: tuple[str, ...] | None = None
     capsule_placement: str = 'floating'
 
+    # Missing entries inherit the legacy selection. Zero is an explicit hide.
+    periods: tuple[str, ...] = ()
+
+    def mask(self, mode, provider):
+        prefix = f"{mode}/{provider}/"
+        return next((int(item[-1]) for item in self.periods if item.startswith(prefix)
+                     and item[len(prefix):] in ('0', '1', '2', '3')), None)
+
     @property
     def active_modes(self):
         if self.enabled_modes is not None:
@@ -74,9 +83,20 @@ class DisplayOptions:
         return tuple(modes)
 
 
-def visible_limits(snapshot, provider, options):
+def visible_limits(snapshot, provider, options, mode='classic'):
     if not snapshot:
         return []
+    mask = options.mask(mode, provider)
+    if mask == 0:
+        return []
+
+    def selected(quota):
+        if (mask is not None and quota.window_seconds in (18000, 604800)
+                and limit_shape(quota, provider) in ('circle', 'dashed_circle')):
+            if provider != 'antigravity' or quota.label.split(' · ')[0].casefold() == 'gemini':
+                return mask & (1 if quota.window_seconds == 18000 else 2)
+        return options.mode == 'smart' or quota_selected(snapshot, provider, quota.key, options.selected)
+
     result = [
         quota
         for quota in snapshot.limits
@@ -86,7 +106,7 @@ def visible_limits(snapshot, provider, options):
             or provider in {"grok", "grokbot"}
             and quota.reset_at_utc is not None
         )
-        and (options.mode == "smart" or quota_selected(snapshot, provider, quota.key, options.selected))
+        and selected(quota)
     ]
     credits = getattr(snapshot, "codex_credits", None)
     if (

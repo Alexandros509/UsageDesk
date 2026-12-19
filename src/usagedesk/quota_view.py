@@ -119,16 +119,38 @@ def snapshot_key(snapshots):
     return tuple((key, reading_key(snapshot)) for key, snapshot in snapshots.items())
 
 
-def display_pairs(snapshots, options, select, statuses, authenticated):
+def filtered_services(services, options, mode):
+    result = {}
+    for key, pair in services.items():
+        mask = options.mask(mode, key)
+        if mask is not None:
+            pair = replace(pair, five=pair.five if mask & 1 else None,
+                           week=pair.week if mask & 2 else None)
+        result[key] = pair
+    return result
+
+
+def display_pairs(snapshots, options, select, statuses, authenticated, mode='capsule'):
     """Apply the same provider order and visibility rules in the preview and live ribbons."""
     pairs = []
-    for provider in PROVIDER_NAMES:
+    for provider in SERVICES:
         snapshot = snapshots.get(provider)
         if snapshot is None and provider not in authenticated:
             continue
-        if options.hide_unselected and options.mode == 'custom' and not any(
+        mask = options.mask(mode, provider)
+        if mask == 0:
+            continue
+        if mask is None and options.hide_unselected and options.mode == 'custom' and not any(
                 key.startswith(provider + '/') for key in options.selected):
             continue
-        limits = select(snapshot, provider, options)
-        pairs.extend(pair_quotas(provider, snapshot, limits, statuses.get(provider, '')))
+        limits = (select(snapshot, provider, options, mode) if mask is not None
+                  else select(snapshot, provider, options))
+        if mode == 'tray' and provider == 'antigravity':
+            limits = [q for q in limits if q.label.split(' · ')[0].casefold() == 'gemini']
+        rows = pair_quotas(provider, snapshot, limits, statuses.get(provider, ''))
+        if mode == 'tray':
+            rows = [replace(rows[0], label=SERVICES[provider])]
+        if provider == 'grokbot':
+            rows = [replace(rows[0], label='Grok', five=None, extras=())]
+        pairs.extend(rows)
     return pairs

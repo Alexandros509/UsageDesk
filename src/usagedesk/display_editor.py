@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QIcon,
@@ -161,8 +161,13 @@ class DisplayDialog(QDialog):
         self.focus = NoWheelComboBox()
         self.focus.addItem(tr('자동'), '')
         for key, snapshot in snapshots.items():
+            if key == 'grok':
+                continue
             for pair in pair_quotas(key, snapshot, snapshot.limits):
-                self.focus.addItem(pair.label, pair.key)
+                self.focus.addItem('Grok' if key == 'grokbot' else pair.label, pair.key)
+        for service, label in SERVICES.items():
+            if service not in snapshots:
+                self.focus.addItem(label, service + ':account')
         if options.focus_key and self.focus.findData(options.focus_key) < 0:
             self.focus.addItem(options.focus_key, options.focus_key)
         self.focus.setCurrentIndex(self.focus.findData(options.focus_key))
@@ -345,6 +350,8 @@ class DisplayDialog(QDialog):
                 check.setChecked(quota_selected(snapshot, provider, quota.key, options.selected))
                 self.checks[key] = check
                 choices.addWidget(check)
+                if provider == 'grok':
+                    check.hide()
             credits = getattr(snapshot, "codex_credits", None)
             if provider == "codex" and credits is not None and credits.enabled and credits.badge_text is not None:
                 key = "codex/codex_credits"
@@ -432,16 +439,30 @@ class DisplayDialog(QDialog):
         self.tabs.insertTab(1, extra_scroll, tr('서비스 배치'))
         self.order = list(options.orbit_order)
         self.slots = []
-        self.orbit_checks = {}
-        self.task_checks = {}
+        self.initial_snapshots = snapshots
+        self.periods = {tuple(s.split('/')[:2]): int(s[-1]) for s in options.periods}
+        self.columns = {mode: {} for mode in self.mode_names}
+        self.orbit_checks = self.columns['orbit']
+        self.task_checks = self.columns['taskbar']
         grid = QGridLayout()
-        grid.setHorizontalSpacing(14)
+        grid.setHorizontalSpacing(5)
         grid.setVerticalSpacing(8)
         directions = (tr('위'), tr('오른쪽'), tr('아래'), tr('왼쪽'))
-        for column, name in enumerate((tr('서비스'), tr('호 위치'), tr('플로팅 버튼'), tr('작업 표시줄'))):
-            grid.addWidget(QLabel(name), 0, column)
+        grid.addWidget(QLabel(tr('서비스')), 0, 0)
+        for column, label in enumerate(self.mode_names.values(), 1):
+            title = QLabel(label.replace(' ', '\n', 1))
+            title.setAlignment(Qt.AlignCenter)
+            grid.addWidget(title, 0, column)
+        grid.addWidget(QLabel(tr('호 위치')), 0, 6)
         for row, (key, name) in enumerate(SERVICES.items(), 1):
-            grid.addWidget(QLabel(name), row, 0)
+            service = QHBoxLayout()
+            if hasattr(parent, 'bar'):
+                icon = QLabel()
+                icon.setPixmap(parent.bar.service_images[key].scaled(21, 21, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                service.addWidget(icon)
+            service.addWidget(QLabel(name))
+            service.addStretch()
+            grid.addLayout(service, row, 0)
             box = NoWheelComboBox()
             for i, direction in enumerate(directions):
                 box.addItem(direction, i)
@@ -449,16 +470,21 @@ class DisplayDialog(QDialog):
             box.setAccessibleName(name+' · '+tr('호 위치'))
             configure_popup(box)
             self.slots.append(box)
-            grid.addWidget(box, row, 1)
+            grid.addWidget(box, row, 6)
             box.currentIndexChanged.connect(lambda _, b=box: self.swap_slot(b))
-            for column, checks, selected, label in (
-                (2, self.orbit_checks, options.orbit_services, tr('플로팅 버튼')),
-                (3, self.task_checks, options.taskbar_services, tr('작업 표시줄')),
-            ):
+            for column, (mode, checks) in enumerate(self.columns.items(), 1):
                 check = QCheckBox()
-                check.setAccessibleName(name+' · '+label)
-                check.setChecked(key in selected or ('auto' in selected and key in snapshots))
+                check.setAccessibleName(name+' · '+self.mode_names[mode])
+                selected = options.orbit_services if mode == 'orbit' else options.taskbar_services
+                if mode in ('orbit', 'taskbar'):
+                    enabled = key in selected or ('auto' in selected and key in snapshots)
+                else:
+                    mask = options.mask(mode, key)
+                    enabled = bool(mask) if mask is not None else (
+                        options.mode != 'custom' or any(s.startswith(key+'/') for s in options.selected))
+                check.setChecked(enabled)
                 checks[key] = check
+                check.toggled.connect(lambda on, m=mode, k=key: self.choose_service(m, k, on))
                 grid.addWidget(check, row, column, Qt.AlignCenter)
         targets.addRow(grid)
         self.task_auto = QCheckBox(tr('연결된 서비스 자동 선택'))
@@ -467,6 +493,30 @@ class DisplayDialog(QDialog):
             self.task_auto.toggled.connect(check.setDisabled)
             check.setDisabled(self.task_auto.isChecked())
         targets.addRow(self.task_auto)
+        self.period_mode = NoWheelComboBox()
+        for key, name in self.mode_names.items():
+            self.period_mode.addItem(name, key)
+        self.period_mode.setCurrentIndex(self.period_mode.findData('taskbar'))
+        self.period_mode.setProperty('mirror', True)
+        self.period_mode.currentIndexChanged.connect(self.show_periods)
+        targets.addRow(tr('표시할 사용 한도'), self.period_mode)
+        self.period_boxes = {}
+        periods = QGridLayout()
+        for i, (key, name) in enumerate(SERVICES.items()):
+            periods.addWidget(QLabel(name), i, 0)
+            for j, label in enumerate((tr('5시간'), tr('주간'))):
+                check = QCheckBox(label)
+                check.setAccessibleName(name+' · '+label)
+                check.setProperty('mirror', True)
+                self.period_boxes[key, j] = check
+                check.clicked.connect(lambda on, k=key, bit=1 << j: self.change_period(k, bit, on))
+                periods.addWidget(check, i, j+1)
+        targets.addRow(periods)
+        self.task_auto.toggled.connect(self.show_periods)
+        self.show_periods()
+        reset = QPushButton(tr('기본 한도 표시'))
+        reset.clicked.connect(self.reset_periods)
+        targets.addRow(reset)
         controls = section(tr('플로팅 버튼 위치와 펼침'))
         task_page = QWidget()
         task_scroll = QScrollArea()
@@ -603,8 +653,70 @@ class DisplayDialog(QDialog):
         layout.addRow(title, combo)
         return combo
 
+    def choose_service(self, mode, key, enabled):
+        if mode not in ('taskbar', 'orbit') or enabled:
+            self.periods[mode, key] = (2 if key == 'grokbot' else 3) if enabled else 0
+        self.period_mode.setCurrentIndex(self.period_mode.findData(mode))
+        self.show_periods()
+        if hasattr(self, 'preview') and getattr(self, 'view', '') == 'services':
+            self.preview.select_mode(mode)
+
+    def period_mask(self, mode, key):
+        default = 2 if key == 'grokbot' else 3
+        if (mode, key) in self.periods:
+            return self.periods[mode, key]
+        if mode in ('taskbar', 'orbit') or self.mode.currentData() == 'smart':
+            return default
+        selected = {k for k, c in self.checks.items() if c.isChecked()} | set(self.unavailable)
+        snapshot = self.initial_snapshots.get(key)
+        if snapshot:
+            return sum(bit for bit, seconds in ((1, 18000), (2, 604800))
+                       if any(q.window_seconds == seconds and quota_selected(snapshot, key, q.key, selected)
+                              for q in snapshot.limits)) & default
+        return sum(bit for bit, period in ((1, 'five_hour'), (2, 'seven_day'))
+                   if f'{key}/{period}' in selected) or default
+
+    def show_periods(self, *_):
+        mode = self.period_mode.currentData()
+        for (key, j), box in self.period_boxes.items():
+            active = self.columns[mode][key].isChecked()
+            mask = self.period_mask(mode, key)
+            box.setChecked(active and bool(mask & (1 << j)))
+            box.setEnabled(active and not (key == 'grokbot' and not j)
+                           and not (mode == 'taskbar' and self.task_auto.isChecked()))
+
+    def change_period(self, key, bit, on):
+        mode = self.period_mode.currentData()
+        mask = self.period_mask(mode, key)
+        mask = mask | bit if on else mask & ~bit
+        if not mask:
+            if QMessageBox.question(self, tr('표시 항목'), tr('이 모드에서 이 서비스를 숨길까요?'),
+                                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                self.show_periods()
+                return
+            if mode == 'taskbar':
+                self.task_auto.setChecked(False)
+            self.columns[mode][key].setChecked(False)
+        else:
+            self.periods[mode, key] = mask
+        self.show_periods()
+        if hasattr(self, 'preview'):
+            self.preview.select_mode(mode)
+
+    def reset_periods(self):
+        mode = self.period_mode.currentData()
+        for key, box in self.columns[mode].items():
+            if box.isEnabled():
+                box.setChecked(True)
+            self.periods[mode, key] = 2 if key == 'grokbot' else 3
+        self.show_periods()
+        if hasattr(self, 'preview'):
+            self.preview.select_mode(mode)
+
     def swap_slot(self, box):
         key = tuple(SERVICES)[self.slots.index(box)]
+        if hasattr(self, 'preview'):
+            self.preview.select_mode('orbit')
         i, j = self.order.index(key), box.currentIndex()
         self.order[i], self.order[j] = self.order[j], self.order[i]
         other = self.slots[tuple(SERVICES).index(self.order[i])]
@@ -624,6 +736,14 @@ class DisplayDialog(QDialog):
         if not self.icons.isChecked() and not self.percentages.isChecked():
             QMessageBox.warning(self, tr('표시 항목'), tr('링 아이콘 또는 퍼센트 중 하나를 선택하세요.'))
             return
+        draft = self.value()
+        empty = draft.mode == 'custom' and not draft.selected and not draft.hide_unselected
+        if empty and any(m in active and not any(draft.mask(m, k) for k in SERVICES)
+                         for m in ('classic', 'capsule', 'tray')):
+            if QMessageBox.question(self, tr('표시 항목'), tr('선택한 한도가 없습니다. 자동 표시로 전환할까요?'),
+                                    QMessageBox.Yes | QMessageBox.No) != QMessageBox.Yes:
+                return
+            self.mode.setCurrentIndex(0)
         self.accept()
 
     def update_monitor_choices(self, *_):
@@ -675,6 +795,7 @@ class DisplayDialog(QDialog):
             if enabled and mode not in enabled:
                 mode = enabled[0]
         return DisplayOptions(
+            periods=tuple(f'{m}/{k}/{v}' for (m, k), v in sorted(self.periods.items())),
             size=self.size.currentData(), theme=self.theme.currentData(),
             appearance=self.appearance.currentData(), icons=self.icons.isChecked(),
             percentages=self.percentages.isChecked(), mode=self.mode.currentData(),
@@ -726,6 +847,25 @@ class DisplayEditor(DisplayDialog):
         self.setWindowFlags(Qt.Widget)
         self.tabs.setTabText(2, tr("내 프로그램"))
         self.tabs.tabBar().hide()
+        self.limits_box.setTitle(tr('세부 한도 · 기존 선택'))
+        self.local_periods = {}
+        self.local_groups = {}
+        for index, page in ((0, self.display_scroll), (1, self.tabs.widget(1)), (3, self.tabs.widget(3))):
+            parent = page.widget().layout()
+            group = QGroupBox(tr('표시할 사용 한도'))
+            grid = QGridLayout(group)
+            parent.insertWidget(1 if index == 0 else parent.count()-1, group)
+            self.local_groups[index] = group
+            for row, (key, name) in enumerate(SERVICES.items()):
+                for j, label in enumerate((name, tr('5시간'), tr('주간'))):
+                    box = QCheckBox(label)
+                    box.setProperty('mirror', True)
+                    box.setAccessibleName(name+' · '+label)
+                    self.local_periods[index, key, j] = box
+                    box.clicked.connect(lambda on, k=key, col=j: self.local_change(k, col, on))
+                    grid.addWidget(box, row, j)
+        self.folds = []
+        self.restoring = False
         for section in self.tabs.findChildren(QGroupBox):
             if not section.title() or section is self.task_parts[1]:
                 continue
@@ -737,6 +877,10 @@ class DisplayEditor(DisplayDialog):
             section.setStyleSheet('QGroupBox {margin-top:0;padding:6px 10px;}')
             toggle = QPushButton()
             toggle.setObjectName('foldSection')
+            self.folds.append(toggle)
+            toggle.setContextMenuPolicy(Qt.CustomContextMenu)
+            toggle.customContextMenuRequested.connect(lambda pos, b=toggle: owner.section_menu(
+                b, pos, [t for t in self.folds if t.isVisible()]))
             toggle.setCheckable(True)
             toggle.setChecked(True)
             toggle.setAccessibleName(title)
@@ -744,6 +888,8 @@ class DisplayEditor(DisplayDialog):
             def fold(expanded, card=section, button=toggle, label=title):
                 button.setText(('-    ' if expanded else '+    ') + label)
                 card.setVisible(expanded)
+                if not self.restoring and hasattr(self, 'view'):
+                    self.owner.view_state.setValue(f'fold/{self.view}/{self.folds.index(button)}', expanded)
             toggle.toggled.connect(fold)
             toggle.setText('-    ' + title)
             parent_layout.insertWidget(parent_layout.indexOf(section), toggle)
@@ -759,6 +905,8 @@ class DisplayEditor(DisplayDialog):
         self.tabs.widget(2).layout().insertWidget(0, back)
         self.activate = QPushButton()
         self.activate.clicked.connect(self.activate_mode)
+        self.edit_periods = QPushButton(tr('서비스 배치'))
+        self.edit_periods.clicked.connect(self.edit_mode_periods)
         self.mode_bar = QWidget()
         panel = QVBoxLayout(self.mode_bar)
         panel.setContentsMargins(0, 0, 0, 0)
@@ -774,6 +922,7 @@ class DisplayEditor(DisplayDialog):
         panel.addLayout(self.mode_grid)
         self.mode_columns = 0
         self.arrange_modes()
+        row.addWidget(self.edit_periods)
         row.addWidget(self.activate)
         self.default_label = QLabel(tr('기본 표시 방식'))
         self.default_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -794,6 +943,9 @@ class DisplayEditor(DisplayDialog):
         self.baseline = self.value()
         self._last_saved = None
         self.preview = DisplayPreview(self, owner, BarCanvas, visible_limits)
+        for key, check in self.checks.items():
+            check.clicked.connect(lambda _, k=key: self.sync_advanced(k.split('/')[0]))
+        self.mode.activated.connect(lambda: [self.sync_advanced(k) for k in SERVICES])
         self.layout().insertWidget(0, self.preview)
         self.tabs.currentChanged.connect(self.preview.refresh)
         for combo in self.tabs.findChildren(QComboBox):
@@ -804,6 +956,12 @@ class DisplayEditor(DisplayDialog):
             button.clicked.connect(self.preview.refresh)
         owner.usage.changed.connect(self.preview.refresh_data)
         self.preview.refresh()
+        for scroll in (self.display_scroll, self.tabs.widget(1), self.tabs.widget(3)):
+            scroll.verticalScrollBar().valueChanged.connect(lambda value, s=scroll: self.remember_scroll(s, value))
+
+    def remember_scroll(self, scroll, value):
+        if not self.restoring and scroll.isVisible() and hasattr(self, 'view'):
+            self.owner.view_state.setValue('scroll/'+self.view, value)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -829,6 +987,50 @@ class DisplayEditor(DisplayDialog):
             index = next(i for i, (key, _) in self.owner.pages.items() if key == mode)
             self.owner.navigate(index)
 
+    def sync_advanced(self, key):
+        if key not in SERVICES:
+            return
+        self.periods.pop(('classic', key), None)
+        box = self.columns['classic'][key]
+        box.blockSignals(True)
+        box.setChecked(self.mode.currentData() == 'smart' or any(
+            k.startswith(key + '/') and c.isChecked() for k, c in self.checks.items()))
+        box.blockSignals(False)
+        self.preview.refresh()
+
+    def local_change(self, key, col, on):
+        if col == 0:
+            self.columns[self.view][key].setChecked(on)
+        else:
+            self.period_mode.setCurrentIndex(self.period_mode.findData(self.view))
+            self.change_period(key, 1 << (col-1), on)
+        self.sync_local()
+
+    def sync_local(self):
+        mode = getattr(self, 'view', '')
+        if mode not in self.columns:
+            return
+        index = self.tabs.currentIndex()
+        if index not in self.local_groups:
+            return
+        for key in SERVICES:
+            active = self.columns[mode][key].isChecked()
+            mask = self.period_mask(mode, key)
+            for col in range(3):
+                box = self.local_periods[index, key, col]
+                box.blockSignals(True)
+                box.setChecked(active and (not col or bool(mask & (1 << (col-1)))))
+                box.setEnabled(not (mode == 'taskbar' and self.task_auto.isChecked())
+                               and (not col or active) and not (key == 'grokbot' and col == 1))
+                box.blockSignals(False)
+
+    def edit_mode_periods(self):
+        mode = self.view
+        self.owner.navigate(12)
+        self.targets.fold_button.setChecked(True)
+        self.preview.select_mode(mode)
+        self.tabs.widget(1).ensureWidgetVisible(self.period_mode)
+
     def activate_mode(self):
         self.mode_checks[self.view].setChecked(True)
         self.surface_mode.setCurrentIndex(self.surface_mode.findData(self.view))
@@ -837,6 +1039,7 @@ class DisplayEditor(DisplayDialog):
     def update_activation(self):
         mode = getattr(self, 'view', '')
         self.mode_count.setText(tr('동시에 표시') + f"  {sum(c.isChecked() for c in self.mode_checks.values())}/{len(self.mode_checks)}")
+        self.edit_periods.setVisible(mode in self.mode_checks)
         self.mode_bar.setVisible(mode != 'colors')
         if mode not in self.mode_checks:
             self.activate.hide()
@@ -850,7 +1053,10 @@ class DisplayEditor(DisplayDialog):
         self.activate.setToolTip(tr('다른 표시를 유지하고 기본으로 선택합니다.'))
 
     def go(self, key):
+        self.restoring = True
         self.view = key
+        for i, button in enumerate(self.folds):
+            button.setChecked(self.owner.view_state.value(f'fold/{key}/{i}', True, type=bool))
         self.tabs.setCurrentIndex({'taskbar': 3, 'services': 1, 'orbit': 1}.get(key, 0))
         self.update_activation()
         self.intro.hide()
@@ -879,17 +1085,28 @@ class DisplayEditor(DisplayDialog):
         ):
             section.fold_button.setVisible(visible)
             section.setVisible(visible and section.fold_button.isChecked())
+        for index, group in self.local_groups.items():
+            visible = self.tabs.currentIndex() == index and key in self.columns
+            group.fold_button.setVisible(visible)
+            group.setVisible(visible and group.fold_button.isChecked())
+        self.sync_local()
         self.sync_folds()
         self.basic.layout().setRowVisible(self.focus, key == 'capsule')
         self.open_programs.setEnabled(True)
         for field in (self.theme, self.appearance):
             self.basic.layout().setRowVisible(field, key != 'tray')
-        for scroll in (self.display_scroll, self.tabs.widget(1), self.tabs.widget(3)):
-            scroll.verticalScrollBar().setValue(0)
+        def restore():
+            if key == self.view:
+                scroll = self.tabs.currentWidget()
+                if isinstance(scroll, QScrollArea) and not searching:
+                    scroll.verticalScrollBar().setValue(self.owner.view_state.value('scroll/'+key, 0, type=int))
+                self.restoring = False
+        searching = getattr(self.owner.search, 'jumping', False)
+        QTimer.singleShot(0, self, restore)
         self.preview.refresh()
 
     def sync_folds(self):
-        show = getattr(self, 'view', 'classic') in ('classic', 'capsule', 'tray')
+        show = getattr(self, 'view', 'classic') == 'classic'
         self.limit_note.setVisible(show)
         self.limits_box.fold_button.setVisible(show)
         self.limits_box.setVisible(show and self.limits_box.fold_button.isChecked())

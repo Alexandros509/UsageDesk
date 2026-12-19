@@ -1011,3 +1011,23 @@ EN.update({'동시에 표시': 'Show together',
            '다른 표시를 유지하고 기본으로 선택합니다.': 'Set as default and keep other displays on.'})
 
 EN.update({'시작할 때 확인': 'Check at startup', '24시간마다 확인': 'Check every 24 hours', '자동 다운로드 (설치는 직접 승인)': 'Auto-download (confirm to install)', '시험판도 받기': 'Include prereleases', '나중에': 'Later', 'GitHub에서 보기': 'View on GitHub', '새 버전을 시작하지 못해 이전 버전으로 복구했습니다.': 'Startup failed. The previous version was restored.', '업데이트 확인 실패 · 네트워크 연결을 확인하세요.': 'Update check failed. Check your connection.', '이 버전은 복구 후 자동 설치 대상에서 제외했습니다.': 'This version was skipped after rollback.', '다운로드 및 검증': 'Download and verify', '취소': 'Cancel', '업데이트를 다운로드하고 서명을 확인하는 중…': 'Downloading and verifying the signature…', '다시 다운로드': 'Retry download', '다운로드를 취소했습니다.': 'Download cancelled.', '다운로드 또는 서명 검증 실패 · 설치하지 않았습니다.': 'Download or signature check failed. Nothing was installed.', 'UsageDesk {p0} 검증 완료 · 재시작하면 설치됩니다.': 'UsageDesk {p0} verified. Restart to install.', '업데이트 및 재시작': 'Update and restart', '설정을 백업하고 UsageDesk를 종료한 뒤 새 버전을 설치할까요?': 'Back up settings, close UsageDesk and install the update?', '설치 폴더 및 쓰기 권한을 확인하거나 수동으로 설치하세요.': 'Check the app folder and write permissions or install manually.', '설치 파일 준비 중…': 'Preparing update…', '설치 준비 실패 · 이전 버전을 유지합니다.': 'Preparation failed. Keeping the current version.'})
+
+EN.update({
+    '개별 호버': 'Hover service', '마우스 올림': 'Hover', '모두 접기': 'Collapse all',
+    '클릭하여 집중 캡슐 복원': 'Click to restore focus capsule', '미리보기 대상': 'Preview mode',
+    '표시 진단을 복사했습니다. 계정 정보와 사용량 수치는 제외됩니다.': 'Display report copied without account details or usage figures.',
+    '선택한 한도가 없습니다. 자동 표시로 전환할까요?': 'No limits selected. Switch to automatic display?',
+    '전체 배치 보기': 'All active modes', '한도 확인': 'Check limits', '서비스 상세': 'Details',
+    '현재 계정': 'Current account', '이 모드에서 이 서비스를 숨길까요?': 'Hide this service in this mode?',
+    '클릭 펼침': 'Expanded', '복원할 백업이 없습니다.': 'No backup is available.',
+    '접힘': 'Collapsed', '중앙 호버': 'Hover center', '표시 진단 복사': 'Copy display report',
+    '트레이로 접기': 'Fold to tray', '재연결': 'Reconnect', '표시 진단': 'Display diagnostics',
+    '숨김': 'Hidden', 'Cursor 재연결': 'Reconnect Cursor', '모두 펼치기': 'Expand all',
+    '기본 한도 표시': 'Show default limits', '현재 표시 설정을 이전 백업으로 바꿀까요?': 'Replace display settings with the previous backup?',
+    '조회 실패': 'Fetch failed', '모드별로 표시할 서비스와 기간을 선택합니다.': 'Choose services and periods for each mode.',
+    '표시 설정 백업 복원': 'Restore display backup',
+})
+
+EN.update({'세부 한도 · 기존 선택': 'Advanced limits and previous selections'})
+
+EN.update({'다시 시도': 'Retry'})
