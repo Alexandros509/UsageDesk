@@ -6,9 +6,51 @@ Geometry adapted from Usage4Claude IconShapePaths (MIT); see licenses/Usage4Clau
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
+
+
+def _color_sector(painter, bounds, start, span, color):
+    """Recolor an opaque track without adding coverage at antialiased edges."""
+    if span <= 0:
+        return
+    painter.setCompositionMode(QPainter.CompositionMode_SourceIn)
+    painter.setPen(Qt.NoPen)
+    painter.setBrush(color)
+    painter.drawPie(bounds.adjusted(-2, -2, 2, 2), start, -span)
+
+
+def _physical_size(painter, size):
+    scale = painter.deviceTransform()
+    return max(1, round(size * math.hypot(scale.m11(), scale.m12())))
+
+
+@lru_cache(maxsize=128)
+def _ring_layer(pixels, bold, track, rings):
+    """Cut both progress and track from the same disk, including at quadrant seams."""
+    size = pixels * 4
+    layer = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
+    layer.fill(Qt.transparent)
+    with QPainter(layer) as p:
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        for weekly, amount, color in rings:
+            radius = size * (.42 if weekly else .26)
+            width = size * ((.08 if bold else .055) if weekly else (.09 if bold else .065))
+            outer = size / 2 - radius - width / 2
+            disk = QRectF(outer, outer, size - 2 * outer, size - 2 * outer)
+            p.setCompositionMode(QPainter.CompositionMode_Source)
+            p.setBrush(QColor.fromRgba(track))
+            p.drawEllipse(disk)
+            _color_sector(p, disk, 90 * 16, amount, QColor.fromRgba(color))
+            p.setCompositionMode(QPainter.CompositionMode_Clear)
+            if weekly:
+                for angle in range(0, 360, 90):
+                    p.drawPie(disk.adjusted(-2, -2, 2, 2), angle * 16 - 52, 104)
+            p.drawEllipse(disk.adjusted(width, width, -width, -width))
+    return layer.scaled(pixels, pixels, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
 
 
 def paint_double_gauge(painter, rect, five, week, *, five_present=True, week_present=True,
@@ -21,22 +63,16 @@ def paint_double_gauge(painter, rect, five, week, *, five_present=True, week_pre
     painter.setRenderHint(QPainter.Antialiasing)
     painter.setBrush(Qt.NoBrush)
     size = min(rect.width(), rect.height())
-    for present, value, inset, width, color, segmented in (
-        (week_present, week, size * .08, size * (.08 if bold else .055), week_color, True),
-        (five_present, five, size * .24, size * (.09 if bold else .065), five_color, False),
-    ):
-        if not present:
-            continue
-        arc = rect.adjusted(inset, inset, -inset, -inset)
-        segments = [(i / 4 + .009, (i + 1) / 4 - .009) for i in range(4)] if segmented else [(0, 1)]
-        painter.setPen(QPen(track_color, max(.8, width), Qt.SolidLine, Qt.RoundCap))
-        for a, b in segments:
-            _draw_arc_fraction(painter, arc, a, b)
-        if value is not None:
-            end = max(0., min(1., value / 100))
-            painter.setPen(QPen(color, max(.8, width), Qt.SolidLine, Qt.RoundCap))
-            for a, b in segments:
-                _draw_arc_fraction(painter, arc, a, min(b, end))
+    rect = QRectF(rect.center().x() - size / 2, rect.center().y() - size / 2, size, size)
+    rings = tuple(
+        (weekly, round(min(100, max(0, value or 0)) * 3.6 * 16), color.rgba())
+        for weekly, present, value, color in (
+            (True, week_present, week, week_color), (False, five_present, five, five_color)
+        ) if present
+    )
+    pixels = _physical_size(painter, size)
+    painter.setRenderHint(QPainter.SmoothPixmapTransform)
+    painter.drawImage(rect, _ring_layer(pixels, bold, track_color.rgba(), rings))
     if image is not None:
         inset = size * (.36 if five_present else .29)
         painter.drawPixmap(rect.adjusted(inset, inset, -inset, -inset).toRect(), image)
@@ -154,51 +190,44 @@ def _draw_arc_fraction(painter: QPainter, rect: QRectF, a: float, b: float) -> N
     painter.drawArc(rect, round(start_deg * 16), round(span_deg * 16))
 
 
-def _paint_split_circle(
-    painter: QPainter,
-    rect: QRectF,
-    mode: str,
-    track_color: QColor,
-    fill_color: QColor,
-    start_frac: float | None,
-    end_frac: float | None,
-    stroke_width: float,
-) -> None:
-    radius = min(rect.width(), rect.height()) / 2.0
-    segments = split_circle_segments(mode, radius, stroke_width)
+@lru_cache(maxsize=128)
+def _bar_ring(pixels, width_ratio, segments, track, color, start, span):
+    size = pixels * 4
+    layer = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
+    layer.fill(Qt.transparent)
+    with QPainter(layer) as p:
+        p.setRenderHint(QPainter.Antialiasing)
+        width = size * width_ratio
+        bounds = QRectF(0, 0, size, size)
+        arc = bounds.adjusted(width / 2, width / 2, -width / 2, -width / 2)
+        p.setPen(QPen(QColor.fromRgba(track), width, Qt.SolidLine, Qt.RoundCap))
+        if segments:
+            for a, b in segments:
+                _draw_arc_fraction(p, arc, a, b)
+        else:
+            p.drawEllipse(arc)
+        _color_sector(p, bounds, start, span, QColor.fromRgba(color))
+    return layer.scaled(pixels, pixels, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
 
-    track_pen = QPen(track_color, stroke_width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
-    painter.setPen(track_pen)
-    if mode == "split_x":
-        # Merge the wrap-around top arc so 12 o'clock has no extra round-cap seam.
-        top_start = segments[-1][0] - 1.0
-        top_end = segments[0][1]
-        _draw_arc_fraction(painter, rect, top_start, top_end)
-        for seg_a, seg_b in segments[1:-1]:
-            _draw_arc_fraction(painter, rect, seg_a, seg_b)
-    else:
-        for seg_a, seg_b in segments:
-            _draw_arc_fraction(painter, rect, seg_a, seg_b)
 
-    if start_frac is None or end_frac is None or (end_frac - start_frac) <= 0.002:
-        return
-
-    a = min(1.0, max(0.0, start_frac))
-    b = min(1.0, max(0.0, end_frac))
-    fill_pen = QPen(fill_color, stroke_width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
-    painter.setPen(fill_pen)
-    if mode == "split_x" and a <= 0.002 and b >= 0.998:
-        top_start = segments[-1][0] - 1.0
-        top_end = segments[0][1]
-        _draw_arc_fraction(painter, rect, top_start, top_end)
-        for seg_a, seg_b in segments[1:-1]:
-            _draw_arc_fraction(painter, rect, seg_a, seg_b)
-        return
-    for seg_a, seg_b in segments:
-        clip_a = max(a, seg_a)
-        clip_b = min(b, seg_b)
-        if clip_b - clip_a > 0.002:
-            _draw_arc_fraction(painter, rect, clip_a, clip_b)
+def _paint_bar_ring(painter, rect, mode, track, color, start, end, width):
+    radius = min(rect.width(), rect.height()) / 2
+    segments = []
+    if mode != "circle":
+        segments = split_circle_segments(mode, radius, width)
+        if mode == "split_x":
+            # Keep the top arc continuous across 12 o'clock.
+            segments = [(segments[-1][0] - 1, segments[0][1]), *segments[1:-1]]
+    if start is None or end is None:
+        start = end = 0
+    size = radius * 2 + width
+    bounds = QRectF(0, 0, size, size)
+    bounds.moveCenter(rect.center())
+    layer = _bar_ring(_physical_size(painter, size), width / size, tuple(segments),
+                      track.rgba(), color.rgba(), round((90 - 360 * start) * 16),
+                      round((end - start) * 360 * 16))
+    painter.setRenderHint(QPainter.SmoothPixmapTransform)
+    painter.drawImage(bounds, layer)
 
 
 def _subpath_trim(path: QPainterPath, start_frac: float, end_frac: float) -> QPainterPath:
@@ -238,10 +267,9 @@ def paint_quota_gauge(
     painter.save()
     painter.setBrush(Qt.NoBrush)
 
-    if badge_text is None and shape in {"split_plus", "split_x", "dashed_circle"}:
-        mode = "split_x" if shape == "split_x" else "split_plus"
-        _paint_split_circle(
-            painter, rect, mode, track_color, fill_color, start_frac, end_frac, stroke_width
+    if badge_text is None and shape in {"circle", "split_plus", "split_x", "dashed_circle"}:
+        _paint_bar_ring(
+            painter, rect, shape, track_color, fill_color, start_frac, end_frac, stroke_width
         )
         painter.restore()
         return
@@ -269,9 +297,6 @@ def paint_quota_gauge(
     if start_frac is not None and end_frac is not None and (end_frac - start_frac) > 0.002:
         fill_pen = QPen(fill_color, stroke_width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
         painter.setPen(fill_pen)
-        if shape == "circle":
-            _draw_arc_fraction(painter, rect, start_frac, end_frac)
-        else:
-            painter.drawPath(_subpath_trim(path, start_frac, end_frac))
+        painter.drawPath(_subpath_trim(path, start_frac, end_frac))
 
     painter.restore()

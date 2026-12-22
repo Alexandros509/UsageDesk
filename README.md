@@ -12,10 +12,10 @@
 *Claude · Codex · Grok · Grok Bot · Antigravity의 실시간 사용량과 초기화 시각을 도형 코딩 게이지와 페이스 그래프로 확인하고, 자주 쓰는 앱·문서·웹 링크를 같은 Windows 바에서 즉시 여는 독립 데스크톱 유틸리티입니다.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.2.0--beta.7-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-0.2.0--beta.8-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20627%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20672%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -42,7 +42,7 @@
 
 <sub>Windows 11 x64 · 설치형 EXE · 포터블 ZIP · Python 3.13 + uv &nbsp;·&nbsp; <a href="#-개인정보--로컬-저장-및-보안-정책">로컬 DPAPI 암호화 · 텔레메트리 없음</a></sub>
 
-**[beta.7 설치형 EXE 다운로드](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.7/UsageDesk-0.2.0-beta.7-Setup.exe)** · [설치 파일 SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.7/UsageDesk-0.2.0-beta.7-Setup.exe.sha256) · [포터블 ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.7/UsageDesk-0.2.0-beta.7-windows-x64.zip)
+**[beta.8 설치형 EXE 다운로드](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.8/UsageDesk-0.2.0-beta.8-Setup.exe)** · [설치 파일 SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.8/UsageDesk-0.2.0-beta.8-Setup.exe.sha256) · [포터블 ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.8/UsageDesk-0.2.0-beta.8-windows-x64.zip)
 
 <p>
   <a href="#-프로젝트-배경--비교--적합성">배경·비교</a> ·
@@ -76,7 +76,13 @@
 
 ---
 
-[변경 기록](CHANGELOG.md) · [최신 공개 시험판 0.2.0-beta.7](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.7) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
+[변경 기록](CHANGELOG.md) · [최신 공개 시험판 0.2.0-beta.8](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.8) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
+
+### beta.8 주간 링 개선
+
+작업 표시줄에서 7d 잔량이 25%를 지날 때 보라색 호 끝이 오른쪽으로 튀어나와 보이던 문제를 수정했습니다. 이제 원의 윤곽을 유지하면서 진행 색만 바뀝니다. 트레이, 집중 캡슐, 플로팅 버튼, 전체 바의 원형 표시에도 적용했습니다.
+
+[수정 전후 비교 · 24~28% 구간과 모드별 확대](docs/images/ring-comparison.png)
 
 ### beta.7 사용량 표시와 설정
 
@@ -102,7 +108,7 @@
 
 포터블에서 설치형으로 옮길 때는 기존 앱을 트레이에서 종료하고 별도 폴더에 설치하세요. 기본 설정은 그대로 사용합니다. 작업 표시줄에 기존 경로를 고정했다면 새 시작 메뉴 항목을 다시 고정하세요. 두 배포판 모두 앱에서 자체 업데이트할 수 있으며 업데이트마다 설치 파일을 다시 받을 필요가 없습니다.
 
-**beta.5·beta.6 사용자**는 **일반·업데이트 → 시험판도 받기 → 업데이트 확인 → 다운로드 및 검증 → 업데이트 및 재시작**을 선택하세요. 자동 다운로드가 켜져 있다면 검증이 끝난 뒤 재시작만 승인하면 됩니다.
+**beta.5·beta.6·beta.7 사용자**는 **일반·업데이트 → 시험판도 받기 → 업데이트 확인 → 다운로드 및 검증 → 업데이트 및 재시작**을 선택하세요. 자동 다운로드가 켜져 있다면 검증이 끝난 뒤 재시작만 승인하면 됩니다.
 
 **beta.4 이하에서는 이번에 한 번 직접 설치하세요.** 트레이에서 종료하고 실행 폴더를 백업한 뒤, Windows x64 ZIP의 `UsageDesk` 폴더 전체를 기존 경로에 넣고 `UsageDesk.exe`를 실행하세요. 작업 표시줄 고정 경로를 유지할 수 있습니다.
 
@@ -323,7 +329,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # Windows DPAPI 암호화 저장소 & 원자적 설정 저장
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows 데스크톱 통합
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # pytest 자동 테스트 627개 (도메인·탄력성·알림·진단·페이스·UI·다중 모니터·i18n)
+├── tests/                   # pytest 자동 테스트 672개 (도메인·탄력성·알림·진단·페이스·UI·다중 모니터·i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, 제3자 라이선스 원문
 └── .github/workflows/       # Windows CI (버전 일치 검증 · Ruff · pytest)
@@ -338,7 +344,7 @@ UsageDesk/
 | **`httpx`** | 타임아웃·리다이렉트 제어 및 `Retry-After` / Cloudflare 챌린지 감지를 갖춘 서비스 직접 호출 |
 | **Windows DPAPI & Win32 API (`pywin32`)** | 현재 사용자 범위 자격 증명 암호화, 독립 상·하단 AppBar 도킹, `WM_POWERBROADCAST` 절전 복귀 감지, 전역 단축키, `HKCU\...\Run` 자동 시작 |
 | **PyInstaller** | 외부 PATH DLL 오염을 차단한 결정론적 Windows x64 포터블 폴더 번들 생성 |
-| **`pytest` + `Ruff` + GitHub Actions** | 627개 자동 테스트, 한/영 UI AST·실행 검사, 버전 일치 검증, 린트 자동화 |
+| **`pytest` + `Ruff` + GitHub Actions** | 672개 자동 테스트, 한/영 UI AST·실행 검사, 버전 일치 검증, 린트 자동화 |
 
 ---
 
@@ -410,7 +416,7 @@ UsageDesk/
 | 방식 | 대상 | 명령 / 경로 | 안내 |
 | --- | --- | --- | --- |
 | **소스 빠른 시작** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | `uv.lock` 기준으로 Python 3.13과 의존성을 프로젝트 내부 `.venv`에 격리 설치합니다. |
-| **포터블 베타 EXE 빌드** | 로컬 배포 / EXE 실행 | `.\build.ps1` | `dist\0.2.0-beta.7\UsageDesk\`에 포터블 폴더를 생성하고 자동 스모크 테스트까지 검증합니다. **EXE만 옮기지 말고 폴더 전체를 이동**하세요. |
+| **포터블 베타 EXE 빌드** | 로컬 배포 / EXE 실행 | `.\build.ps1` | `dist\0.2.0-beta.8\UsageDesk\`에 포터블 폴더를 생성하고 자동 스모크 테스트까지 검증합니다. **EXE만 옮기지 말고 폴더 전체를 이동**하세요. |
 | **릴리스 아카이브 패키징** | 배포 검수 / 무결성 확인 | `python scripts/package_release.py` | EXE ZIP · 대응 소스 ZIP · `SHA256SUMS.txt` 체크섬을 함께 생성합니다. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | **설치형 EXE 빌드** | Windows x64 · NSIS 3.13 | `python scripts/build_installer.py` | 패키징한 ZIP을 검증하고 사용자별 설치 파일과 SHA-256 파일을 생성합니다. |
 | **디버그 UI 시뮬레이터** | 실제 계정 없이 UI/알림/그래프 테스트 | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | 일반 설정 하단에 슬라이더 시뮬레이터가 열려 바·페이스 그래프·배지를 실시간으로 시험할 수 있습니다. |
@@ -500,14 +506,14 @@ UsageDesk/
 
 ## ✅ 자동 검증 현황 & 🛠️ 핵심 기술 결정
 
-### 정량 검증 결과 (`0.2.0-beta.7` 기준)
+### 정량 검증 결과 (`0.2.0-beta.8` 기준)
 
 | 검증 항목 | 결과 | 검증 범위 |
 | --- | --- | --- |
-| **`pytest` 단위 · 통합 테스트** | **627 passed (0 failed)** | 스마트 갱신, 백오프, OAuth 회전 레이스, 알림 엔진, 마스킹·로그 순환, 진단 리포트, 페이스 그래프(평일/DST), 링 분할·색상 모드, 다중 계정, 다중 모니터, AppBar, 런처, 단축키 |
+| **`pytest` 단위 · 통합 테스트** | **672 passed (0 failed)** | 스마트 갱신, 백오프, OAuth 회전 레이스, 알림 엔진, 마스킹·로그 순환, 진단 리포트, 페이스 그래프(평일/DST), 링 분할·색상 모드, 다중 계정, 다중 모니터, AppBar, 런처, 단축키 |
 | **한/영 국제화 AST + 실행 검사** | **PASS (한/영 100% 일치)** | 모든 `tr()` 문자열 리터럴 등록 검증 및 영어 프로세스 실위젯 전수 한글 누수 검사 |
 | **Ruff 린트 (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | `E4/E7/E9/F/I/UP/B` 규칙 전체 통과 |
-| **버전 일치 검사** | **PASS (`0.2.0-beta.7`)** | `pyproject.toml` ↔ `usagedesk.__version__` 일치 자동 검증 (CI 포함) |
+| **버전 일치 검사** | **PASS (`0.2.0-beta.8`)** | `pyproject.toml` ↔ `usagedesk.__version__` 일치 자동 검증 (CI 포함) |
 | **GUI & 포터블 EXE 스모크 테스트** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` 및 `build.ps1` → `smoke_package.py` 기동·정상 종료 검증 |
 | **GitHub Actions Windows CI** | **구성 완료** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — Push/PR마다 자동 실행 |
 

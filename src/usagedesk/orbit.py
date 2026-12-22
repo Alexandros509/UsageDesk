@@ -3,7 +3,7 @@ from math import atan2, cos, degrees, hypot, radians, sin
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QCursor, QPainter, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QConicalGradient, QCursor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QApplication, QScrollArea, QWidget
 
 from .i18n import tr
@@ -228,16 +228,21 @@ class Dial(QWidget):
                     if quota is None and (pair.snapshot or (key == 'grokbot' and radius < 40)):
                         continue
                     rect = QRectF(50-radius, 50-radius, radius*2, radius*2)
-                    start = (130-i*90)*16
+                    start = 130-i*90
                     color = QColor(SERVICE_COLORS[key])
-                    color.setAlpha(66)
-                    p.setPen(QPen(color, 7, Qt.SolidLine, Qt.FlatCap))
-                    p.drawArc(rect, start, -80*16)
+                    track = QColor(color)
+                    track.setAlpha(66)
                     amount = value(pair, quota, bar.options)
-                    if amount is not None:
-                        color.setAlpha(255)
-                        p.setPen(QPen(color, 7, Qt.SolidLine, Qt.FlatCap))
-                        p.drawArc(rect, start, -round(80*16*min(100,max(0,amount))/100))
+                    # One stroke keeps the translucent track from thickening the fill.
+                    brush = QBrush(track if not amount or amount < 0 else color)
+                    if amount is not None and 0 < amount < 100:
+                        gradient = QConicalGradient(rect.center(), start - 90)
+                        edge = (90 - .8 * amount) / 360
+                        gradient.setColorAt(edge - .001, track)
+                        gradient.setColorAt(edge + .001, color)
+                        brush = QBrush(gradient)
+                    p.setPen(QPen(brush, 7, Qt.SolidLine, Qt.FlatCap))
+                    p.drawArc(rect, start * 16, -80*16)
 
 class Orbit(Dial):
     def __init__(self, controller):
