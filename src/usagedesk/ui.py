@@ -85,7 +85,7 @@ from .welcome_ui import WelcomeDialog
 class EntryDialog(QDialog):
     def __init__(self, parent, entry: LauncherEntry | None = None, path: str = ""):
         super().__init__(parent)
-        self.setWindowTitle(tr("프로그램 수정") if entry else tr("프로그램 추가"))
+        self.setWindowTitle(tr("바로가기 수정") if entry else tr("바로가기 추가"))
         self.resize(620, 470)
         self.entry = entry
         self.result_entry = None
@@ -394,7 +394,7 @@ class MainWindow(QMainWindow):
         self._nav_sections = {}
 
         self.pages = {
-            0: ('usage', tr('사용량·계정')), 1: ('programs', tr('내 프로그램')),
+            0: ('usage', tr('사용량·계정')), 1: ('programs', tr('바로가기')),
             2: ('hotkeys', tr('단축키')), 3: ('general', tr('일반·업데이트')),
             4: ('classic', tr('전체 바')), 5: ('data', tr('데이터·알림')),
             6: ('diagnostics', tr('연결 진단')),
@@ -496,7 +496,7 @@ class MainWindow(QMainWindow):
                 tr("연결된 AI 서비스의 실시간 한도, 페이스 그래프, 다중 계정을 관리합니다."),
             ),
             1: (
-                tr("내 프로그램"),
+                tr("바로가기"),
                 tr("프로그램, 파일, 폴더, 웹 링크를 등록하고 바로 엽니다."),
             ),
             2: (
@@ -567,7 +567,7 @@ class MainWindow(QMainWindow):
         self.recover_button = QPushButton(tr("마지막 정상 백업으로 복구"))
         self.recover_button.clicked.connect(self.recover)
         layout.addWidget(self.recover_button)
-        self.tabs.addTab(programs, tr("내 프로그램"))
+        self.tabs.addTab(programs, tr("바로가기"))
         self.tabs.setCurrentIndex(0)
         self.bar = UsageBar(self, self.usage, self.store.directory)
         self._bar_restore_btn.clicked.connect(self.bar.restore_bar)
@@ -730,7 +730,7 @@ class MainWindow(QMainWindow):
             previous.deleteLater()
         self.hotkey_program_menu = QMenu(self)
         if not self.entries:
-            self.hotkey_program_menu.addAction(tr("프로그램 추가"), self.add)
+            self.hotkey_program_menu.addAction(tr("바로가기 추가"), self.add)
         for entry in self.entries:
             self.hotkey_program_menu.addAction(
                 entry.name.replace("&", "&&"), lambda e=entry: self.launch(e)
@@ -773,9 +773,9 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         menu.addAction(tr("사용량 열기"), lambda: self.open_tab(0))
         menu.addAction(tr("사용량 새로고침"), self.usage.refresh_all)
-        sub = menu.addMenu(tr("내 프로그램"))
+        sub = menu.addMenu(tr("바로가기"))
         if not self.entries:
-            sub.addAction(tr("프로그램 추가"), self.add).setEnabled(not self.store.blocked)
+            sub.addAction(tr("바로가기 추가"), self.add).setEnabled(not self.store.blocked)
         for entry in sorted(self.entries, key=lambda e: not e.favorite):
             sub.addAction(entry.name.replace("&", "&&"), lambda e=entry: self.launch(e)).setEnabled(
                 not self.store.blocked
@@ -831,7 +831,7 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         settings = menu.addMenu(tr("설정"))
         settings.addAction(tr("바 표시"), lambda: self.open_settings(4))
-        settings.addAction(tr("프로그램 관리"), lambda: self.open_settings(1))
+        settings.addAction(tr("바로가기 관리"), lambda: self.open_settings(1))
         settings.addAction(tr("단축키 설정"), lambda: self.open_settings(2))
         settings.addAction(tr("일반 설정"), lambda: self.open_settings(3))
         settings.addAction(tr("데이터·알림"), lambda: self.open_settings(5))

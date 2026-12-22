@@ -510,6 +510,12 @@ class UsagePane(QWidget):
         cards_layout = QVBoxLayout(content)
         cards_layout.setContentsMargins(0, 2, 8, 8)
         cards_layout.setSpacing(14)
+        from .account_overview import AccountOverview
+        self.overview = AccountOverview(self)
+        cards_layout.addWidget(self.overview)
+        self.details = QHBoxLayout()
+        self.details.addWidget(self.overview.graph, 4)
+        cards_layout.addLayout(self.details)
         names = {key: config.label for key, config in CONFIGS.items()}
         names["grok"] = tr("Grok · CLI 계정")
         names["grokbot"] = tr("Grok Bot · 웹 계정")
@@ -567,7 +573,8 @@ class UsagePane(QWidget):
             buttons.append(diag_btn)
             card_layout.addLayout(row)
             self.cards[key] = (status, data_layout, buttons)
-            cards_layout.addWidget(card)
+            self.overview.cards[key] = card
+            self.details.addWidget(card, 6)
         cards_layout.addStretch()
         scroll.setWidget(content)
         layout.addWidget(scroll)
@@ -874,6 +881,11 @@ class UsagePane(QWidget):
         self._sync_quick_controls()
         self.render()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, 'details'):
+            self.details.setDirection(QHBoxLayout.LeftToRight if self.width() >= 920 else QHBoxLayout.TopToBottom)
+
     def _quota_display_mode(self) -> str:
         owner = self.parent()
         while owner is not None and not hasattr(owner, "bar"):
@@ -971,6 +983,7 @@ class UsagePane(QWidget):
 
             layout.sync(snapshot, now, show_remaining, use_pace,
                         self.prefs.pace_weekdays_only, time_format)
+        self.overview.refresh()
         self.changed.emit()
 
     def shutdown(self):

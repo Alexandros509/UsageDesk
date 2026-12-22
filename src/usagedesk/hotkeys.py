@@ -25,7 +25,7 @@ from .application.shortcuts import change_bindings
 from .i18n import tr
 
 ACTIONS = {"toggle": tr('바 표시·숨기기'), "usage": tr('사용량 창 열기'),
-           "programs": tr('프로그램 목록 열기'), "refresh": tr('사용량 새로고침')}
+           "programs": tr('바로가기 목록 열기'), "refresh": tr('사용량 새로고침')}
 
 
 RECOMMENDED = {"toggle": "Ctrl+Alt+B", "usage": "Ctrl+Alt+U",

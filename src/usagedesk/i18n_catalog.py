@@ -1031,3 +1031,21 @@ EN.update({
 EN.update({'세부 한도 · 기존 선택': 'Advanced limits and previous selections'})
 
 EN.update({'다시 시도': 'Retry'})
+
+EN.update({
+    "상세 펼치기": "Show details",
+    "상세 접기": "Hide details",
+    "기본 모드": "Default mode",
+    "그래프 미리보기": "Graph preview",
+    "바로가기 추가": "Add shortcut",
+    "전체 배치": "All modes",
+    "바로가기 관리": "Manage shortcuts",
+    "바로가기": "Shortcuts",
+    "바에 표시할 바로가기": "Shortcuts on the bar",
+    "별도 계정": "Separate account",
+    "등록된 바로가기가 없습니다. 바로가기에서 파일, 폴더 또는 웹 링크를 추가하세요.": "No shortcuts yet. Add a file, folder or web link in Shortcuts.",
+    "바로가기 수정": "Edit shortcut",
+    "다섯 모드 모두 켜기": "Enable all five modes",
+    "연결 상태": "Connection status",
+    "바로가기 목록 열기": "Open shortcut list"
+})

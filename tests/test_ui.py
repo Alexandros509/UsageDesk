@@ -292,7 +292,7 @@ def test_settings_entry_points_use_one_window_and_save_display(window, app):
     assert window.display_editor is editor and editor.isVisible()
     settings = next(a.menu() for a in window.tray_menu.actions() if a.text() == '설정')
     assert [a.text() for a in settings.actions()] == [
-        '바 표시', '프로그램 관리', '단축키 설정', '일반 설정', '데이터·알림', '연결 진단',
+        '바 표시', '바로가기 관리', '단축키 설정', '일반 설정', '데이터·알림', '연결 진단',
     ]
     for action, index in zip(settings.actions(), [4, 1, 2, 3, 5, 6], strict=True):
         action.trigger()

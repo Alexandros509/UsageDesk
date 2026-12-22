@@ -150,17 +150,16 @@ for check in editor.mode_checks.values():
 editor.task_auto.setChecked(False)
 for check in editor.task_checks.values():
     check.setChecked(True)
-window.resize(1040, 1290)
+window.resize(1480, 980)
 for _ in range(4):
     app.processEvents()
 suffix = "-en" if args.language == "en" else ""
-editor.preview.select_mode('taskbar')
-editor.preview.peek = 'claude'
+editor.preview.select_mode('all')
 editor.preview.refresh()
 app.processEvents()
 window.grab().save(str(output / f"service-layout{suffix}.png"))
 window.navigate(9)
-window.resize(1060, 980)
+window.resize(1440, 960)
 for _ in range(4):
     app.processEvents()
 window.grab().save(str(output / f"tray-settings{suffix}.png"))
@@ -200,7 +199,7 @@ panel = window.language_page.updates
 window.resize(940, 1080)
 with patch("usagedesk.update_ui.portable.supported", return_value=True):
     panel.manual = True
-    panel.checked(UpdateInfo("0.2.0-beta.9", "", (
+    panel.checked(UpdateInfo("0.2.0-beta.10", "", (
         "Example only · No update is being downloaded.\n• Improved readability in compact views."
         if args.language == "en" else "예시 화면 · 실제 배포 또는 다운로드가 아닙니다.\n• 작은 화면에서 사용량을 읽기 쉽게 개선했습니다."
     )), None)
@@ -222,7 +221,14 @@ window.grab().save(str(output / ("file-launcher" + ("-en" if args.language == "e
 window.tabs.setCurrentIndex(2)
 app.processEvents()
 window.grab().save(str(output / ("hotkey-settings" + ("-en" if args.language == "en" else "") + ".png")))
-window.resize(860, 760)
+window.resize(1340, 1060)
+window.navigate(0)
+app.processEvents()
+window.grab().save(str(output / f"accounts{suffix}.png"))
+window.navigate(14)
+app.processEvents()
+window.grab().save(str(output / f"graph-settings{suffix}.png"))
+window.navigate(0)
 window.usage.set_preferences(replace(window.prefs, graph_style="pace"))
 window.usage.render()
 for card in window.usage.cards.values():
@@ -323,4 +329,4 @@ window.usage.shutdown()
 window.usage.pool.waitForDone()
 window.bar.hide()
 window.hide()
-print("Rendered 22 README screenshots with isolated synthetic data.")
+print("Rendered 24 README screenshots with isolated synthetic data.")

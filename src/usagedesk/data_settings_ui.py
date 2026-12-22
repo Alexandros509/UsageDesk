@@ -137,8 +137,20 @@ class DataSettingsPage(QWidget):
         self.sample_bar = QProgressBar()
         self.sample_bar.setValue(42)
         self.sample_bar.setFormat('5h   42%')
-        viz_form.addRow(tr('예시 데이터'), self.sample_bar)
-        viz_form.addRow(self.sample_graph)
+        self.graph_row = QHBoxLayout()
+        self.graph_row.addWidget(viz_group, 1)
+        sample = QGroupBox(tr('그래프 미리보기'))
+        self.graph_row.addWidget(sample, 1)
+        sample_layout = QFormLayout(sample)
+        self.provider = NoWheelComboBox()
+        from .quota_view import SERVICES
+        for key, name in SERVICES.items():
+            self.provider.addItem(name, key)
+        self.provider.setProperty('mirror', True)
+        sample_layout.addRow(tr('예시 데이터'), self.provider)
+        self.provider.currentIndexChanged.connect(self.update_sample)
+        sample_layout.addRow(self.sample_bar)
+        sample_layout.addRow(self.sample_graph)
         self.graph_style = NoWheelComboBox()
         self.graph_style.addItem(tr("표준 막대 (진행률)"), "ring")
         self.graph_style.addItem(tr("페이스 그래프 (시간 대비 소모 속도)"), "pace")
@@ -158,7 +170,7 @@ class DataSettingsPage(QWidget):
         self.time_preview = QLabel("")
         self.time_preview.setProperty("muted", True)
         viz_form.addRow(tr("미리보기"), self.time_preview)
-        layout.addWidget(viz_group)
+        layout.addLayout(self.graph_row)
 
         # 4. Codex reset announcement (Beta, Opt-in)
         self.codex_ann_group = QGroupBox(tr("Codex 글로벌 리셋 예고 (Beta · 선택 기능)"))
@@ -178,7 +190,7 @@ class DataSettingsPage(QWidget):
         ann_layout.addWidget(self.codex_announcement)
         ann_layout.addWidget(ann_hint)
         layout.addWidget(self.codex_ann_group)
-        self.graph_sections = (viz_group, self.codex_ann_group)
+        self.graph_sections = (viz_group, sample, self.codex_ann_group)
         self.alert_sections = (refresh_group, notif_group)
 
         layout.addStretch()
@@ -205,6 +217,26 @@ class DataSettingsPage(QWidget):
         self.pace_weekdays.toggled.connect(self._sync_controls)
         self.time_format.currentIndexChanged.connect(self._update_time_preview)
         self.load_from_owner()
+        self.update_sample()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, 'graph_row'):
+            self.graph_row.setDirection(QHBoxLayout.LeftToRight if self.width() >= 830 else QHBoxLayout.TopToBottom)
+
+    def update_sample(self):
+        now = datetime.now(UTC)
+        short, week = ((42, 64), (38, 29), (57, 44), (None, 18))[self.provider.currentIndex()]
+        self.sample_graph.points = [
+            PacePoint('circle', amount, now+timedelta(seconds=seconds*.6), seconds, color, label)
+            for amount, seconds, color, label in (
+                (short, 18000, '#28b4a0', '5h'), (week, 604800, '#6791ec', '7d'))
+            if amount is not None
+        ]
+        self.sample_graph.now = now
+        self.sample_graph.update()
+        self.sample_bar.setValue(short if short is not None else week)
+        self.sample_bar.setFormat((f'5h   {short}%   ·   ' if short is not None else '') + f'7d   {week}%')
 
     def show_graph(self, graph):
         for section in self.graph_sections:

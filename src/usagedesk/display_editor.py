@@ -381,7 +381,7 @@ class DisplayDialog(QDialog):
         layout.addWidget(limit_note)
         program_page = QWidget()
         program_page.setObjectName("programPage")
-        self.tabs.addTab(program_page, tr('내 프로그램'))
+        self.tabs.addTab(program_page, tr('바로가기'))
         program_layout = QVBoxLayout(program_page)
         program_note = QLabel(tr('바 오른쪽에 표시할 프로그램을 선택하세요.\n체크는 표시만 바꾸며 프로그램을 실행하지 않습니다.'))
         program_note.setWordWrap(True)
@@ -399,7 +399,7 @@ class DisplayDialog(QDialog):
             program_choices.addWidget(check)
         self.unavailable_programs = tuple(k for k in options.programs if k not in self.program_checks)
         if not programs:
-            empty = QLabel(tr('등록된 프로그램이 없습니다.\n상세 창의 ‘내 프로그램 → 추가’에서 CMD를 먼저 등록하세요.'))
+            empty = QLabel(tr('등록된 바로가기가 없습니다. 바로가기에서 파일, 폴더 또는 웹 링크를 추가하세요.'))
             empty.setWordWrap(True)
             program_choices.addWidget(empty)
         program_choices.addStretch()
@@ -584,7 +584,7 @@ class DisplayDialog(QDialog):
         sections.addStretch()
 
         def sync_sections():
-            if hasattr(self, 'activate'):
+            if hasattr(self, 'mode_bar'):
                 return
             mode = self.surface_mode.currentData()
             main_form.setRowVisible(self.focus, mode == 'capsule' or getattr(self, 'view', '') == 'capsule')
@@ -600,9 +600,9 @@ class DisplayDialog(QDialog):
             limits.setVisible(mode not in ('orbit', 'taskbar'))
             limit_note.setVisible(mode not in ('orbit', 'taskbar'))
             self.tabs.setTabEnabled(2, classic)
-            self.task_switch.setEnabled(hasattr(self, 'activate') or mode != 'taskbar')
+            self.task_switch.setEnabled(hasattr(self, 'mode_bar') or mode != 'taskbar')
             self.task_switch.blockSignals(True)
-            self.task_switch.setChecked(self.taskbar_enabled.isChecked() or (mode == 'taskbar' and not hasattr(self, 'activate')))
+            self.task_switch.setChecked(self.taskbar_enabled.isChecked() or (mode == 'taskbar' and not hasattr(self, 'mode_bar')))
             self.task_switch.blockSignals(False)
         self.surface_mode.currentIndexChanged.connect(sync_sections)
         self.taskbar_enabled.toggled.connect(sync_sections)
@@ -659,7 +659,7 @@ class DisplayDialog(QDialog):
         self.period_mode.setCurrentIndex(self.period_mode.findData(mode))
         self.show_periods()
         if hasattr(self, 'preview') and getattr(self, 'view', '') == 'services':
-            self.preview.select_mode(mode)
+            self.preview.follow_mode(mode)
 
     def period_mask(self, mode, key):
         default = 2 if key == 'grokbot' else 3
@@ -701,7 +701,7 @@ class DisplayDialog(QDialog):
             self.periods[mode, key] = mask
         self.show_periods()
         if hasattr(self, 'preview'):
-            self.preview.select_mode(mode)
+            self.preview.follow_mode(mode)
 
     def reset_periods(self):
         mode = self.period_mode.currentData()
@@ -711,12 +711,12 @@ class DisplayDialog(QDialog):
             self.periods[mode, key] = 2 if key == 'grokbot' else 3
         self.show_periods()
         if hasattr(self, 'preview'):
-            self.preview.select_mode(mode)
+            self.preview.follow_mode(mode)
 
     def swap_slot(self, box):
         key = tuple(SERVICES)[self.slots.index(box)]
         if hasattr(self, 'preview'):
-            self.preview.select_mode('orbit')
+            self.preview.follow_mode('orbit')
         i, j = self.order.index(key), box.currentIndex()
         self.order[i], self.order[j] = self.order[j], self.order[i]
         other = self.slots[tuple(SERVICES).index(self.order[i])]
@@ -790,7 +790,7 @@ class DisplayDialog(QDialog):
     def value(self):
         mode = self.surface_mode.currentData()
         enabled = None
-        if hasattr(self, 'activate'):
+        if hasattr(self, 'mode_bar'):
             enabled = tuple(k for k in BAR_MODES if self.mode_checks[k].isChecked())
             if enabled and mode not in enabled:
                 mode = enabled[0]
@@ -845,7 +845,7 @@ class DisplayEditor(DisplayDialog):
         super().__init__(owner, owner.bar.options, owner.usage.snapshots, owner.entries)
         self.owner = owner
         self.setWindowFlags(Qt.Widget)
-        self.tabs.setTabText(2, tr("내 프로그램"))
+        self.tabs.setTabText(2, tr("바로가기"))
         self.tabs.tabBar().hide()
         self.limits_box.setTitle(tr('세부 한도 · 기존 선택'))
         self.local_periods = {}
@@ -897,16 +897,12 @@ class DisplayEditor(DisplayDialog):
         self.limits_box.fold_button.setVisible(not self.limits_box.isHidden())
         self.surface_mode.currentIndexChanged.connect(self.sync_folds)
         task_cards(self, owner, *self.task_parts)
-        self.open_programs = QPushButton(tr('바에 표시할 프로그램'))
+        self.open_programs = QPushButton(tr('바에 표시할 바로가기'))
         self.open_programs.clicked.connect(lambda: self.tabs.setCurrentIndex(2))
         self.display_scroll.widget().layout().addWidget(self.open_programs)
         back = QPushButton(tr('전체 바'))
         back.clicked.connect(lambda: self.go('classic'))
         self.tabs.widget(2).layout().insertWidget(0, back)
-        self.activate = QPushButton()
-        self.activate.clicked.connect(self.activate_mode)
-        self.edit_periods = QPushButton(tr('서비스 배치'))
-        self.edit_periods.clicked.connect(self.edit_mode_periods)
         self.mode_bar = QWidget()
         panel = QVBoxLayout(self.mode_bar)
         panel.setContentsMargins(0, 0, 0, 0)
@@ -922,11 +918,18 @@ class DisplayEditor(DisplayDialog):
         panel.addLayout(self.mode_grid)
         self.mode_columns = 0
         self.arrange_modes()
-        row.addWidget(self.edit_periods)
-        row.addWidget(self.activate)
-        self.default_label = QLabel(tr('기본 표시 방식'))
-        self.default_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.enable_all = QPushButton(tr('다섯 모드 모두 켜기'))
+        self.enable_all.clicked.connect(self.enable_every_mode)
+        row.addWidget(self.enable_all)
+        self.default_label = QLabel(tr('기본 모드'))
         row.addWidget(self.default_label)
+        self.default_choice = NoWheelComboBox()
+        for key, name in self.mode_names.items():
+            self.default_choice.addItem(name, key)
+        self.default_choice.setAccessibleName(tr('기본 모드'))
+        self.default_choice.setToolTip(tr('다른 표시를 유지하고 기본으로 선택합니다.'))
+        self.default_choice.currentIndexChanged.connect(self.set_default)
+        row.addWidget(self.default_choice)
         self.mode_bar.setMinimumHeight(32)
         self.layout().insertWidget(0, self.mode_bar)
         for check in self.mode_checks.values():
@@ -946,7 +949,12 @@ class DisplayEditor(DisplayDialog):
         for key, check in self.checks.items():
             check.clicked.connect(lambda _, k=key: self.sync_advanced(k.split('/')[0]))
         self.mode.activated.connect(lambda: [self.sync_advanced(k) for k in SERVICES])
-        self.layout().insertWidget(0, self.preview)
+        self.layout().removeWidget(self.tabs)
+        self.workspace = QHBoxLayout()
+        self.workspace.addWidget(self.tabs, 11)
+        self.workspace.addWidget(self.preview, 10)
+        self.layout().insertLayout(1, self.workspace, 1)
+        self.arrange_workspace()
         self.tabs.currentChanged.connect(self.preview.refresh)
         for combo in self.tabs.findChildren(QComboBox):
             combo.currentIndexChanged.connect(self.preview.refresh)
@@ -967,6 +975,13 @@ class DisplayEditor(DisplayDialog):
         super().resizeEvent(event)
         if hasattr(self, 'mode_columns'):
             self.arrange_modes()
+        if hasattr(self, 'workspace'):
+            self.arrange_workspace()
+
+    def arrange_workspace(self):
+        self.wide = self.width() >= 1060
+        self.workspace.setDirection(QHBoxLayout.LeftToRight if self.wide else QHBoxLayout.BottomToTop)
+        self.workspace.setStretch(1, 10 if self.wide else 0)
 
     def arrange_modes(self):
         widths = [c.sizeHint().width() for c in self.mode_checks.values()]
@@ -1024,37 +1039,37 @@ class DisplayEditor(DisplayDialog):
                                and (not col or active) and not (key == 'grokbot' and col == 1))
                 box.blockSignals(False)
 
-    def edit_mode_periods(self):
-        mode = self.view
-        self.owner.navigate(12)
-        self.targets.fold_button.setChecked(True)
-        self.preview.select_mode(mode)
-        self.tabs.widget(1).ensureWidgetVisible(self.period_mode)
+    def enable_every_mode(self):
+        for box in self.mode_checks.values():
+            box.setChecked(True)
+        self.preview.select_mode('all')
 
-    def activate_mode(self):
-        self.mode_checks[self.view].setChecked(True)
-        self.surface_mode.setCurrentIndex(self.surface_mode.findData(self.view))
-        self.go(self.view)
+    def set_default(self):
+        key = self.default_choice.currentData()
+        self.mode_checks[key].setChecked(True)
+        self.surface_mode.setCurrentIndex(self.surface_mode.findData(key))
 
     def update_activation(self):
         mode = getattr(self, 'view', '')
-        self.mode_count.setText(tr('동시에 표시') + f"  {sum(c.isChecked() for c in self.mode_checks.values())}/{len(self.mode_checks)}")
-        self.edit_periods.setVisible(mode in self.mode_checks)
+        count = sum(c.isChecked() for c in self.mode_checks.values())
+        self.mode_count.setText(tr('동시에 표시') + f"  {count}/{len(self.mode_checks)}")
         self.mode_bar.setVisible(mode != 'colors')
-        if mode not in self.mode_checks:
-            self.activate.hide()
-            self.default_label.hide()
-            return
-        self.current_check = self.mode_checks[mode]
-        default = self.current_check.isChecked() and self.value().surface_mode == mode
-        self.activate.setVisible(not default)
-        self.default_label.setVisible(default)
-        self.activate.setText(tr('기본 표시 방식으로 선택'))
-        self.activate.setToolTip(tr('다른 표시를 유지하고 기본으로 선택합니다.'))
+        self.enable_all.setEnabled(count < len(self.mode_checks))
+        for widget in (self.enable_all, self.default_label, self.default_choice):
+            widget.setVisible(mode == 'services')
+        self.default_choice.blockSignals(True)
+        self.default_choice.setCurrentIndex(self.default_choice.findData(self.value().surface_mode))
+        self.default_choice.blockSignals(False)
+        if mode in self.mode_checks:
+            self.current_check = self.mode_checks[mode]
 
     def go(self, key):
         self.restoring = True
         self.view = key
+        if key == 'services':
+            self.preview.select_mode('all')
+        elif key == 'colors':
+            self.preview.select_mode('classic')
         for i, button in enumerate(self.folds):
             button.setChecked(self.owner.view_state.value(f'fold/{key}/{i}', True, type=bool))
         self.tabs.setCurrentIndex({'taskbar': 3, 'services': 1, 'orbit': 1}.get(key, 0))

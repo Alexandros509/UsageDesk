@@ -114,10 +114,9 @@ class DisplayPreview(QWidget):
         self.anchor_ratio = None
         self.mode = 'classic'
         self.pick = QComboBox()
+        self.pick.addItem(tr('전체 배치'), 'all')
         for key, title in editor.mode_names.items():
             self.pick.addItem(title, key)
-        self.pick.addItem(tr('전체 배치 보기'), 'all')
-        self.pick.setCurrentIndex(self.pick.findData('taskbar'))
         self.states = {}
         for key, labels, index in (
             ('tray', (tr('접힘'), tr('마우스 올림'), tr('클릭 펼침'), tr('서비스 상세')), 2),
@@ -199,7 +198,7 @@ class DisplayPreview(QWidget):
         for combo in self.states.values():
             combo.currentIndexChanged.connect(self.refresh)
         editor.period_mode.currentIndexChanged.connect(
-            lambda: self.select_mode(editor.period_mode.currentData()) if getattr(editor, 'view', '') == 'services' else None)
+            lambda: self.follow_mode(editor.period_mode.currentData()) if getattr(editor, 'view', '') == 'services' else None)
         self.scenarios = QWidget()
         scene_row = QHBoxLayout(self.scenarios)
         scene_row.setContentsMargins(0, 0, 0, 0)
@@ -232,6 +231,12 @@ class DisplayPreview(QWidget):
         if getattr(self.editor, 'view', '') == 'services' and target != 'all':
             self.editor.period_mode.setCurrentIndex(self.editor.period_mode.findData(target))
         self.refresh()
+
+    def follow_mode(self, mode):
+        if self.pick.currentData() != 'all':
+            self.select_mode(mode)
+        else:
+            self.refresh()
 
     def select_mode(self, mode):
         self.pick.setCurrentIndex(self.pick.findData(mode))
@@ -386,6 +391,8 @@ class DisplayPreview(QWidget):
             height += 54
         if overview and editor.height() >= 430:
             available = min(available, editor.height()-340)
+        if getattr(editor, 'wide', False):
+            available = max(140, editor.height()-290)
         if task_page:
             height = min(286, max(202, self.window().height()//4), max(100, available-2))
         elif tasks:
@@ -466,7 +473,7 @@ class DisplayPreview(QWidget):
                     p.drawLine(width-121, height-30, width-116, height-25)
                     p.drawText(width-60, height-21, '10:24')
                     p.drawPixmap(width-100, height-40, icon.pixmap(24, 24))
-                elif self.scene.currentIndex() < 2:
+                elif overview or self.scene.currentIndex() < 2:
                     p.drawPixmap(width-78, height-33, icon.pixmap(24, 24))
         self.image.setPixmap(pix)
         self.image.setFixedSize(width, height)
@@ -577,7 +584,7 @@ class DisplayPreview(QWidget):
         keys = [key for key, box in self.editor.task_checks.items() if box.isChecked()]
         if self.editor.task_auto.isChecked() and not keys:
             keys = list(SERVICES)
-        scene = self.scene.currentIndex()
+        scene = 0 if self.mode == 'all' else self.scene.currentIndex()
         strip = QRect(0, height-42, width, 42)
         tray = width-98
         p.save()

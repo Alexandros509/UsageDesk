@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFileDialog,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -130,8 +131,63 @@ class DiagnosticsPage(QWidget):
         self.cards_layout.setContentsMargins(0, 4, 8, 4)
         self.cards_layout.setSpacing(12)
         self.cards_layout.addStretch()
-        scroll.setWidget(self.cards_container)
+        body = QWidget()
+        stack = QVBoxLayout(body)
+        stack.setContentsMargins(0, 0, 0, 0)
+        self.display_box = QGroupBox(tr('표시 진단'))
+        self.display_grid = QGridLayout(self.display_box)
+        stack.addWidget(self.display_box)
+        stack.addWidget(self.cards_container, 1)
+        scroll.setWidget(body)
         layout.addWidget(scroll, 1)
+        self._last_display = None
+        owner.usage.changed.connect(self.refresh_display)
+        self.refresh_display()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh_display()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, '_last_display'):
+            self.refresh_display()
+
+    def open_badge(self, page):
+        self.owner.navigate(page)
+        if page == 0:
+            self.owner.usage.overview.choose('grok')
+
+    def refresh_display(self):
+        if not self.isVisible() and self._last_display is not None:
+            return
+        from .account_overview import display_rows
+        rows = tuple(display_rows(self.owner))
+        columns = 2 if self.width() < 860 else 3
+        if (rows, columns) == self._last_display:
+            return
+        self._last_display = rows, columns
+        grid = self.display_grid
+        colors = {'connected': '#086853', 'warning': '#a34420', 'inactive': '#576579',
+                  0: '#6746a4', 4: '#2c61a5', 8: '#087465', 9: '#7144a9',
+                  10: '#975015', 11: '#0c667c', 12: '#566578'}
+        while grid.count():
+            widget = grid.takeAt(0).widget()
+            widget.hide()
+            widget.deleteLater()
+        row = 0
+        for _, name, status, tone, badges in rows:
+            grid.addWidget(QLabel(name), row, 0)
+            state = QLabel(status)
+            state.setStyleSheet(f'background:{colors[tone]};color:white;padding:4px 8px;border-radius:10px')
+            grid.addWidget(state, row, 1)
+            for i, (text, page) in enumerate(badges):
+                pill = QPushButton(text)
+                pill.setStyleSheet(f'background:{colors[page]};color:white;border-radius:11px;padding:5px 9px')
+                pill.clicked.connect(lambda _, n=page: self.open_badge(n))
+                grid.addWidget(pill, row + i // columns, 2 + i % columns)
+            row += (len(badges) + columns - 1) // columns
+        grid.setColumnStretch(5, 1)
 
     def display_report(self):
         from .display_options import visible_limits
@@ -224,6 +280,7 @@ class DiagnosticsPage(QWidget):
         else:
             self.status_label.setText(tr("진단 완료 · 일부 서비스에서 문제가 감지되었습니다."))
         self._render_cards(report)
+        self.refresh_display()
 
     def _render_cards(self, report: DiagnosticReport) -> None:
         while self.cards_layout.count():

@@ -685,10 +685,10 @@ def test_taskbar_default_button_preserves_style(window, style):
     editor.task_auto.setChecked(False)
     editor.task_checks['claude'].setChecked(True)
     app.processEvents()
-    assert editor.activate.isVisible()
-    assert editor.activate.y() < editor.tabs.y()
-    editor.activate.click()
-    assert not editor.activate.isVisible()
+    assert not editor.default_choice.isVisible()
+    widget.navigate(12)
+    assert editor.default_choice.isVisible()
+    editor.default_choice.setCurrentIndex(editor.default_choice.findData('taskbar'))
     assert editor.enable_strip.isChecked()
     assert editor.value().surface_mode == 'taskbar'
     assert editor.value().taskbar_style == style
@@ -703,7 +703,9 @@ def test_floating_draft_commit_and_restart_preferences(window):
     widget.navigate(10)
     app.processEvents()
     editor = widget.display_editor
-    editor.activate.click()
+    widget.navigate(12)
+    editor.default_choice.setCurrentIndex(editor.default_choice.findData('orbit'))
+    widget.navigate(10)
     editor.orbit_layout.setCurrentIndex(editor.orbit_layout.findData('fan'))
     editor.number_checks['fan'].setChecked(True)
     editor.hover.setChecked(False)
@@ -802,7 +804,8 @@ def test_multi_selection_is_visible_on_every_surface_and_survives_navigation(win
         assert ed.mode_checks["classic"].isChecked()
         assert key in ed.value().active_modes
     assert "5/5" in ed.mode_count.text()
-    ed.activate.click()
+    widget.navigate(12)
+    ed.default_choice.setCurrentIndex(ed.default_choice.findData('taskbar'))
     assert len(ed.value().active_modes) == 5
     ed.mode_checks["taskbar"].click()
     assert not ed.enable_strip.isChecked()
@@ -914,16 +917,14 @@ def test_default_button_keeps_other_modes_and_preview_updates(window):
     widget.navigate(8)
     ed = widget.display_editor
     ed.current_check.click()
-    widget.navigate(10)
-    ed.activate.click()
-    widget.navigate(11)
-    ed.activate.click()
+    widget.navigate(12)
+    ed.default_choice.setCurrentIndex(ed.default_choice.findData('orbit'))
+    ed.default_choice.setCurrentIndex(ed.default_choice.findData('taskbar'))
     assert ed.value().surface_mode == 'taskbar'
     assert set(ed.value().active_modes) == {'classic', 'capsule', 'orbit', 'taskbar'}
     widget.navigate(12)
     app.processEvents()
-    assert ed.preview.mode == 'taskbar'
-    ed.preview.select_mode('all')
+    assert ed.preview.mode == 'all'
     height = ed.preview.image.height()
     ed.mode_checks['capsule'].click()
     assert ed.preview.image.height() < height
@@ -1137,3 +1138,47 @@ def test_empty_selection_credits_not_substituted(window):
     details = [item[2] for item in widget.bar.items if item[1] == 'detail']
     assert details.count('기본 한도 표시') == 2
     assert widget.bar.compact.services['claude'].five.used_percent == 28
+
+
+def test_account_overview_preserves_every_detail(window):
+    widget, app = window
+    widget.resize(1040, 840)
+    widget.show()
+    widget.navigate(0)
+    app.processEvents()
+    overview = widget.usage.overview
+    assert len(overview.cells) == 4
+    assert set(overview.buttons) == set(overview.cards)
+    for key, button in overview.buttons.items():
+        assert not button.visibleRegion().isEmpty()
+        button.click()
+        app.processEvents()
+        assert [k for k, card in overview.cards.items() if card.isVisible()] == [key]
+    overview.detail.click()
+    assert not any(card.isVisible() for card in overview.cards.values())
+    overview.buttons['claude'].click()
+    assert overview.cards['claude'].isVisible()
+    overview.links['claude'].click()
+    assert widget.display_editor.view == 'services'
+    widget.navigate(6)
+    app.processEvents()
+    widget.diagnostics_page.open_badge(0)
+    assert overview.cards['grok'].isVisible()
+
+
+def test_overview_and_graph_layout(window):
+    widget, app = window
+    widget.resize(1480, 980)
+    widget.show()
+    widget.navigate(12)
+    app.processEvents()
+    editor = widget.display_editor
+    editor.enable_all.click()
+    app.processEvents()
+    assert all(box.isChecked() for box in editor.mode_checks.values())
+    assert editor.preview.mode == 'all'
+    widget.navigate(14)
+    app.processEvents()
+    left, right, _ = widget.data_page.graph_sections
+    assert left.isVisible() and right.isVisible()
+    assert (left.y(), left.height()) == (right.y(), right.height())

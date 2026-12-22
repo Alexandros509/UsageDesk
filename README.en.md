@@ -12,10 +12,10 @@
 *An independent Windows desktop utility that tracks real-time quotas and reset timers for Claude, Codex, Grok, Grok Bot, and Antigravity with shape-coded gauges and pace graphs — while launching your favorite apps, documents, and web links from the same bar.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.2.0--beta.8-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-0.2.0--beta.9-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20672%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20674%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -42,7 +42,7 @@
 
 <sub>Windows 11 x64 · Installer EXE · Portable ZIP · Python 3.13 + uv &nbsp;·&nbsp; <a href="#-privacy-local-storage--security-policy">Local DPAPI Encryption · Zero Telemetry</a></sub>
 
-**[Download the beta.8 installer](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.8/UsageDesk-0.2.0-beta.8-Setup.exe)** · [Installer SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.8/UsageDesk-0.2.0-beta.8-Setup.exe.sha256) · [Portable ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.8/UsageDesk-0.2.0-beta.8-windows-x64.zip)
+**[Download the beta.9 installer](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.9/UsageDesk-0.2.0-beta.9-Setup.exe)** · [Installer SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.9/UsageDesk-0.2.0-beta.9-Setup.exe.sha256) · [Portable ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.9/UsageDesk-0.2.0-beta.9-windows-x64.zip)
 
 <p>
   <a href="#-background-comparison--fit-check">Background &amp; Fit</a> ·
@@ -76,7 +76,18 @@
 
 ---
 
-[Changelog](CHANGELOG.md) · [Latest public prerelease 0.2.0-beta.8](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.8) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
+[Changelog](CHANGELOG.md) · [Latest public prerelease 0.2.0-beta.9](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.9) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
+
+### Settings in beta.9
+
+- **Usage & Accounts** compares 5-hour and weekly limits, reset countdowns and connection status for Claude, Codex, Gemini and Grok. Select a service for account controls and detailed limits. Grok CLI remains separate. A dash means no value is available.
+- Select a mode count to open the service matrix. Enable all five modes together or choose a subset and a default. Preview the combined layout inline or open a mode for a focused preview.
+- Colored buttons in diagnostics open the matching settings. Graph settings and the preview align side by side in wide windows.
+- **Shortcuts** keeps existing programs, files, folders and web links together.
+
+![Usage and account details](docs/images/accounts-en.png)
+
+![Graph and time settings](docs/images/graph-settings-en.png)
 
 ### Weekly rings in beta.8
 
@@ -108,7 +119,7 @@ Run Setup for a per-user installation without administrator privileges. Choose t
 
 When switching from portable, quit the existing app from the tray and install into a separate directory. Both builds use the same default settings. Replace any old taskbar pin with the new Start menu entry. Both builds support in-app updates without rerunning Setup.
 
-**From beta.5, beta.6 or beta.7**, enable **Include prereleases** in General settings, then choose **Check for updates → Download and verify → Update and restart**. If automatic downloads are enabled, confirm the restart after verification.
+**From beta.5, beta.6, beta.7 or beta.8**, enable **Include prereleases** in General settings, then choose **Check for updates → Download and verify → Update and restart**. If automatic downloads are enabled, confirm the restart after verification.
 
 **Install this release manually once if you use beta.4 or earlier.** Exit from the tray, back up the installation folder, then extract the complete Windows x64 `UsageDesk` folder to the same path and run `UsageDesk.exe` to preserve your pin.
 
@@ -248,7 +259,7 @@ Working across Claude, Codex, Grok, Grok Bot, and Antigravity means constantly o
 **Compact Single-Row Overflow (`+N` menu)**
 <p><img src="docs/images/toolbar-overflow-en.png" alt="Overflow handling in a narrow bar" /></p>
 
-**My Programs &amp; Web Link Registration**
+**Shortcuts for programs, files, folders and web links**
 <p><img src="docs/images/file-launcher-en.png" width="840" alt="File launcher tab" /></p>
 <p><img src="docs/images/web-link-en.png" width="600" alt="Web link dialog" /></p>
 
@@ -329,7 +340,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # Windows DPAPI secret vault & atomic config storage
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows desktop integration
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # 672 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
+├── tests/                   # 674 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, third-party license texts
 └── .github/workflows/       # Windows CI (version sync check · Ruff · pytest)
@@ -344,7 +355,7 @@ UsageDesk/
 | **`httpx`** | Direct HTTPS provider queries with timeout control, `Retry-After`, and Cloudflare detection |
 | **Windows DPAPI & Win32 (`pywin32`)** | Current-user credential encryption, AppBar docking, `WM_POWERBROADCAST` wake detection, global hotkeys, `HKCU\...\Run` autostart |
 | **PyInstaller** | Deterministic Windows x64 portable folder bundle isolated from external PATH DLLs |
-| **`pytest` + `Ruff` + GitHub Actions** | 672 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
+| **`pytest` + `Ruff` + GitHub Actions** | 674 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
 
 ---
 
@@ -416,7 +427,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | Mode | Requirements | Command / Output | Notes |
 | --- | --- | --- | --- |
 | **Quick Start (Source)** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | Installs Python 3.13 and pinned dependencies from `uv.lock` into local `.venv`. |
-| **Portable Beta EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.2.0-beta.8\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
+| **Portable Beta EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.2.0-beta.9\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
 | **Release Archive Packaging** | Verification & checksums | `python scripts/package_release.py` | Generates binary ZIP, corresponding source ZIP, and SHA-256 checksums. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | **Windows installer** | Windows x64 · NSIS 3.13 | `python scripts/build_installer.py` | Verifies the packaged ZIP and creates a per-user installer and its SHA-256 file. |
 | **Debug UI Simulator** | Preview UI/alerts without accounts | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | Unlocks live sliders in General settings to test gauges, Pace Graph, and badges offline. |
@@ -482,7 +493,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 <details>
 <summary><strong>Supported Program, Script, File &amp; Web Link Types</strong></summary>
 
-- **Folders** can be added from My Programs → Add → Folder or by dropping a local folder. Launching opens File Explorer.
+- **Folders** can be added from Shortcuts → Add → Folder or by dropping a local folder. Launching opens File Explorer.
 - **Executables**: `.exe`, `.com`, `.cmd`, `.bat`
 - **Scripts & Tools**: `.py`, `.pyw`, `.ps1`, `.jar`, `.vbs`, `.vbe`, `.js`, `.jse`, `.wsf`, `.wsh`, `.msc`, `.hta`, `.ahk`
 - **Shortcuts & Web Links**: `.lnk`, `.url`, `.appref-ms`, `https://...` / `http://...` (opens in default browser)
@@ -506,14 +517,14 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 
 ## ✅ Verification & Key Engineering Decisions
 
-### Automated Verification Summary (`0.2.0-beta.8`)
+### Automated Verification Summary (`0.2.0-beta.9`)
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| **`pytest` Unit & Integration Suite** | **672 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
+| **`pytest` Unit & Integration Suite** | **674 passed (0 failed)** | Smart refresh, backoff, OAuth rotation race, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-account, multi-monitor, AppBar, launcher, hotkeys |
 | **KO/EN i18n AST + Live UI Check** | **PASS (100% parity)** | Verifies every `tr()` literal exists in `i18n_catalog.py` and spawns an English process checking all live widgets for zero Korean leaks |
 | **Ruff Lint (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | Full `E4/E7/E9/F/I/UP/B` compliance |
-| **Version Sync Check** | **PASS (`0.2.0-beta.8`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
+| **Version Sync Check** | **PASS (`0.2.0-beta.9`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
 | **GUI & Portable EXE Smoke Checks** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` and `build.ps1` → `smoke_package.py` launch & clean exit |
 | **GitHub Actions Windows CI** | **Configured** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — runs automatically on push & PR |
 
