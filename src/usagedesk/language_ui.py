@@ -55,13 +55,13 @@ class LanguagePage(QWidget):
         self.appearance = NoWheelComboBox()
         for title, key in [
             (tr("시스템"), "system"),
-            (tr("밝게"), "light"),
-            (tr("어둡게"), "dark"),
+            (tr("라이트"), "light"),
+            (tr("다크"), "dark"),
         ]:
             self.appearance.addItem(title, key)
         self.appearance.setCurrentIndex(self.appearance.findData(appearance()))
         configure_popup(self.appearance)
-        form.addRow(tr("설정 창 테마"), self.appearance)
+        form.addRow(tr("앱 테마"), self.appearance)
 
         note = QLabel(
             tr(
@@ -277,6 +277,7 @@ class LanguagePage(QWidget):
             return
         if self.choice.currentData() == language():
             initialize(self.owner.store.directory, QApplication.instance())
+            self.owner.theme_buttons[appearance()].setChecked(True)
             self.status.setText(tr("저장했습니다. 설정 창 테마를 적용했습니다."))
             return
         self.save.setEnabled(False)

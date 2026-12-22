@@ -224,6 +224,14 @@ class UsageBar(BarCanvas):
         self._signature = None
         self.refresh()
 
+    def refresh_theme(self):
+        if self.owner.quitting:
+            return
+        self._signature = None
+        self.compact.last_signature = None
+        self.refresh()
+        self.update()
+
     def refresh(self, *_, refresh_compact=True):
         # Snapshot lists can change in place. Compare their contents once per tick.
         snapshot_state = snapshot_key(self.pane.snapshots)

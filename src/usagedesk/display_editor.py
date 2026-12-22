@@ -182,7 +182,7 @@ class DisplayDialog(QDialog):
             (tr('작게'), "compact"), (tr('기본'), "standard"), (tr('크게'), "prominent"),
         ], options.size)
         self.appearance = self.combo(form, tr('화면 모드'), [
-            (tr('시스템'), "system"), (tr('밝게'), "light"), (tr('어둡게'), "dark"),
+            (tr('앱 테마 따르기'), "system"), (tr('라이트'), "light"), (tr('다크'), "dark"),
         ], options.appearance)
         self.length = self.combo(form, tr('바 길이'), [
             (tr('내용에 맞춤'), "auto"), (tr('넓게 · 최소 800px'), "wide"), (tr('화면 너비'), "full"),

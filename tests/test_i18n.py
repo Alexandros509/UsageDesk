@@ -209,3 +209,51 @@ assert not (directory / 'instance.lock').exists()
     result = subprocess.run([sys.executable, '-c', code, str(tmp_path)],
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_sidebar_theme_updates_all_previews_and_respects_bar_override(tmp_path):
+    # Qt styles and palettes affect every live window in the process.
+    code = r"""
+import sys
+from pathlib import Path
+from PySide6.QtWidgets import QApplication, QPushButton
+from usagedesk.i18n import appearance, initialize
+from usagedesk.storage import ConfigStore
+from usagedesk.ui import MainWindow
+app = QApplication([])
+data = Path(sys.argv[1])
+initialize(data, app)
+widget = MainWindow(ConfigStore(data), tray_enabled=False)
+widget.timer.stop()
+widget.usage.timer.stop()
+widget.resize(1420, 930)
+widget.show()
+widget.navigate(12)
+editor = widget.display_editor
+preview = editor.preview
+for theme in ('dark', 'light'):
+    widget.theme_buttons[theme].click()
+    app.processEvents()
+    assert appearance() == widget.language_page.appearance.currentData() == theme
+    assert (widget.bar.colors()[1].lightness() >= 128) == (theme == 'light')
+    for page in (12, 4, 8, 9, 10, 11):
+        widget.navigate(page)
+        app.processEvents()
+        app.processEvents()
+        assert preview.light == (theme == 'light')
+        image = preview.image.pixmap().toImage()
+        assert (image.pixelColor(1, 1).lightness() >= 128) == (theme == 'light')
+widget.navigate(4)
+editor.appearance.setCurrentIndex(editor.appearance.findData('dark'))
+app.processEvents()
+assert not preview.light
+assert widget.theme_buttons['light'].isChecked()
+assert not any(b.text() == '사용량 바 표시' for b in widget.findChildren(QPushButton))
+assert initialize(data) == 'ko' and appearance() == 'light'
+widget.quit()
+widget.pool.waitForDone()
+widget.usage.pool.waitForDone()
+"""
+    result = subprocess.run([sys.executable, '-c', code, str(tmp_path)],
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr

@@ -155,7 +155,7 @@ def build_window_stylesheet(dark: bool) -> str:
         }}
         QLabel#cardCaption {{ font-weight:600; background:transparent; }}
         QPushButton[scenario="true"] {{ padding:4px 10px; min-height:18px; }}
-        QPushButton[scenario="true"]:checked {{ background:#163831; color:#63e6cc; }}
+        QPushButton[scenario="true"]:checked {{ background:{t["nav_active_bg"]}; color:{t["nav_active_fg"]}; }}
         QFrame#sidebar {{
             background: {t["sidebar"]};
             border-right: 1px solid {t["border"]};
@@ -213,18 +213,23 @@ def build_window_stylesheet(dark: bool) -> str:
             border: none;
             outline: none;
         }}
-        QPushButton#sidebarActionBtn {{
+        QPushButton[themeSwitch="true"] {{
             background: {t["surface"]};
-            color: {t["text"]};
+            color: {t["muted"]};
             border: 1px solid {t["border_strong"]};
-            border-radius: 8px;
-            padding: 8px 12px;
-            min-height: 20px;
+            border-radius: 7px;
+            padding: 6px 1px;
+            min-width: 0;
             font-size: 12px;
-            font-weight: 600;
         }}
-        QPushButton#sidebarActionBtn:hover {{
-            background: {t["subtle"]};
+        QPushButton[themeSwitch="true"]:hover {{
+            color: {t["text"]};
+            border-color: {t["accent"]};
+        }}
+        QPushButton[themeSwitch="true"]:checked {{
+            background: {t["accent"]};
+            color: white;
+            font-weight: 600;
         }}
 
         /* Content Page Header */

@@ -134,7 +134,7 @@ window.bar.options = replace(window.bar.options, appearance="light")
 window.bar.refresh()
 app.processEvents()
 window.bar.grab().save(str(output / ("toolbar-light" + ("-en" if args.language == "en" else "") + ".png")))
-window.bar.options = replace(window.bar.options, appearance="dark")
+window.bar.options = replace(window.bar.options, appearance="system")
 window.bar.refresh()
 window.resize(1040, 880)
 window.open_settings(4)
@@ -158,6 +158,11 @@ editor.preview.select_mode('all')
 editor.preview.refresh()
 app.processEvents()
 window.grab().save(str(output / f"service-layout{suffix}.png"))
+window.theme_buttons["dark"].click()
+for _ in range(4):
+    app.processEvents()
+window.grab().save(str(output / f"service-layout-dark{suffix}.png"))
+window.theme_buttons["light"].click()
 window.navigate(9)
 window.resize(1440, 960)
 for _ in range(4):
@@ -173,10 +178,7 @@ editor.task_auto.setChecked(False)
 for check in editor.task_checks.values():
     check.setChecked(True)
 editor.taskbar_style.setCurrentIndex(editor.taskbar_style.findData("dock"))
-from usagedesk.appearance import apply_theme  # noqa: E402
-
-apply_theme(app, "dark")
-editor.refresh_theme()
+window.theme_buttons["dark"].click()
 window.resize(1080, 1340)
 window.navigate(11)
 editor.preview.set_scene(1)
@@ -186,9 +188,7 @@ app.processEvents()
 window.grab().save(str(output / f"taskbar-settings{suffix}.png"))
 editor.reject()
 
-apply_theme(app, "dark")
 window.resize(940, 960)
-window.language_page.appearance.setCurrentIndex(window.language_page.appearance.findData("dark"))
 window.tabs.setCurrentIndex(3)
 app.processEvents()
 window.grab().save(str(output / ("settings-dark" + ("-en" if args.language == "en" else "") + ".png")))
@@ -199,7 +199,7 @@ panel = window.language_page.updates
 window.resize(940, 1080)
 with patch("usagedesk.update_ui.portable.supported", return_value=True):
     panel.manual = True
-    panel.checked(UpdateInfo("0.2.0-beta.10", "", (
+    panel.checked(UpdateInfo("0.2.0-beta.11", "", (
         "Example only · No update is being downloaded.\n• Improved readability in compact views."
         if args.language == "en" else "예시 화면 · 실제 배포 또는 다운로드가 아닙니다.\n• 작은 화면에서 사용량을 읽기 쉽게 개선했습니다."
     )), None)
@@ -212,7 +212,7 @@ with patch("usagedesk.update_ui.portable.supported", return_value=True):
     panel.clear()
     panel.manual = False
     window.language_page.set_update_status("")
-apply_theme(app, "light")
+window.theme_buttons["light"].click()
 window.resize(850, 600)
 window.tabs.setCurrentIndex(1)
 window.show()
@@ -329,4 +329,4 @@ window.usage.shutdown()
 window.usage.pool.waitForDone()
 window.bar.hide()
 window.hide()
-print("Rendered 24 README screenshots with isolated synthetic data.")
+print("Rendered 25 README screenshots with isolated synthetic data.")

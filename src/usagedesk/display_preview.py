@@ -177,12 +177,7 @@ class DisplayPreview(QWidget):
         self.resize_timer.timeout.connect(self.refresh)
         self.scroll.viewport().installEventFilter(self)
         editor.installEventFilter(self)
-        self.scroll.setStyleSheet(
-            'QScrollArea{border:0;background:#141e32;border-radius:10px}'
-            'QScrollBar:horizontal{height:8px;background:#141e32;margin:0 5px}'
-            'QScrollBar::handle:horizontal{background:#617590;border-radius:4px;min-width:32px}'
-            'QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal{width:0}'
-            'QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal{background:transparent}')
+        self.light = None
         self.hits = {}
         self.peek = None
         self.pinned = False
@@ -305,11 +300,27 @@ class DisplayPreview(QWidget):
             self._last_data = signature
             self.refresh()
 
+    def refresh_theme(self):
+        self.resize_timer.start()
+
+    def set_backdrop(self, light):
+        if self.light == light:
+            return
+        self.light = light
+        self.backdrop = '#e7eef7' if light else '#141e32'
+        self.scroll.setStyleSheet(
+            f'QScrollArea{{border:0;background:{self.backdrop};border-radius:10px}}'
+            f'QScrollBar:horizontal{{height:8px;background:{self.backdrop};margin:0 5px}}'
+            'QScrollBar::handle:horizontal{background:#617590;border-radius:4px;min-width:32px}'
+            'QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal{width:0}'
+            'QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal{background:transparent}')
+
     def refresh(self, *_):
         if not self.isVisible():
             return
         editor, bar = self.editor, self.bar
         o = bar.options = editor.value()
+        self.set_backdrop(bar.colors()[1].lightness() >= 128)
         pane, examples = preview_data(self.live)
         bar.pane = pane
         self.source.setText((tr('예시 데이터') + ' · ' + ', '.join(SERVICES[k] for k in examples))
@@ -412,16 +423,16 @@ class DisplayPreview(QWidget):
         ratio = self.devicePixelRatioF()
         pix = QPixmap(QSize(width, height)*ratio)
         pix.setDevicePixelRatio(ratio)
-        pix.fill(QColor('#141e32'))
+        pix.fill(QColor(self.backdrop))
         with QPainter(pix) as p:
             p.setRenderHint(QPainter.Antialiasing)
             p.setRenderHint(QPainter.SmoothPixmapTransform)
-            p.setPen(QColor('#d2def3'))
+            p.setPen(QColor('#344759' if self.light else '#d2def3'))
             p.setFont(ui_font(12))
             if task_page:
                 gradient = QLinearGradient(0, height, width, 0)
-                gradient.setColorAt(0, QColor('#111d2d'))
-                gradient.setColorAt(1, QColor('#294c69'))
+                gradient.setColorAt(0, QColor('#f1f6fc' if self.light else '#111d2d'))
+                gradient.setColorAt(1, QColor('#c8dfef' if self.light else '#294c69'))
                 p.fillRect(QRect(0, 0, width, height), gradient)
             p.save()
             if 'orbit' in visible:
@@ -499,9 +510,9 @@ class DisplayPreview(QWidget):
         else:
             size = min(320, width-12)
             x = max(6, (width-size)//2)
-            paint_backplate(p, QRect(x, 3, size, self.panel_height(rows, True)-6))
+            paint_backplate(p, QRect(x, 3, size, self.panel_height(rows, True)-6), light=self.light)
             p.setFont(ui_font(12))
-            p.setPen(QColor('#b7c9df'))
+            p.setPen(QColor('#4c6178' if self.light else '#b7c9df'))
             p.drawText(x+12, 25, tr('잔량') if self.bar.options.quota_display == 'remaining' else tr('사용량'))
             for j, label in enumerate(('5h', '7d')):
                 p.drawText(x+size-108+j*58, 25, label)
@@ -509,9 +520,9 @@ class DisplayPreview(QWidget):
                 y = 46+31*index
                 self.rows_hit[pair.key] = p.transform().mapRect(QRect(x, y-14, size, 29))
                 paint_pair(p, QRectF(x+10, y-12, 24, 24), pair, self.bar, raised=True)
-                p.setPen(label_color(pair.provider, self.bar.options))
+                p.setPen(label_color(pair.provider, self.bar.options, light=self.light))
                 p.drawText(x+42, y+5, p.fontMetrics().elidedText(pair.label, Qt.ElideRight, size-160))
-                p.setPen(QColor('#eef5ff'))
+                p.setPen(QColor('#16273b' if self.light else '#eef5ff'))
                 for j, q in enumerate((pair.five, pair.week)):
                     p.drawText(x+size-130+j*58, y-13, 50, 26, Qt.AlignRight | Qt.AlignVCenter,
                                brief(pair, q, self.bar.options))
@@ -589,9 +600,9 @@ class DisplayPreview(QWidget):
         tray = width-98
         p.save()
         p.setFont(ui_font(12))
-        p.setPen(QColor('#ebf2fc'))
+        p.setPen(QColor('#1b3148' if self.light else '#ebf2fc'))
         if scene < 2:
-            p.fillRect(strip, QColor('#25324b'))
+            p.fillRect(strip, QColor('#f8fbff' if self.light else '#25324b'))
             p.drawLine(tray+8, height-19, tray+13, height-24)
             p.drawLine(tray+13, height-24, tray+18, height-19)
             if not (getattr(self.editor, 'view', '') == 'tray' or getattr(self.editor, 'view', '') == 'services' and 'tray' in o.active_modes):
@@ -600,22 +611,22 @@ class DisplayPreview(QWidget):
             for x in range(16, tray-26 if scene == 1 and dock else 94, 34):
                 p.setPen(Qt.NoPen)
                 if x == 16:
-                    p.setBrush(QColor('#5cc2fa'))
+                    p.setBrush(QColor('#087dc5' if self.light else '#5cc2fa'))
                     for dx in (0, 10):
                         for dy in (0, 10):
                             p.drawRect(x+dx, height-31+dy, 9, 9)
                 elif x == 50:
                     p.setBrush(Qt.NoBrush)
-                    p.setPen(QPen(QColor('#efc766'), 1.5))
+                    p.setPen(QPen(QColor('#ab6918' if self.light else '#efc766'), 1.5))
                     p.drawRoundedRect(x, height-27, 18, 13, 3, 3)
                     p.drawLine(x+2, height-30, x+8, height-30)
                 elif x == 84:
-                    p.setPen(QPen(QColor('#65dcc8'), 1.4))
+                    p.setPen(QPen(QColor('#007c6f' if self.light else '#65dcc8'), 1.4))
                     p.drawEllipse(x, height-30, 18, 18)
                     p.drawEllipse(x+6, height-30, 6, 18)
                     p.drawLine(x, height-21, x+18, height-21)
                 else:
-                    p.setBrush(QColor('#8493b0'))
+                    p.setBrush(QColor('#536984' if self.light else '#8493b0'))
                     p.drawRoundedRect(x, height-31, 20, 20, 4, 4)
         shell = Shell(strip, tray, tray if scene == 1 else 104, scene == 2, scene == 3)
         target = layout(QRect(0, 0, width, height), shell, len(keys), o) if dock else (
@@ -624,22 +635,22 @@ class DisplayPreview(QWidget):
             size = target.height()
             raised = dock and not strip.intersects(target)
             if raised:
-                paint_backplate(p, target.adjusted(-4, -3, 4, 3))
+                paint_backplate(p, target.adjusted(-4, -3, 4, 3), light=self.light)
             for i, key in enumerate(keys):
                 x = target.x()+i*(size+(o.dock_gap if dock else 12))
                 self.hits[key] = QRectF(x, target.y(), size, size)
                 paint_pair(p, self.hits[key], self.task_services[key], self.bar, raised=raised)
                 if not dock:
-                    p.fillRect(x+9, height-5, 10, 3, QColor('#84b6ff'))
+                    p.fillRect(x+9, height-5, 10, 3, QColor('#245cce' if self.light else '#84b6ff'))
         else:
-            p.setPen(QColor('#b2bfd6'))
+            p.setPen(QColor('#465774' if self.light else '#b2bfd6'))
             p.drawText(QPoint(12, height-56), self.scene.currentText() if keys else tr('선택 없음'))
         if self.peek in self.hits and target.top() < 118:
             pair = self.task_services[self.peek]
-            p.setPen(label_color(pair.provider, o))
+            p.setPen(label_color(pair.provider, o, light=self.light))
             single_line = target.top() < 68
             p.drawText(12, 15 if single_line else 23, pair.label)
-            p.setPen(QColor("#f4f8ff"))
+            p.setPen(QColor('#16273b' if self.light else '#f4f8ff'))
             for j, (label, quota) in enumerate((('5h', pair.five), ('7d', pair.week))):
                 countdown = reset_countdown(quota) if quota else '—'
                 x, y = (106+j*178, 15) if single_line else (12, 42+j*18)

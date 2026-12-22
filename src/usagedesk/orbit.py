@@ -104,21 +104,22 @@ class Preview(QWidget):
         with QPainter(self) as p:
             p.setRenderHint(QPainter.Antialiasing)
             p.setRenderHint(QPainter.SmoothPixmapTransform)
-            p.setPen(QColor('#344055'))
-            p.setBrush(QColor('#111927'))
+            light = bar.colors()[1].lightness() >= 128
+            p.setPen(QColor('#a2b5ca' if light else '#344055'))
+            p.setBrush(QColor('#fbfdff' if light else '#111927'))
             p.drawRoundedRect(QRectF(self.rect()).adjusted(.5,.5,-.5,-.5), 14, 14)
             p.setFont(ui_font(12))
-            p.setPen(QColor('#abbed1'))
+            p.setPen(QColor('#506581' if light else '#abbed1'))
             p.drawText(14, 21, tr('잔량') if bar.options.quota_display == 'remaining' else tr('사용량'))
             for i, text in enumerate(('5h', '7d')):
                 p.drawText(QRect(123+i*67, 3, 67, 27), Qt.AlignCenter, text)
             for i, pair in enumerate(self.rows):
                 y = 30+i*33
                 p.drawPixmap(QRect(13, y+3, 23, 23), service_image(bar, pair))
-                p.setPen(label_color(pair.provider, bar.options))
+                p.setPen(label_color(pair.provider, bar.options, light=light))
                 p.setFont(ui_font(14, True))
                 p.drawText(44, y+20, pair.label)
-                p.setPen(QColor('#f2f6ff'))
+                p.setPen(QColor('#192c40' if light else '#f2f6ff'))
                 if pair.snapshot is None:
                     p.setFont(ui_font(12))
                     p.drawText(QRect(119, y, 140, 29), Qt.AlignCenter,

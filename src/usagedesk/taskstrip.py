@@ -19,11 +19,11 @@ def layout(screen, shell, count, options):
     return QRect(*result) if result else None
 
 
-def paint_backplate(painter, rect):
+def paint_backplate(painter, rect, *, light=False):
     painter.save()
     painter.setRenderHint(QPainter.Antialiasing)
-    painter.setBrush(QColor('#0e1624'))
-    painter.setPen(QPen(QColor('#53637a'), 1))
+    painter.setBrush(QColor('#fbfdff' if light else '#0e1624'))
+    painter.setPen(QPen(QColor('#859bb4' if light else '#53637a'), 1))
     painter.drawRoundedRect(QRectF(rect).adjusted(.5, .5, -.5, -.5), 12, 12)
     painter.restore()
 
@@ -33,23 +33,24 @@ def usage_width(pair):
 
 
 def paint_usage(p, pair, bar):
+    light = bar.colors()[1].lightness() >= 128
     width = usage_width(pair)
     p.save()
     p.setRenderHint(QPainter.Antialiasing)
     p.setRenderHint(QPainter.SmoothPixmapTransform)
-    p.setPen(QColor('#54cfba'))
-    p.setBrush(QColor('#151e2e'))
+    p.setPen(QColor('#008674' if light else '#54cfba'))
+    p.setBrush(QColor('#ffffff' if light else '#151e2e'))
     p.drawRoundedRect(QRectF(.5, .5, width - 1, 107), 12, 12)
     paint_pair(p, QRectF(10, 10, 34, 34), pair, bar, raised=True)
-    p.setPen(QColor('#f4f8ff'))
+    p.setPen(QColor('#192c40' if light else '#f4f8ff'))
     p.setFont(ui_font(13, True))
     mode = tr('잔량') if bar.options.quota_display == 'remaining' else tr('사용량')
-    paint_heading(p, 54, 31, pair, mode, bar.options)
+    paint_heading(p, 54, 31, pair, mode, bar.options, light=light)
     for j, (label, quota) in enumerate((('5h', pair.five), ('7d', pair.week))):
         top = 65+j*24
-        p.setPen(QColor('#a4b8d3'))
+        p.setPen(QColor('#506581' if light else '#a4b8d3'))
         p.drawText(14, top, label)
-        p.setPen(QColor('#f4f8ff'))
+        p.setPen(QColor('#192c40' if light else '#f4f8ff'))
         draw_right(p, 86, top, brief(pair, quota, bar.options))
         countdown = reset_countdown(quota) if quota else '—'
         draw_right(p, width - 14, top, countdown)
@@ -203,7 +204,7 @@ class TaskStrip(QWidget):
     def paintEvent(self, event):
         if self.raised:
             with QPainter(self) as painter:
-                paint_backplate(painter, self.rect())
+                paint_backplate(painter, self.rect(), light=self.controller.bar.colors()[1].lightness() >= 128)
 
     def open_detail(self, key):
         self.dismiss()

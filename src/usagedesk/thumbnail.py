@@ -14,23 +14,24 @@ from .quota_view import brief
 
 def preview(pair, controller):
     bar = controller.bar
+    light = bar.colors()[1].lightness() >= 128
     width = max(280, 198 + countdown_width(pair, ui_font(13)) + 14)
     image = QImage(width, 134, QImage.Format_ARGB32_Premultiplied)
-    image.fill(QColor('#111927'))
+    image.fill(QColor('#f8fbff' if light else '#111927'))
     with QPainter(image) as p:
         paint_pair(p, QRectF(15, 29, 76, 76), pair, bar)
-        p.setPen(QColor('#f1f6ff'))
+        p.setPen(QColor('#192c40' if light else '#f1f6ff'))
         p.setFont(ui_font(17, True))
         mode = tr('잔량') if bar.options.quota_display == 'remaining' else tr('사용량')
-        paint_heading(p, 105, 31, pair, mode, bar.options)
+        paint_heading(p, 105, 31, pair, mode, bar.options, light=light)
         for i, (period, quota) in enumerate((('5h', pair.five), ('7d', pair.week))):
             y = 65 + i * 33
-            p.setPen(QColor('#9baec9'))
+            p.setPen(QColor('#506581' if light else '#9baec9'))
             p.setFont(ui_font(13))
             p.drawText(105, y, period)
             if quota:
                 draw_right(p, width - 14, y, reset_countdown(quota))
-            p.setPen(QColor('#ffffff'))
+            p.setPen(QColor('#192c40' if light else '#ffffff'))
             p.setFont(ui_font(16, True))
             draw_right(p, 184, y, brief(pair, quota, bar.options))
         if pair.snapshot is None:

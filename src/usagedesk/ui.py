@@ -55,7 +55,7 @@ from .display_editor import DisplayEditor
 from .display_options import DisplayOptions
 from .formatting import PROVIDER_NAMES, STATUS_PAGE_URLS
 from .hotkeys import HotkeyPage, Hotkeys, default_hotkeys
-from .i18n import tr
+from .i18n import appearance, initialize, language, save_language, tr
 from .language_ui import LanguagePage
 from .launcher import (
     BATCH,
@@ -441,10 +441,22 @@ class MainWindow(QMainWindow):
         section(tr('환경 설정'), (2, 3))
         side_layout.addStretch()
 
-        self._bar_restore_btn = QPushButton(tr("사용량 바 표시"))
-        self._bar_restore_btn.setObjectName("sidebarActionBtn")
-        self._bar_restore_btn.setCursor(Qt.PointingHandCursor)
-        side_layout.addWidget(self._bar_restore_btn)
+        self.theme_buttons = {}
+        theme_row = QHBoxLayout()
+        theme_row.setSpacing(2)
+        theme_group = QButtonGroup(self)
+        for key, text in [('system', tr('시스템')), ('light', tr('라이트')), ('dark', tr('다크'))]:
+            button = QPushButton(text)
+            button.setProperty('themeSwitch', True)
+            button.setAccessibleName(tr('앱 테마') + ' · ' + text)
+            button.setCheckable(True)
+            button.setChecked(key == appearance())
+            button.setCursor(Qt.PointingHandCursor)
+            button.clicked.connect(lambda _, value=key: self.change_theme(value))
+            theme_group.addButton(button)
+            theme_row.addWidget(button, 1)
+            self.theme_buttons[key] = button
+        side_layout.addLayout(theme_row)
         rail = QScrollArea()
         rail.setFixedWidth(192)
         rail.setFrameShape(QFrame.NoFrame)
@@ -570,7 +582,6 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(programs, tr("바로가기"))
         self.tabs.setCurrentIndex(0)
         self.bar = UsageBar(self, self.usage, self.store.directory)
-        self._bar_restore_btn.clicked.connect(self.bar.restore_bar)
         self.tray = QSystemTrayIcon(icon, self)
         self.tray.setToolTip(tr("UsageDesk · Claude / Codex / Grok · 클릭하여 사용량 확인"))
         self.tray.activated.connect(self.tray_activated)
@@ -706,6 +717,17 @@ class MainWindow(QMainWindow):
                 self.pref_store.save(self.prefs)
             except OSError:
                 pass
+
+    def change_theme(self, key):
+        try:
+            save_language(self.store.directory, language(), key)
+        except (OSError, ValueError) as exc:
+            self.theme_buttons[appearance()].setChecked(True)
+            QMessageBox.warning(self, tr('저장 실패'), str(exc))
+            return
+        initialize(self.store.directory, QApplication.instance())
+        combo = self.language_page.appearance
+        combo.setCurrentIndex(combo.findData(key))
 
     def check_for_updates(self) -> None:
         self.open_tab(self.tabs.indexOf(self.language_page))

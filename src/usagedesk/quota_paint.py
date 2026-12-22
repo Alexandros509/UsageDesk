@@ -17,10 +17,10 @@ def label_color(provider, options, *, light=False):
     return QColor(default if options.theme == 'mono' else palette.get(provider, default))
 
 
-def paint_heading(painter, x, y, pair, mode, options):
-    painter.setPen(label_color(pair.provider, options))
+def paint_heading(painter, x, y, pair, mode, options, *, light=False):
+    painter.setPen(label_color(pair.provider, options, light=light))
     painter.drawText(x, y, pair.label)
-    painter.setPen(QColor('#d2dbea'))
+    painter.setPen(QColor('#485c74' if light else '#d2dbea'))
     painter.drawText(x + painter.fontMetrics().horizontalAdvance(pair.label), y, '  ·  ' + mode)
 
 
@@ -57,8 +57,10 @@ def service_image(bar, pair):
 
 
 def paint_pair(painter, rect, pair, bar, *, raised=False):
-    foreground, _, border = bar.colors()
-    if raised:
+    foreground, background, border = bar.colors()
+    if raised and background.lightness() >= 128:
+        border = QColor('#b9c7d7')
+    elif raised:
         foreground, border = QColor('#f3f7ff'), QColor('#3c485c')
     def color(quota, default):
         if quota is None:
