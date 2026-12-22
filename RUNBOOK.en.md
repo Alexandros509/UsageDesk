@@ -7,7 +7,7 @@ Run commands in PowerShell at the repository root. Adding or pushing this docume
 
 ## 1. Freeze the release source
 
-- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.10` for the app, pyproject and ZIP, `v0.2.0-beta.10` for the GitHub tag and Python-normalized `0.2.0b10` in uv.lock.
+- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.11` for the app, pyproject and ZIP, `v0.2.0-beta.11` for the GitHub tag and Python-normalized `0.2.0b11` in uv.lock.
 - Increment each prerelease counter through `alpha.N`, `beta.N` and `rc.N`. Drop the suffix for stable releases. During initial development, increment minor for new features and patch for compatible fixes. Document compatibility changes in CHANGELOG.md.
 - Prepare the development environment with `setup.ps1` on Windows 11 x64. Skip this if it is already installed.
 - For application changes, align the version in `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py` and both READMEs. Do not replace an already published version's ZIP with different contents.
@@ -112,8 +112,8 @@ Save reviewed bilingual release notes at the path below. Include changes, instal
 ~~~
 
 The script checks the clean commit and new tag, tests the app and updater, builds both packages and signs the update metadata locally.
-It compares the seven draft assets against local SHA-256 digests before publishing and verifies GitHub Latest afterward.
-The assets are Setup.exe, its .sha256, both ZIPs, SHA256SUMS.txt, update.json and update.json.sig.
+It compares the eight draft assets against local SHA-256 digests before publishing and verifies GitHub Latest afterward.
+The assets are Setup.exe, its .sha256, both ZIPs, SHA256SUMS.txt, update.json, update.json.sig and channels.json. The publisher combines published releases and the new version to select stable and prerelease-inclusive channels. The stable slot is null until the first stable release. The packaged helper verifies the signed index before upload.
 Beta tags retain their SemVer suffix and use GitHub Latest with Pre-release off. Stable-only clients still skip beta tags.
 If an upload fails, inspect the draft before retrying. Existing tags and releases are never overwritten.
 Omit both arguments to verify local files only. Use --makensis to specify a compiler outside PATH or the local NSIS cache.

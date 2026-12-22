@@ -5,6 +5,19 @@ from ..rules.versioning import UpdateInfo, parse_version_key, select_release
 RELEASES_API_URL = "https://api.github.com/repos/Alexandros509/UsageDesk/releases"
 
 
+def api_rows(current_version, client_factory=httpx.Client):
+    """Source checkouts lack the Windows signature helper and cannot install updates."""
+    with client_factory(timeout=httpx.Timeout(10, connect=5), follow_redirects=False,
+                        trust_env=False, headers={"User-Agent": f"UsageDesk/{current_version}",
+                                                  "Accept": "application/vnd.github+json"}) as client:
+        resp = client.get(RELEASES_API_URL, params={"per_page": 100})
+        resp.raise_for_status()
+        data = resp.json()
+        if not isinstance(data, list):
+            raise ValueError("Unexpected release list")
+        return data
+
+
 def check_latest_release(
     current_version: str,
     *,
@@ -17,26 +30,9 @@ def check_latest_release(
     if current_key is None:
         return None
     try:
-        with client_factory(
-            timeout=httpx.Timeout(10, connect=5),
-            follow_redirects=False,
-            trust_env=False,
-            headers={
-                "User-Agent": f"UsageDesk/{current_version}",
-                "Accept": "application/vnd.github+json",
-            },
-        ) as client:
-            # /latest excludes prereleases.
-            resp = client.get(RELEASES_API_URL, params={"per_page": 100})
-            if resp.status_code != 200:
-                if strict:
-                    resp.raise_for_status()
-                return None
-            data = resp.json()
-            if strict and not isinstance(data, list):
-                raise ValueError("Unexpected release list")
-            include = None if channel is None else channel == "beta"
-            return select_release(current_key, data, include_prereleases=include)
+        data = api_rows(current_version, client_factory)
+        include = None if channel is None else channel == "beta"
+        return select_release(current_key, data, include_prereleases=include)
     except (httpx.HTTPError, OSError, ValueError):
         if strict:
             raise

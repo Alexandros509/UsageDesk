@@ -7,7 +7,7 @@ Windows x64 설치형과 포터블 배포를 준비·검증·게시하고 문제
 
 ## 1. 배포할 소스 확정
 
-- a34 이후에는 [SemVer 2.0](https://semver.org/lang/ko/)을 적용합니다. 앱·pyproject·ZIP에는 `0.2.0-beta.10`, GitHub 태그에는 `v0.2.0-beta.10`을 씁니다. uv.lock에는 Python 정규형 `0.2.0b10`이 기록됩니다.
+- a34 이후에는 [SemVer 2.0](https://semver.org/lang/ko/)을 적용합니다. 앱·pyproject·ZIP에는 `0.2.0-beta.11`, GitHub 태그에는 `v0.2.0-beta.11`을 씁니다. uv.lock에는 Python 정규형 `0.2.0b11`이 기록됩니다.
 - 개발 중에는 `alpha.N`, `beta.N`, `rc.N` 순으로 검증하고 정식판에서 접미사를 제거합니다. 같은 단계에서는 번호를 올립니다. 초기 개발 중 새 기능은 부버전, 호환되는 수정은 수버전을 올립니다. 호환성 변경은 CHANGELOG.md에 기록합니다.
 - Windows 11 x64에서 `setup.ps1`로 개발 환경을 준비합니다. 이미 준비했다면 다시 실행할 필요가 없습니다.
 - 기능 변경 시 `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py`, 두 README의 버전을 맞춥니다. 이미 게시한 버전의 ZIP을 다른 내용으로 교체하지 않습니다.
@@ -112,7 +112,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath `
 ~~~
 
 스크립트가 작업 트리와 원격 커밋, 태그 중복을 확인하고 앱·업데이터 테스트와 두 패키지 빌드, 로컬 업데이트 서명을 실행합니다.
-초안의 Setup.exe, 설치 파일용 .sha256, ZIP 두 개, SHA256SUMS.txt, update.json, update.json.sig 총 7개를 로컬 SHA-256과 대조합니다.
+초안의 Setup.exe, 설치 파일용 .sha256, ZIP 두 개, SHA256SUMS.txt, update.json, update.json.sig, channels.json 총 8개를 로컬 SHA-256과 대조합니다.
 게시할 때 베타도 Pre-release를 해제하고 Latest를 지정한 뒤 결과를 재검증합니다. 버전명의 베타 접미사를 유지해 정식판 채널에서는 제외됩니다.
 업로드가 실패하면 초안을 먼저 확인하세요. 기존 태그나 릴리스를 덮어쓰지 않습니다.
 인수를 모두 빼면 로컬 파일만 검사합니다. 컴파일러가 PATH나 로컬 NSIS 캐시에 없으면 --makensis로 경로를 지정합니다.
@@ -131,4 +131,4 @@ Get-FileHash -Algorithm SHA256 -LiteralPath `
 
 ## 앱 업데이트 서명
 
-Windows .NET Framework 4.8 C# 컴파일러로 빌드합니다. 패키징 후 배포 계정의 내보내기 불가 CNG 키 `UsageDesk.Release.P256.v1`으로 최종 ZIP 정보를 서명합니다. 두 ZIP과 체크섬에 update.json과 update.json.sig를 추가해 게시합니다. 같은 버전에 다른 파일을 다시 서명하지 마세요. 통합 시험에는 임시 키를 사용합니다. 서명키를 잃으면 새 공개키가 들어 있는 버전을 수동으로 설치해야 하므로 PC 교체 전 기존 키로 키 전환 버전을 배포합니다. Authenticode와는 별개입니다.
+Windows .NET Framework 4.8 C# 컴파일러로 빌드합니다. 패키징 후 배포 계정의 내보내기 불가 CNG 키 `UsageDesk.Release.P256.v1`으로 최종 ZIP 정보를 서명합니다. 배포 스크립트가 공개 릴리스 이력과 새 버전에서 정식 및 시험판 포함 채널을 계산합니다. channels.json에 목록과 서명을 함께 담고 빌드한 도구로 검증합니다. 기존 클라이언트를 위해 update.json과 update.json.sig도 유지합니다. 정식 버전이 없으면 stable은 null입니다. 같은 버전에 다른 파일을 다시 서명하지 마세요. 통합 시험에는 임시 키를 사용합니다. 서명키를 잃으면 새 공개키가 들어 있는 버전을 수동으로 설치해야 하므로 PC 교체 전 기존 키로 키 전환 버전을 배포합니다. Authenticode와는 별개입니다.

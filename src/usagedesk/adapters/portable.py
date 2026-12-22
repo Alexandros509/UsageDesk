@@ -23,9 +23,14 @@ def supported():
     return bool(getattr(sys, "frozen", False) and Path(sys.executable).with_name(HELPER).is_file())
 
 
+def validate_version(version):
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?", version, re.ASCII):
+        raise ValueError("Invalid version")
+
+
 def validate_target(version):
-    if not (re.fullmatch(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?", version, re.ASCII)
-            and is_newer_version(version, __version__)):
+    validate_version(version)
+    if not is_newer_version(version, __version__):
         raise ValueError("Invalid update target")
 
 

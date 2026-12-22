@@ -18,6 +18,12 @@ try {
     if (!$ec.VerifyData($bytes, $signature)) {throw 'Signature failed'}
     [IO.File]::WriteAllBytes((Join-Path $zip.DirectoryName 'update.json'),$bytes)
     [IO.File]::WriteAllText((Join-Path $zip.DirectoryName 'update.json.sig'),[Convert]::ToBase64String($signature))
+    $indexPath = Join-Path $zip.DirectoryName 'channels.payload'
+    $index = [IO.File]::ReadAllBytes($indexPath)
+    $indexSignature = $ec.SignData($index)
+    if (!$ec.VerifyData($index, $indexSignature)) {throw 'Channel signature failed'}
+    $envelope = @{payload=[Text.Encoding]::UTF8.GetString($index); signature=[Convert]::ToBase64String($indexSignature)} | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText((Join-Path $zip.DirectoryName 'channels.json'), $envelope)
 } finally {
     if ($ec) { $ec.Dispose() }
     $key.Dispose()

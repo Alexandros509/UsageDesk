@@ -34,6 +34,9 @@ def bundle(tmp_path):
         "size": 8, "sha256": hashlib.sha256(b"portable").hexdigest(),
     }))
     (tmp_path / "update.json.sig").write_bytes(b"test-signature")
+    payload = json.dumps({"beta": {"version": "0.2.0-beta.7"}})
+    (tmp_path / "channels.payload").write_bytes(payload.encode())
+    (tmp_path / "channels.json").write_text(json.dumps({"payload": payload, "signature": "test"}))
     return tmp_path
 
 
@@ -48,7 +51,7 @@ def test_corrupt_package_blocks_publication(publisher, bundle, name):
 def test_latest_beta_requires_complete_draft(publisher, bundle, monkeypatch, damaged):
     tag = "v0.2.0-beta.7"
     hashes = publisher.assets(tag[1:], bundle)
-    assert len(hashes) == 7
+    assert len(hashes) == 8
     assets = [{"name": k, "state": "uploaded", "digest": "sha256:" + v} for k, v in hashes.items()]
     if damaged:
         assets.pop(0)
@@ -82,3 +85,17 @@ def test_latest_beta_requires_complete_draft(publisher, bundle, monkeypatch, dam
     current = parse_version_key("0.2.0-beta.6")
     assert select_release(current, data, include_prereleases=False) is None
     assert select_release(current, data, include_prereleases=True).version == tag[1:]
+
+
+def test_channels_keep_previous_stable_and_exclude_drafts(publisher):
+    releases = [{"tag_name": "v0.1.1"}, {"tag_name": "v0.1.2", "prerelease": True},
+                {"tag_name": "v9.0.0", "draft": True}]
+    index = json.loads(publisher.channel_payload("0.2.0-beta.11", "preview", releases))
+    assert index["stable"]["version"] == "0.1.1"
+    assert index["beta"] == {"version": "0.2.0-beta.11", "notes": "preview"}
+    first = json.loads(publisher.channel_payload("0.2.0-beta.11", "preview", []))
+    assert first["stable"] is None
+    final = json.loads(publisher.channel_payload("0.2.0", "final", releases))
+    assert final["stable"] == final["beta"]
+    with pytest.raises(ValueError):
+        publisher.channel_payload("0.1.0", "older", releases)

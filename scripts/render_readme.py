@@ -199,7 +199,7 @@ panel = window.language_page.updates
 window.resize(940, 1080)
 with patch("usagedesk.update_ui.portable.supported", return_value=True):
     panel.manual = True
-    panel.checked(UpdateInfo("0.2.0-beta.11", "", (
+    panel.checked(UpdateInfo("0.2.0-beta.12", "", (
         "Example only · No update is being downloaded.\n• Improved readability in compact views."
         if args.language == "en" else "예시 화면 · 실제 배포 또는 다운로드가 아닙니다.\n• 작은 화면에서 사용량을 읽기 쉽게 개선했습니다."
     )), None)
@@ -211,6 +211,14 @@ with patch("usagedesk.update_ui.portable.supported", return_value=True):
     window.grab().save(str(output / f"update-settings{suffix}.png"))
     panel.clear()
     panel.manual = False
+    from usagedesk.adapters.channels import CheckFailure
+    panel.checker.retry_at = datetime(2027, 1, 1, 13, 30).timestamp()
+    sample = "Example" if args.language == "en" else "예시"
+    panel.checked(CheckFailure(sample + " · " + panel.checker.throttled().message), None)
+    app.processEvents()
+    window.grab().save(str(output / f"update-limit{suffix}.png"))
+    panel.checker.retry_at = 0
+    panel.clear()
     window.language_page.set_update_status("")
 window.theme_buttons["light"].click()
 window.resize(850, 600)
@@ -329,4 +337,4 @@ window.usage.shutdown()
 window.usage.pool.waitForDone()
 window.bar.hide()
 window.hide()
-print("Rendered 25 README screenshots with isolated synthetic data.")
+print("Rendered 26 README screenshots with isolated synthetic data.")

@@ -6,8 +6,12 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
+
+from usagedesk.adapters.channels import read_index, verify_index
+from usagedesk.rules.versioning import parse_version_key, select_release
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "Alexandros509/UsageDesk"
@@ -22,12 +26,24 @@ def run(*cmd):
     subprocess.run(cmd, cwd=ROOT, check=True)
 
 
+def channel_payload(version, notes, releases):
+    # Even a GitHub Latest beta must not replace the stable channel.
+    rows = [*releases, {"tag_name": "v" + version, "body": notes}]
+    result = {"product": "UsageDesk-windows-x64", "schema": 1}
+    for channel in ("stable", "beta"):
+        info = select_release(parse_version_key("0.0.0"), rows, include_prereleases=channel == "beta")
+        result[channel] = {"version": info.version, "notes": info.notes} if info else None
+    if result["beta"]["version"] != version:
+        raise ValueError("Refusing to publish an older version as Latest")
+    return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+
+
 def assets(version, folder):
     prefix = f"UsageDesk-{version}"
     setup = f"{prefix}-Setup.exe"
     portable = f"{prefix}-windows-x64.zip"
     sources = f"{prefix}-sources.zip"
-    names = [setup, setup + ".sha256", portable, sources, "SHA256SUMS.txt", "update.json", "update.json.sig"]
+    names = [setup, setup + ".sha256", portable, sources, "SHA256SUMS.txt", "update.json", "update.json.sig", "channels.json"]
     hashes = {}
     for name in names:
         path = folder / name
@@ -43,6 +59,10 @@ def assets(version, folder):
         "size": (folder / portable).stat().st_size, "sha256": hashes[portable],
     }:
         raise ValueError("Update metadata does not match portable ZIP")
+    envelope = json.loads((folder / "channels.json").read_bytes())
+    if (not envelope["signature"] or envelope["payload"].encode() != (folder / "channels.payload").read_bytes()
+            or json.loads(envelope["payload"])["beta"]["version"] != version):
+        raise ValueError("Channel metadata mismatch")
     return hashes
 
 
@@ -109,7 +129,14 @@ def main():
     run(sys.executable, "scripts/build_installer.py", "--makensis", args.makensis)
     if output("git", "status", "--porcelain") or output("git", "rev-parse", "HEAD") != commit:
         raise RuntimeError("Checkout changed during build")
+    pages = json.loads(output("gh", "api", API + "?per_page=100", "--paginate", "--slurp"))
+    releases = [row for page in pages for row in page if not row["draft"]]
+    payload = channel_payload(version, args.notes_file.read_text("utf-8-sig"), releases)
+    (folder / "channels.payload").write_bytes(payload.encode())
     run("pwsh", "-NoProfile", "-File", "scripts/sign_update.ps1")
+    with tempfile.TemporaryDirectory() as tmp:
+        helper = folder / "UsageDesk" / "UsageDeskUpdater.exe"
+        read_index(folder / "channels.json", Path(tmp), lambda stage: verify_index(stage, helper))
     publish(tag, commit, folder, args.notes_file.resolve(), assets(version, folder))
 
 

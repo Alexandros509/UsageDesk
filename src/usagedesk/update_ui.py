@@ -1,4 +1,5 @@
 """Update controls and non-blocking handoff to the Windows installer."""
+import sys
 from contextlib import suppress
 from dataclasses import replace
 from threading import Event
@@ -19,7 +20,8 @@ from PySide6.QtWidgets import (
 
 from . import __version__
 from .adapters import portable
-from .adapters.github import check_latest_release
+from .adapters.channels import CheckFailure, ReleaseChecker
+from .adapters.github import api_rows
 from .i18n import tr
 from .rules.versioning import RELEASES_WEB_URL
 
@@ -32,6 +34,8 @@ class UpdatePanel(QWidget):
         self.page = page
         self.owner = page.owner
         self.data = self.owner.store.directory
+        self.checker = (ReleaseChecker() if getattr(sys, "frozen", False)
+                        else ReleaseChecker(lambda: api_rows(__version__)))
         self.active = None
         self.stage = None
         self.cancelled = Event()
@@ -149,17 +153,19 @@ class UpdatePanel(QWidget):
         self.busy("check")
         self.status(tr("최신 버전을 확인하는 중…"))
         channel = "beta" if self.owner.prefs.update_beta else "stable"
-        self.owner.submit(("update_check", None), lambda: check_latest_release(
-            __version__, channel=channel, strict=True))
+        self.owner.submit(("update_check", None), lambda: self.checker.check(__version__, channel))
 
     def checked(self, info, error):
         self.busy(None)
-        if error:
-            self.status(tr("업데이트 확인 실패 · 네트워크 연결을 확인하세요."))
+        if isinstance(info, CheckFailure) or error:
+            self.status(info.message if isinstance(info, CheckFailure)
+                        else tr("업데이트 정보를 읽을 수 없습니다."))
             self.web.show()
             return
         if not info:
-            self.status(tr("현재 최신 버전을 사용 중이거나 공개 릴리즈가 아직 없습니다."))
+            message = (tr("정식·시험판 채널에 새 버전이 없습니다.") if self.owner.prefs.update_beta
+                       else tr("정식 채널에 새 버전이 없습니다."))
+            self.status(tr("최근 확인 결과 · {p0}", p0=message) if self.checker.cached else message)
             return
         if not self.manual:
             failed = self.data / "updates" / "failed"

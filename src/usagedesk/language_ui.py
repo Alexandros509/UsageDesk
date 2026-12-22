@@ -105,7 +105,7 @@ class LanguagePage(QWidget):
         info_layout = QVBoxLayout(info_group)
         info_layout.setSpacing(8)
         info_layout.addWidget(QLabel(tr("현재 버전: UsageDesk {p0}", p0=__version__)))
-        self.update_status = QLabel(tr("GitHub Releases에서 최신 버전을 확인할 수 있습니다."))
+        self.update_status = QLabel(tr("로그인 없이 확인합니다. 확인한 버전 정보는 5분간 재사용합니다."))
         self.update_status.setProperty("muted", True)
         self.update_status.setWordWrap(True)
         info_layout.addWidget(self.update_status)

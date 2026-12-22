@@ -46,6 +46,15 @@ function Start-FixtureProcess($file, $arguments) {
     $info.CreateNoWindow = $true
     return [Diagnostics.Process]::Start($info)
 }
+$channel = [Text.Encoding]::UTF8.GetBytes('{"schema":1,"stable":null}')
+[IO.File]::WriteAllBytes("$base\channels.payload",$channel)
+[IO.File]::WriteAllText("$base\channels.payload.sig",[Convert]::ToBase64String($key.SignData($channel)))
+$verify = Start-FixtureProcess "$base\UsageDeskUpdater.exe" 'channels'
+if (!$verify.WaitForExit(10000) -or $verify.ExitCode -ne 0) {throw 'Signed index rejected'}
+[IO.File]::AppendAllText("$base\channels.payload",' ')
+$verify = Start-FixtureProcess "$base\UsageDeskUpdater.exe" 'channels'
+if (!$verify.WaitForExit(10000) -or $verify.ExitCode -eq 0) {throw 'Modified index accepted'}
+Write-Output "channels and channel-tamper passed"
 foreach ($test in 'success','rollback','tamper','bad-signature','traversal') {
     $folder = "$base\$test"
     $work = "$folder\work"

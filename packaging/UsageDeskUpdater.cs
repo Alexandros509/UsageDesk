@@ -15,17 +15,21 @@ static class UsageDeskUpdater {
     static string FileAt(string name) { return Path.Combine(Work, name); }
     static void Require(bool ok) { if (!ok) throw new InvalidDataException(); }
 
-    // Authenticating the exact canonical bytes binds the product, version and ZIP digest.
-    static string Manifest(string version) {
-        Require(Regex.IsMatch(version, @"\A[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?\z"));
-        byte[] manifest = File.ReadAllBytes(FileAt("update.json"));
-        byte[] sig = Convert.FromBase64String(File.ReadAllText(FileAt("update.json.sig")));
+    static byte[] SignedFile(string name) {
+        byte[] manifest = File.ReadAllBytes(FileAt(name));
+        byte[] sig = Convert.FromBase64String(File.ReadAllText(FileAt(name + ".sig")));
         using (var key = CngKey.Import(Convert.FromBase64String(PublicKey), CngKeyBlobFormat.EccPublicBlob))
         using (var ec = new ECDsaCng(key)) {
             ec.HashAlgorithm = CngAlgorithm.Sha256;
             Require(ec.VerifyData(manifest, sig));
         }
-        string text = Encoding.UTF8.GetString(manifest);
+        return manifest;
+    }
+
+    // Authenticating the exact canonical bytes binds the product, version and ZIP digest.
+    static string Manifest(string version) {
+        Require(Regex.IsMatch(version, @"\A[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?\z"));
+        string text = Encoding.UTF8.GetString(SignedFile("update.json"));
         Require(text.StartsWith("{\"product\":\"UsageDesk-windows-x64\",\"version\":\"" + version + "\",", StringComparison.Ordinal));
         return text;
     }
@@ -169,6 +173,10 @@ static class UsageDeskUpdater {
     [STAThread]
     static int Main(string[] args) {
         try {
+            if (args.Length == 1 && args[0] == "channels") {
+                SignedFile("channels.payload");
+                return 0;
+            }
             if (args.Length == 2 && args[0] == "manifest") {
                 Manifest(args[1]);
                 return 0;

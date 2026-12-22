@@ -1053,3 +1053,18 @@ EN.update({
     "연결 상태": "Connection status",
     "바로가기 목록 열기": "Open shortcut list"
 })
+
+EN.update({
+    'GitHub 요청 한도에 도달했습니다. {p0} 이후 다시 확인하세요.': 'GitHub request limit reached. Try again after {p0}.',
+    'GitHub 업데이트 서버 응답 오류 (HTTP {p0})': 'GitHub update server error (HTTP {p0})',
+    '업데이트 정보 또는 서명을 확인할 수 없습니다.': 'Update metadata or signature could not be verified.',
+    '업데이트 정보를 읽을 수 없습니다.': 'Could not read update information.',
+})
+
+EN.update({
+    '로그인 없이 확인합니다. 확인한 버전 정보는 5분간 재사용합니다.': 'No sign-in required. Release information is reused for five minutes.',
+    '최근 확인 결과 · {p0}': 'Cached result · {p0}',
+    '정식 채널에 새 버전이 없습니다.': 'No newer stable release is available.',
+    '정식·시험판 채널에 새 버전이 없습니다.': 'No newer stable or prerelease version is available.',
+    '업데이트 확인 파일을 읽을 수 없습니다.': 'Could not read local update files.',
+})
