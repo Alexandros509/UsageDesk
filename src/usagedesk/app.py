@@ -136,7 +136,7 @@ def main() -> int:
         and not window.prefs.onboarding_completed
         and not any(
             (directory / "secrets" / f"{k}.dpapi").exists()
-            for k in ("claude", "codex", "grok", "grokbot", "antigravity")
+            for k in ("claude", "codex", "antigravity")
         )
     ):
         QTimer.singleShot(250, window.open_onboarding)

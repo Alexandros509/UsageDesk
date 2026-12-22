@@ -31,7 +31,7 @@ initialize(data, app)
 from usagedesk.antigravity import normalize_antigravity  # noqa: E402
 from usagedesk.domain import QuotaLimit  # noqa: E402
 from usagedesk.launcher import LauncherEntry  # noqa: E402
-from usagedesk.providers import Snapshot  # noqa: E402
+from usagedesk.rules.reading import Snapshot  # noqa: E402
 from usagedesk.storage import ConfigStore  # noqa: E402
 from usagedesk.ui import EntryDialog, MainWindow  # noqa: E402
 
@@ -60,20 +60,11 @@ now = datetime.now(UTC)
 window.usage.snapshots["claude"] = Snapshot(now, [
     QuotaLimit("five_hour", ("5 hours" if args.language == "en" else "5시간"), 42, now + timedelta(hours=3, minutes=21), 18000),
     QuotaLimit("seven_day", ("7 days" if args.language == "en" else "7일"), 68, now + timedelta(days=2, hours=4), 604800),
-    QuotaLimit("seven_day_sonnet", ("7 days Sonnet" if args.language == "en" else "7일 Sonnet"), 54, now + timedelta(days=2, hours=4), 604800),
-    QuotaLimit("extra_usage", ("Extra usage" if args.language == "en" else "추가 사용량"), 25, now + timedelta(days=12), None, detail="$12.40 / $50.00"),
 ])
 window.usage.snapshots["codex"] = Snapshot(now, [
     QuotaLimit("five_hour", ("5 hours" if args.language == "en" else "5시간"), 18, now + timedelta(hours=3, minutes=21), 18000),
     QuotaLimit("seven_day", ("7 days" if args.language == "en" else "7일"), 54, now + timedelta(days=2, hours=4), 604800),
     QuotaLimit("credits", ("Credits" if args.language == "en" else "크레딧"), 0, None, None, badge_text="250", detail="250 credits"),
-])
-window.usage.snapshots["grok"] = Snapshot(now, [
-    QuotaLimit("account", ("Combined weekly limit" if args.language == "en" else "통합 주간 한도"), 35, now + timedelta(hours=23, minutes=45), 604800),
-])
-window.usage.snapshots['grokbot'] = Snapshot(now, [
-    QuotaLimit('weekly', ('Weekly allowance' if args.language == 'en' else '주간 한도'),
-               38, now + timedelta(days=5), 604800),
 ])
 window.usage.snapshots['antigravity'] = normalize_antigravity({
     'status': 'SUCCESS', 'command': {'name': 'usage', 'data': {'groups': [
@@ -199,7 +190,7 @@ panel = window.language_page.updates
 window.resize(940, 1080)
 with patch("usagedesk.update_ui.portable.supported", return_value=True):
     panel.manual = True
-    panel.checked(UpdateInfo("0.2.0-beta.12", "", (
+    panel.checked(UpdateInfo("0.2.0-beta.99", "", (
         "Example only · No update is being downloaded.\n• Improved readability in compact views."
         if args.language == "en" else "예시 화면 · 실제 배포 또는 다운로드가 아닙니다.\n• 작은 화면에서 사용량을 읽기 쉽게 개선했습니다."
     )), None)
@@ -273,8 +264,8 @@ synthetic_diag = DiagnosticReport(
             connected=True,
             success=True,
             steps=[
-                DiagnosticStep("Credentials", True, notes="OAuth token valid (expires in 4h 12m)"),
-                DiagnosticStep("Usage API", True, response_time_ms=142.0, notes="HTTP 200 OK · 4 limits"),
+                DiagnosticStep("Connection", True, notes="Claude Code status line"),
+                DiagnosticStep("Usage", True, response_time_ms=2.0, notes="2 limits"),
             ],
         ),
         ProviderDiagnosticResult(
@@ -282,17 +273,8 @@ synthetic_diag = DiagnosticReport(
             connected=True,
             success=True,
             steps=[
-                DiagnosticStep("Credentials", True, notes="OAuth token valid (expires in 6h 05m)"),
-                DiagnosticStep("Usage API", True, response_time_ms=168.0, notes="HTTP 200 OK · 3 limits"),
-            ],
-        ),
-        ProviderDiagnosticResult(
-            provider="grok",
-            connected=True,
-            success=True,
-            steps=[
-                DiagnosticStep("CLI Auth", True, notes="Grok CLI linked"),
-                DiagnosticStep("Usage API", True, response_time_ms=195.0, notes="HTTP 200 OK · 1 limit"),
+                DiagnosticStep("Connection", True, notes="Official Codex CLI"),
+                DiagnosticStep("Usage", True, response_time_ms=1020.0, notes="3 limits"),
             ],
         ),
     ],
@@ -310,16 +292,21 @@ link_dialog.show()
 app.processEvents()
 link_dialog.grab().save(str(output / ("web-link" + ("-en" if args.language == "en" else "") + ".png")))
 link_dialog.reject()
-from usagedesk.usage_ui import GrokBotLoginDialog  # noqa: E402
+from pathlib import PureWindowsPath  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
 
-bot_dialog = GrokBotLoginDialog(window)
-bot_dialog.show()
-app.processEvents()
-bot_dialog.grab().save(str(output / ('grokbot-connect' + ('-en' if args.language == 'en' else '') + '.png')))
-bot_dialog.reject()
-from usagedesk.usage_ui import AntigravityLoginDialog  # noqa: E402
+from usagedesk.usage_ui import ClaudeLinkDialog, CliLoginDialog  # noqa: E402
 
-antigravity_dialog = AntigravityLoginDialog(window)
+for name, dialog in (
+    ('claude', ClaudeLinkDialog(SimpleNamespace(
+        settings=PureWindowsPath(r'C:\UsageDeskDemo\.claude\settings.json')), window)),
+    ('codex', CliLoginDialog('codex', window, r'C:\UsageDeskDemo\codex.exe')),
+):
+    dialog.show()
+    app.processEvents()
+    dialog.grab().save(str(output / (name + '-connect' + ('-en' if args.language == 'en' else '') + '.png')))
+    dialog.reject()
+antigravity_dialog = CliLoginDialog('antigravity', window)
 antigravity_dialog.path.setText(r'C:\UsageDeskDemo\agy.exe')
 antigravity_dialog.show()
 app.processEvents()
@@ -337,4 +324,4 @@ window.usage.shutdown()
 window.usage.pool.waitForDone()
 window.bar.hide()
 window.hide()
-print("Rendered 26 README screenshots with isolated synthetic data.")
+print("Rendered 27 README screenshots with isolated synthetic data.")

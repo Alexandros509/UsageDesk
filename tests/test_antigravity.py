@@ -30,8 +30,8 @@ from usagedesk.bar import (
     quota_caption,
     visible_limits,
 )
-from usagedesk.oauth import ProviderError
-from usagedesk.usage_ui import AntigravityLoginDialog
+from usagedesk.ports import ProviderError
+from usagedesk.usage_ui import CliLoginDialog
 
 NOW = datetime(2026, 11, 25, 0, 0, tzinfo=UTC)
 
@@ -289,7 +289,7 @@ def test_ui_connection_restore_visibility_and_selection(tmp_path, cli, monkeypat
     session.vault = Vault()
     session.runner = lambda *args: report()
     window.bar.available_geometry = lambda: QRect(0, 0, 1920, 1080)
-    monkeypatch.setattr(AntigravityLoginDialog, 'exec', lambda dialog: (
+    monkeypatch.setattr(CliLoginDialog, 'exec', lambda dialog: (
         setattr(dialog, 'cli_path', cli), QDialog.Accepted)[1])
     try:
         window.bar.refresh()
@@ -322,7 +322,7 @@ def test_ui_connection_restore_visibility_and_selection(tmp_path, cli, monkeypat
 
 def test_connection_dialog_requires_real_executable_path(tmp_path):
     app = QApplication.instance() or QApplication([])
-    dialog = AntigravityLoginDialog()
+    dialog = CliLoginDialog('antigravity')
     try:
         dialog.path.setText(str(tmp_path / 'missing.exe'))
         dialog.accept()

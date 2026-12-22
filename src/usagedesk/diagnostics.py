@@ -30,7 +30,6 @@ from .adapters.diagnostics import (
     DiagnosticReport,
     DiagnosticStep,
     ProviderDiagnosticResult,
-    classify_http_response,
     run_diagnostics,
 )
 from .applog import MAX_TOTAL_BYTES, AppLog
@@ -42,7 +41,6 @@ __all__ = [
     "DiagnosticStep",
     "DiagnosticsPage",
     "ProviderDiagnosticResult",
-    "classify_http_response",
     "run_diagnostics",
 ]
 
@@ -155,8 +153,6 @@ class DiagnosticsPage(QWidget):
 
     def open_badge(self, page):
         self.owner.navigate(page)
-        if page == 0:
-            self.owner.usage.overview.choose('grok')
 
     def refresh_display(self):
         if not self.isVisible() and self._last_display is not None:

@@ -20,8 +20,6 @@ class DebugSimulationConfig:
     codex_5h: float = 30.0
     codex_7d: float = 52.0
     codex_credits: float = 2500.0
-    grok_7d: float = 44.0
-    grokbot_7d: float = 38.0
     antigravity_5h: float = 25.0
     antigravity_7d: float = 60.0
     simulate_update: bool = False
@@ -72,18 +70,6 @@ def build_debug_snapshots(config: DebugSimulationConfig, now: datetime | None = 
         notes=[f"남은 크레딧: {credits.balance}"],
         codex_credits=credits,
     )
-    grok_snap = Snapshot(
-        fetched_at=ts,
-        limits=[
-            QuotaLimit("account", "통합 주간 한도", config.grok_7d, ts + timedelta(days=2, hours=5), 604800),
-        ],
-    )
-    grokbot_snap = Snapshot(
-        fetched_at=ts,
-        limits=[
-            QuotaLimit("weekly", "주간 한도", config.grokbot_7d, ts + timedelta(days=5, hours=2), 604800),
-        ],
-    )
     agy_snap = Snapshot(
         fetched_at=ts,
         limits=[
@@ -95,7 +81,5 @@ def build_debug_snapshots(config: DebugSimulationConfig, now: datetime | None = 
     return {
         "claude": claude_snap,
         "codex": codex_snap,
-        "grok": grok_snap,
-        "grokbot": grokbot_snap,
         "antigravity": agy_snap,
     }

@@ -19,9 +19,10 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .cli_link import CliSession
 from .domain import QuotaLimit
 from .i18n import tr
-from .oauth import ProviderError
+from .ports import ProviderError
 from .rules.reading import Snapshot
 
 INSTALL_URL = 'https://antigravity.google/docs/getting-started'
@@ -204,57 +205,14 @@ def read_usage(executable, cancel, workspace, *, timeout=30, popen=subprocess.Po
             process.stdout.close()
 
 
-class AntigravitySession:
+class AntigravitySession(CliSession):
+    key = 'antigravity'
+
     def __init__(self, vault, directory, runner=read_usage):
-        self.vault, self.directory, self.runner = vault, directory, runner
-        self.tokens = None  # Link preference only; official CLI owns authentication.
-        self.cli_path = None
-        self.epoch = 0
-        self.lock = threading.RLock()
-        self.cancel = threading.Event()
+        super().__init__(vault, directory, runner)
 
-    def check(self, epoch):
-        if epoch != self.epoch or self.cancel.is_set():
-            raise ProviderError('CANCELLED')
+    def validate(self, path):
+        return validate_cli(path)
 
-    def reset(self, delete=False):
-        with self.lock:
-            self.cancel.set()
-            self.cancel = threading.Event()
-            self.epoch += 1
-            self.tokens = self.cli_path = None
-            if delete:
-                self.vault.delete('antigravity')
-            return self.epoch
-
-    def restore(self, epoch):
-        with self.lock:
-            self.check(epoch)
-            saved = self.vault.load('antigravity')
-            if not saved or saved.get('cli_link') is not True:
-                return False
-            value = saved.get('cli_path')
-            if not isinstance(value, str):
-                raise ProviderError('STORAGE_ERROR')
-            self.cli_path, self.tokens = Path(value), True
-            return True
-
-    def connect(self, epoch, path):
-        path = validate_cli(path)
-        with self.lock:
-            self.check(epoch)
-            self.vault.save('antigravity', {'cli_link': True, 'cli_path': str(path)})
-            self.cli_path, self.tokens = path, True
-        return self.fetch(epoch)
-
-    def fetch(self, epoch):
-        with self.lock:
-            self.check(epoch)
-            path, cancel = self.cli_path, self.cancel
-            if self.tokens is None:
-                raise ProviderError('AUTH_REQUIRED')
-        body = self.runner(path, cancel, self.directory / 'antigravity-workspace')
-        value = normalize_antigravity(body)
-        with self.lock:
-            self.check(epoch)
-        return value
+    def normalize(self, body):
+        return normalize_antigravity(body)

@@ -155,14 +155,18 @@ class NotificationCoordinator:
             prev_quota = prev_by_key.get(quota.key)
             category = classify_limit_category(quota.key, quota.window_seconds)
             prefix = limit_prefix(provider, account_id, quota.key)
+            previous = (prev_quota.used_percent, prev_quota.reset_at_utc) if prev_quota else (None, None)
+            if prev_quota is None and (last := self._latest_readings.get(prefix)):
+                # A limit can be absent between two windows. Compare with its last reading.
+                previous = (last.percentage, last.reset_at_utc)
             self._latest_readings[prefix] = _Reading(
                 category, quota.used_percent, quota.reset_at_utc
             )
             actions, updated = evaluate_limit_notifications(
                 current=quota.used_percent,
-                previous=prev_quota.used_percent if prev_quota is not None else None,
+                previous=previous[0],
                 current_reset=quota.reset_at_utc,
-                previous_reset=prev_quota.reset_at_utc if prev_quota is not None else None,
+                previous_reset=previous[1],
                 has_reset_time=category != "extra_usage",
                 prefix=prefix,
                 thresholds=self.config.thresholds_for(category),

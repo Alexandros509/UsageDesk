@@ -103,7 +103,6 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
  '링 아이콘 또는 퍼센트 중 하나를 선택하세요.': 'Select ring icons, percentages, or both.',
  'UsageDesk · 사용량 바': 'UsageDesk · Usage bar',
  '조회 중…': 'Fetching…',
- '로그인': 'Sign in',
  '선택 없음': 'None selected',
  '{p0}\n{p1}\n클릭하여 열기': '{p0}\n{p1}\nClick to open',
  '바에 선택한 나머지 프로그램 · 전체 이름으로 표시': 'Other selected programs · Show full names',
@@ -135,15 +134,6 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
  '사용량 창은 양의 정수 초여야 합니다.': 'Quota windows must be positive whole seconds.',
  '지터는 0~5초입니다.': 'Jitter must be between 0 and 5 seconds.',
  '재시도 대기는 유한한 0 이상 값이어야 합니다.': 'Retry delays must be finite and nonnegative.',
- '주간 한도': 'Weekly limit',
- '월간 한도': 'Monthly limit',
- '계정 한도': 'Account limit',
- '통합 ': 'Combined ',
- 'Grok 제품들이 공유하는 계정 한도입니다. Build 전용 토큰 수가 아닙니다.': 'This account limit is shared across Grok '
-                                                  'products. It is not a Build-only token count.',
- '초기화 시각 형식이 올바르지 않아 시각을 표시하지 않습니다.': 'Reset time is hidden because its format is invalid.',
- 'Grok CLI 인증 사용 · 인증 만료 시 CLI 로그인 후 다시 연결하세요.': 'Using Grok CLI authentication. Sign in through '
-                                                 'the CLI and reconnect when it expires.',
  '바 표시·숨기기': 'Show/hide bar',
  '사용량 창 열기': 'Open usage window',
  '프로그램 목록 열기': 'Open program menu',
@@ -234,7 +224,6 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
  '파일 연결로 실행 요청 완료 · 프로세스 추적 불가': 'Opened via file association · Process cannot be tracked',
  '실행 프로세스 추적 중 ({p0}개)': 'Tracking running processes ({p0})',
  '종료 코드 {p0} · 하위 프로그램 상태 미확인': 'Exit code {p0} · Child program state unknown',
- 'Codex · ChatGPT 계정': 'Codex · ChatGPT account',
  ' · 초기화 시각 계산값': ' · Estimated reset time',
  '동일 한도의 응답 값이 달라 먼저 받은 유효한 요약 값을 표시합니다.': 'Conflicting values for the same limit: displaying the '
                                            'first valid summary.',
@@ -311,7 +300,6 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
  '프로그램 또는 파일 선택': 'Select a program or file',
  '작업 폴더 선택': 'Select working directory',
  '입력 확인': 'Check input',
- 'UsageDesk {p0} · Claude / Codex / Grok 사용량': 'UsageDesk {p0} · Claude / Codex / Grok usage',
  '사용량': 'Usage',
  '프로그램·HTML·문서·미디어 파일을 등록하거나 끌어 놓으세요. 등록만으로 열리지 않습니다.': 'Register or drop programs, HTML, '
                                                         'documents and media files here. '
@@ -325,8 +313,6 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
  '폴더 열기': 'Open folder',
  '마지막 정상 백업으로 복구': 'Restore last valid backup',
  '사용량 바 표시': 'Show usage bar',
- 'UsageDesk · Claude / Codex / Grok · 클릭하여 사용량 확인': 'UsageDesk · Claude / Codex / Grok · Click to '
-                                                    'view usage',
  '설정 읽기 실패: {p0}\n변경·실행을 잠갔습니다. 원본은 보존되어 있습니다.': 'Cannot read settings: {p0}\n'
                                                  'Changes and launches are locked. The original '
                                                  'file has been preserved.',
@@ -381,163 +367,24 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
  'Windows 파일 연결로 실행 요청 완료 · 실행 상태와 중복 여부는 추적할 수 없습니다.': 'Opened via Windows file association. '
                                                         'Process state and duplicate instances '
                                                         'cannot be tracked.',
- '인증이 만료되었습니다. 다시 로그인하세요.': 'Authentication expired. Sign in again.',
- '로그인 승인이 취소되었습니다.': 'Sign-in authorization was cancelled.',
- '로그인 시간이 만료되었습니다. 다시 시작하세요.': 'The sign-in attempt expired. Start again.',
- '콜백 주소·state가 일치하지 않습니다. 이번 로그인에서 받은 값을 붙여 넣으세요.': 'The callback URL or state does not match. '
-                                                    'Paste the value from this sign-in attempt.',
- '로그인 포트를 사용 중입니다. 다른 로그인 창을 닫고 다시 시도하세요.': 'The sign-in port is busy. Close other sign-in windows '
-                                            'and try again.',
  '요청 제한 · 서버 대기 시간 후 재시도합니다.': "Rate limited. Retrying after the server's wait period.",
- '네트워크 연결을 확인하세요.': 'Check your network connection.',
  '응답 시간이 초과되었습니다.': 'The request timed out.',
- '서비스 오류 · 잠시 후 재시도합니다.': 'Service error. Retrying shortly.',
- '서비스에서 요청을 차단했습니다. 브라우저에서 계정을 확인한 후 다시 연결하세요.': 'The service blocked the request. Check your '
-                                                 'account in the browser, then reconnect.',
  '응답 형식이 예상과 다릅니다. 마지막 성공 데이터를 유지합니다.': 'Unexpected response format. Keeping the last successful '
                                         'data.',
  '계정에서 표시할 사용량 데이터를 제공하지 않았습니다.': 'The account did not provide usage data to display.',
- '서비스가 요청을 거절했습니다. 인증 방식·계정 권한 확인이 필요합니다.': 'The service rejected the request. Check '
-                                            'authentication and account permissions.',
  '자격 증명 암호화·읽기·삭제에 실패했습니다. 다시 연결하세요. 삭제 실패 시 저장 파일이 남을 수 있습니다.': 'Could not encrypt, read or '
                                                                  'delete credentials. Reconnect. '
                                                                  'Stored files may remain if '
                                                                  'deletion failed.',
  '처리에 실패했습니다. 다시 시도하세요.': 'Processing failed. Try again.',
- '{p0} 로그인': '{p0} sign-in',
- '기본 브라우저에서 직접 로그인합니다. 비밀번호는 앱에 입력하지 않습니다.\n원본 공개 클라이언트를 참고한 실험적 연동입니다. 승인 화면의 앱과 권한을 확인하세요.': 'Sign '
-                                                                                               'in '
-                                                                                               'directly '
-                                                                                               'in '
-                                                                                               'your '
-                                                                                               'default '
-                                                                                               'browser. '
-                                                                                               'Do '
-                                                                                               'not '
-                                                                                               'enter '
-                                                                                               'your '
-                                                                                               'password '
-                                                                                               'in '
-                                                                                               'this '
-                                                                                               'app.\n'
-                                                                                               'This '
-                                                                                               'experimental '
-                                                                                               'integration '
-                                                                                               'references '
-                                                                                               'public '
-                                                                                               'clients. '
-                                                                                               'Check '
-                                                                                               'the '
-                                                                                               'app '
-                                                                                               'and '
-                                                                                               'permissions '
-                                                                                               'on '
-                                                                                               'the '
-                                                                                               'authorization '
-                                                                                               'screen.',
- '브라우저 로그인을 시작하세요. 로그인은 5분 후 만료됩니다.': 'Start browser sign-in. This attempt expires in five '
-                                      'minutes.',
- '브라우저 로그인 시작': 'Start browser sign-in',
- 'Claude 대체 로그인 · 인증 코드 붙여 넣기': 'Claude alternative sign-in · Paste authorization code',
- '자동 연결 실패 시 전체 콜백 URL · 대체 로그인에서는 code#state': 'If automatic connection fails: full callback URL, '
-                                                'or code#state for alternative sign-in',
- '붙여 넣은 값 확인': 'Confirm pasted value',
- '브라우저에서 승인한 후 돌아오세요. 자동 연결을 기다리는 중입니다.': 'Authorize in your browser, then return. Waiting for '
-                                          'automatic connection.',
- '브라우저에 표시된 code#state 또는 전체 콜백 URL을 아래에 붙여 넣으세요.': 'Paste the code#state or full callback URL '
-                                                    'shown in your browser below.',
- '로그인 실패': 'Sign-in failed',
- 'Grok CLI 계정 연결': 'Connect Grok CLI account',
- '설치된 Grok CLI의 현재 개인 계정으로 실제 사용 한도를 조회합니다.\nCLI 인증 토큰을 공식 Grok 한도 조회 서비스에 전송합니다.\n토큰은 별도 저장하지 않으며, 연결 해제는 CLI 로그인을 유지합니다.': 'Fetch '
-                                                                                                                             'actual '
-                                                                                                                             'usage '
-                                                                                                                             'limits '
-                                                                                                                             'for '
-                                                                                                                             'the '
-                                                                                                                             'current '
-                                                                                                                             'personal '
-                                                                                                                             'account '
-                                                                                                                             'in '
-                                                                                                                             'your '
-                                                                                                                             'installed '
-                                                                                                                             'Grok '
-                                                                                                                             'CLI.\n'
-                                                                                                                             'The '
-                                                                                                                             'CLI '
-                                                                                                                             'access '
-                                                                                                                             'token '
-                                                                                                                             'is '
-                                                                                                                             'sent '
-                                                                                                                             'to '
-                                                                                                                             'the '
-                                                                                                                             'official '
-                                                                                                                             'Grok '
-                                                                                                                             'usage '
-                                                                                                                             'service.\n'
-                                                                                                                             'The '
-                                                                                                                             'token '
-                                                                                                                             'is '
-                                                                                                                             'not '
-                                                                                                                             'stored '
-                                                                                                                             'separately. '
-                                                                                                                             'Disconnecting '
-                                                                                                                             'preserves '
-                                                                                                                             'your '
-                                                                                                                             'CLI '
-                                                                                                                             'sign-in.',
- '이미 로그인했다면 ‘현재 CLI 계정 연결’을 누르세요.': 'Already signed in? Select Connect current CLI account.',
- 'Grok CLI 로그인 열기': 'Open Grok CLI sign-in',
  '현재 CLI 계정 연결': 'Connect current CLI account',
  '열린 CLI 창에서 로그인을 완료한 뒤 연결하세요.': 'Complete sign-in in the opened CLI window, then connect.',
  'CLI 창에서 로그인 완료 후 ‘현재 CLI 계정 연결’을 누르세요.': 'After signing in through the CLI, select Connect '
                                            'current CLI account.',
- 'Grok CLI를 실행할 수 없습니다. 위 설치 경로를 확인하세요.': 'Cannot launch Grok CLI. Check the installation path '
-                                          'above.',
- 'Claude · Codex · Grok 사용량 — 실험적 연동\nCodex는 ChatGPT 계정의 코딩 사용 한도입니다. Grok은 CLI 계정의 사용 한도를 조회합니다.': 'Claude '
-                                                                                                    '· '
-                                                                                                    'Codex '
-                                                                                                    '· '
-                                                                                                    'Grok '
-                                                                                                    'usage '
-                                                                                                    '— '
-                                                                                                    'experimental '
-                                                                                                    'integrations\n'
-                                                                                                    'Codex '
-                                                                                                    'shows '
-                                                                                                    'coding '
-                                                                                                    'limits '
-                                                                                                    'for '
-                                                                                                    'your '
-                                                                                                    'ChatGPT '
-                                                                                                    'account. '
-                                                                                                    'Grok '
-                                                                                                    'shows '
-                                                                                                    'usage '
-                                                                                                    'limits '
-                                                                                                    'for '
-                                                                                                    'the '
-                                                                                                    'CLI '
-                                                                                                    'account.',
- 'Grok · CLI 계정': 'Grok · CLI account',
  '계정 미연결': 'Account not connected',
- '로그인 / 다시 연결': 'Sign in / Reconnect',
  '새로고침': 'Refresh',
  '연결 해제': 'Disconnect',
- 'Claude·Codex 인증은 Windows 사용자 범위로 암호화됩니다. Grok 인증은 설치된 CLI가 관리하며, 조회할 때만 읽습니다.': 'Claude/Codex '
-                                                                                  'credentials are '
-                                                                                  'encrypted for '
-                                                                                  'the current '
-                                                                                  'Windows user. '
-                                                                                  'Grok '
-                                                                                  'credentials are '
-                                                                                  'managed by the '
-                                                                                  'installed CLI '
-                                                                                  'and read only '
-                                                                                  'for requests.',
  '연결됨': 'Connected',
- 'Grok CLI 인증이 필요합니다. 로그인 / 다시 연결에서 CLI 로그인 후 연결하세요.': 'Grok CLI authentication is required. Open '
-                                                       'Sign in / Reconnect, sign in through the '
-                                                       'CLI, then connect.',
  '인증·사용량 확인 중…': 'Checking authentication and usage…',
  ' · 재시도까지 {p0}초': ' · Retrying in {p0}sec',
  '이전 데이터': 'Previous data',
@@ -567,13 +414,6 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
  '표시 설정을 저장했습니다.': 'Display settings saved.',
  '바 표시': 'Bar display',
  '설정': 'Settings',
- 'Grok 응답에 현재 사용량 값이 없습니다. 이전 값은 마지막 성공 조회 기준입니다. 새로고침으로 다시 확인할 수 있습니다.': 'Grok returned no '
-                                                                          'current usage value. '
-                                                                          'Previous values are '
-                                                                          'from the last '
-                                                                          'successful fetch. '
-                                                                          'Select Refresh to check '
-                                                                          'again.',
  ' · 다음 자동 조회 약 {p0}분 후': ' · Next automatic check in about {p0}min',
  '적용을 누르면 테마는 즉시 반영되고, 언어를 변경한 경우 앱이 재시작됩니다. 저장된 계정·프로그램·배치·단축키 설정은 유지됩니다.': 'Apply updates the '
                                                                              'theme immediately. '
@@ -611,18 +451,6 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
      'Web links do not accept a working directory, extra arguments or console modes.',
  '웹 링크는 기본 브라우저로 엽니다. 등록만으로 열리지 않으며, 링크별 CPU와 실행 상태는 추적하지 않습니다.':
      'Web links open in your default browser. Saving does not open them. Per-link CPU and running state cannot be tracked.',
- 'Grok CLI가 인증을 갱신 중입니다. 잠시 후 자동 재시도합니다.':
-     'Grok CLI is refreshing authentication. UsageDesk will retry shortly.',
- 'Grok CLI 인증 사용 · 만료 전 자동 갱신하며 갱신 불가 시 다시 로그인하세요.':
-     'Uses Grok CLI authentication. Refreshes automatically before expiry; sign in again if renewal fails.',
- '설치된 Grok CLI의 현재 개인 계정으로 실제 사용 한도를 조회합니다.\n인증 토큰은 공식 Grok 인증·한도 조회 서비스에 전송합니다.\n자동 갱신 시 CLI 인증 파일을 안전하게 갱신하며, 연결 해제는 CLI 로그인을 유지합니다.':
-     'Queries real usage limits for the current personal account in the installed Grok CLI.\nAuthentication tokens are sent to official Grok authentication and usage services.\nAutomatic renewal securely updates the CLI auth file; disconnecting preserves the CLI login.',
- 'Grok 인증을 자동 갱신할 수 없습니다. 로그인 / 다시 연결에서 CLI 로그인하세요. 로그인 후 자동 복구됩니다.':
-     'Grok authentication cannot be renewed automatically. Use Sign in / Reconnect to sign in through the CLI. UsageDesk recovers automatically after sign-in.',
- 'Claude·Codex 인증은 Windows 사용자 범위로 암호화됩니다. Grok 인증은 CLI와 공유하며, 만료 전 자동 갱신합니다.':
-     'Claude/Codex credentials are encrypted for this Windows user. Grok authentication is shared with the CLI and refreshes automatically before expiry.',
- '인증은 연결되어 있지만 서비스가 사용률을 제공하지 않았습니다. 초기화 시각만 표시합니다.':
-     'Authentication is connected, but the service omitted usage. Only the reset time is available.',
  '사용률 미제공': 'Usage unavailable',
  '조회 불가': 'Query unavailable',
  '조회 대기': 'Waiting to query',
@@ -631,41 +459,8 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
      'Authentication connected · The service is not providing current usage.',
  '마지막 인증·기간 조회': 'Last authentication/period check',
  '{p0} · 사용률 미제공': '{p0} · Usage unavailable',
- '웹 세션 형식이 올바르지 않습니다. 세션 쿠키 값 하나만 입력하세요.':
-     'Invalid web session format. Enter only the session cookie value.',
- '로컬 Cursor 로그인을 찾지 못했습니다. 같은 계정으로 Cursor에 로그인하거나 웹 세션으로 연결하세요.':
-     'No local Cursor sign-in found. Sign in to Cursor with the same account or connect a web session.',
- '요금제: {p0}': 'Plan: {p0}',
- '통합 주간 한도': 'Shared weekly allowance',
- '공유 사용 한도입니다. 기존 Grok 게이지와 합산하지 않습니다.':
-     'This is a shared allowance. It is not added to the existing Grok gauge.',
- '서비스에서 현재 사용 가능 한도가 없다고 응답했습니다.':
-     'The service reports no usage is currently available.',
- '이 계정에는 포함된 Grok Bot 한도가 없습니다.':
-     'This account has no included Grok Bot allowance.',
- 'Grok Bot 웹 계정 한도 · 웹 세션이 만료되면 다시 연결하세요.':
-     'Grok Bot web account allowance. Reconnect when the web session expires.',
- 'Grok Bot 계정 연결': 'Connect Grok Bot account',
- 'Grok Bot에서 사용하는 Cursor 계정의 주간 한도를 연결합니다. 기존 Grok CLI 연결과는 별도입니다.':
-     'Connect the weekly allowance of the Cursor account used by Grok Bot. This is separate from the Grok CLI connection.',
- '같은 계정으로 이 PC의 Cursor에 로그인한 경우 사용합니다. 연결 후 조회할 때 로그인 항목 하나만 읽습니다. 원본 로그인·대화·설정은 변경하지 않습니다.':
-     'Use this if Cursor on this PC is signed in to the same account. Each query reads only its sign-in entry. The original login, conversations and settings are not changed.',
- '로컬 Cursor 로그인': 'Local Cursor sign-in',
- '1. 웹 사용량 페이지를 열어 Grok Bot과 같은 계정으로 로그인하세요.\n2. 브라우저 개발자 도구의 Application → Cookies → cursor.com에서 WorkosCursorSessionToken 값만 복사하세요.\n3. 아래에 붙여 넣고 연결하세요. 쿠키는 비밀번호처럼 비밀로 관리하고 채팅에 보내지 마세요.':
-     '1. Open the web usage page and sign in with the same account as Grok Bot.\n2. In browser developer tools, open Application → Cookies → cursor.com and copy only the WorkosCursorSessionToken value.\n3. Paste it below and connect. Treat the cookie like a password and never send it in chat.',
- '세션 쿠키 값 · 입력은 숨겨집니다': 'Session cookie value · input is hidden',
- '입력한 세션은 이 Windows 사용자만 복호화할 수 있게 저장합니다. 만료 시 웹에서 새 값을 연결해야 합니다.':
-     'The entered session is stored encrypted for this Windows user. Reconnect a new value from the website when it expires.',
- '웹 세션': 'Web session',
- '웹 사용량 페이지 열기': 'Open web usage page',
- '선택한 방식으로 연결': 'Connect using selected method',
  '브라우저를 열 수 없습니다. 기본 브라우저 설정을 확인하세요.':
      'Could not open the browser. Check the default browser setting.',
- 'Claude · Codex · Grok · Grok Bot 사용량 — 실험적 연동\nCodex는 ChatGPT 코딩 한도, Grok은 CLI 계정 한도, Grok Bot은 웹 계정의 주간 한도를 조회합니다.':
-     'Claude · Codex · Grok · Grok Bot usage — experimental integration\nCodex shows ChatGPT coding limits, Grok shows CLI account limits, and Grok Bot shows web account weekly limits.',
- 'Grok Bot · 웹 계정': 'Grok Bot · Web account',
- 'Claude·Codex·Grok Bot 웹 세션은 Windows 사용자 범위로 암호화됩니다. Grok CLI 인증은 CLI와 공유하며 만료 전 갱신합니다. Grok Bot 로컬 연결은 연결 여부만 저장합니다.':
-     'Claude/Codex credentials and Grok Bot web sessions are encrypted for this Windows user. Grok CLI authentication is shared with the CLI and renewed before expiry. Grok Bot local connections store only the link preference.',
  ' · 주 모니터': ' · Primary',
  '표시 모니터': 'Display monitor',
  '마지막 사용 모니터': 'Last used monitor',
@@ -683,8 +478,7 @@ EN = {'UsageDesk 사용량 바': 'UsageDesk usage bar',
  '선택한 모니터가 분리되었습니다. 목록을 다시 열어 주세요.':
      'The selected monitor was disconnected. Reopen the monitor list.',
  '모니터로 이동': 'Move to monitor',
- 'Grok Bot 웹 인증이 만료되었습니다. 같은 계정으로 로그인한 뒤 다시 연결하세요.':
-     'Grok Bot web authentication has expired. Sign in to the same account and reconnect.'}
+ }
 
 EN.update({
  'AI 서비스 이름 표시': 'Show AI service names',
@@ -708,12 +502,7 @@ EN.update({
  'Antigravity CLI 로그인 열기': 'Open Antigravity CLI sign-in',
  '이미 Antigravity에 로그인했다면 현재 CLI 계정을 연결하세요. /usage 조회 결과만 읽습니다.':
      'Already signed in to Antigravity? Connect the current CLI account. Only /usage results are read.',
- 'Antigravity CLI 선택': 'Choose Antigravity CLI',
- 'Claude · Codex · Grok · Grok Bot · Antigravity 사용량 — 실험적 연동\n각 서비스의 계정 한도를 별도로 표시합니다. Antigravity의 공유 모델 그룹은 한 번만 표시합니다.':
-     'Claude · Codex · Grok · Grok Bot · Antigravity usage — Experimental integration\nAccount quotas are separate. Shared Antigravity model groups appear only once.',
  'Antigravity · Google 계정': 'Antigravity · Google account',
- 'Claude·Codex·Grok Bot 웹 세션은 Windows 사용자 범위로 암호화됩니다. Grok 인증은 CLI와 공유합니다. Antigravity 인증은 공식 CLI가 관리하며, UsageDesk는 연결 설정만 저장합니다.':
-     'Claude/Codex credentials and Grok Bot web sessions are encrypted for this Windows user. Grok authentication is shared with the CLI. The official Antigravity CLI manages its authentication; UsageDesk saves only link settings.',
  'Antigravity 계정 한도입니다. Gemini 웹·앱, 개인 Claude·Codex 한도와 합산하지 않습니다.':
      'Antigravity account quota. Separate from Gemini Apps and personal Claude/Codex quotas.',
  '공유 그룹은 한 번만 표시하며, 별도 Argon·Neon 한도는 CLI가 제공한 경우에만 표시합니다.':
@@ -728,7 +517,6 @@ EN.update({
  '{p0} · {p1}\n잔액 {p2}': '{p0} · {p1}\nBalance {p2}',
  '\n초기화 {p0}\n{p1}': '\nResets {p0}\n{p1}',
  '{p0} 상태 페이지': '{p0} status page',
- '{p0} 계정 전환': 'Switch {p0} account',
  '데이터 갱신 주기': 'Data refresh schedule',
  '스마트 자동 조절 (활성 1분 · 유휴 3/5/10분)': 'Smart adaptive (active 1m · idle 3/5/10m)',
  '고정 주기': 'Fixed interval',
@@ -824,41 +612,25 @@ EN.update({
  '연결 진단': 'Diagnostics',
  '최신 버전을 확인하는 중…': 'Checking for updates…',
  '● 업데이트 확인 (새 버전)': '● Check for updates (New version)',
- '계정 전환': 'Switch account',
  '서비스 상태 페이지': 'Service status pages',
  '현재 최신 버전을 사용 중이거나 공개 릴리즈가 아직 없습니다.':
      'You are on the latest version or no public release is published yet.',
  '새 버전 사용 가능: UsageDesk {p0}': 'New version available: UsageDesk {p0}',
  '새 버전 UsageDesk {p0}이(가) 있습니다.\nGitHub Releases 페이지를 열까요?':
      'UsageDesk {p0} is available.\nOpen the GitHub Releases page?',
- 'Cloudflare 보안 검사에 차단되었습니다. 브라우저에서 서비스 페이지를 열어 확인한 뒤 잠시 후 다시 시도하세요.':
-     'Blocked by Cloudflare security check. Open the service page in your browser to verify and retry shortly.',
- '계정 요금제에서 사용량 대시보드를 제공하지 않습니다. 무료 요금제이거나 Team/Enterprise 관리자 설정을 확인하세요.':
-     'This plan does not expose a usage dashboard. Check whether the account is Free or requires Team/Enterprise admin access.',
  '페이스 그래프 보기': 'Show pace graph',
  '평일 전용': 'Weekdays only',
  '스마트 · {p0}분': 'Smart · {p0}m',
  '고정 · {p0}분': 'Fixed · {p0}m',
- '계정 별칭 설정': 'Set account alias',
- '표시할 별칭을 입력하세요 (비우면 기본 이름 사용):': 'Enter display alias (leave empty for default):',
  '표준 막대 보기': 'Show standard bars',
- '계정 삭제': 'Remove account',
- '선택한 계정({p0})을 연결 목록에서 삭제할까요?': 'Remove selected account ({p0}) from saved accounts?',
- '계정 추가': 'Add account',
- '별칭': 'Alias',
  '공식 리셋 예고 (Beta · {p0}): {p1}{p2}': 'Reset watch (Beta · {p0}): {p1}{p2}',
  '클릭하여 사용량/잔량 표시 전환': 'Click to toggle used / remaining display',
- '계정': 'Account',
  '{p0} · 사용 {p1:g}% · 남음 {p2:g}% (주간 한도 소진)':
      '{p0} · Used {p1:g}% · Left {p2:g}% (Weekly limit exhausted)',
  '초기화 {p0} · {p1}': 'Resets {p0} · {p1}',
  'UsageDesk 시작하기': 'Get started with UsageDesk',
  'UsageDesk에 오신 것을 환영합니다': 'Welcome to UsageDesk',
- 'Claude · Codex · Grok · Grok Bot · Antigravity 사용 한도와 자주 여는 프로그램을\nWindows 바 하나에서 확인하고 관리합니다.\n\n다음 단계에서 필요한 서비스만 연결하거나 건너뛸 수 있습니다.':
-     'Monitor Claude, Codex, Grok, Grok Bot and Antigravity quotas alongside your favorite apps\nin one compact Windows bar.\n\nConnect only the services you use on the next step, or skip for now.',
  '모니터링할 AI 서비스를 연결하세요': 'Connect the AI services you monitor',
- '브라우저 또는 로컬 CLI로 안전하게 연결합니다. 나중에 사용량 탭에서도 언제든 추가·변경할 수 있습니다.':
-     'Connect securely via browser or local CLI. You can add or change accounts anytime in the Usage tab.',
  '이전': 'Back',
  '건너뛰기': 'Skip',
  '다음': 'Next',
@@ -867,7 +639,7 @@ EN.update({
  '전역 단축키': 'Global hotkeys',
  '모니터': 'Monitor',
  '도구': 'Tools',
- '연결된 AI 서비스의 실시간 한도, 페이스 그래프, 다중 계정을 관리합니다.': 'Monitor live quotas, pace graphs, and multiple accounts across AI services.',
+ '연결된 AI 서비스의 실시간 한도, 페이스 그래프, 연결을 관리합니다.': 'Monitor live quotas, pace graphs, and connections across AI services.',
  '자주 여는 프로그램, 스크립트, 문서, 웹 링크를 등록하고 바로 실행합니다.': 'Register and launch your frequent programs, scripts, documents, and web links.',
  '어디서나 바와 사용량 창을 제어할 Windows 전역 단축키를 지정합니다.': 'Configure global Windows hotkeys to control the bar and usage window anywhere.',
  '언어, 창 테마, 자동 시작, 업데이트, 기본값 복원을 관리합니다.': 'Manage app language, window theme, launch at login, updates, and defaults.',
@@ -935,10 +707,8 @@ EN.update({
     '자동': 'Auto',
     '숫자 항상 표시': 'Always show values',
     '버튼 중앙에 올리면 전체, 호에 올리면 해당 서비스 미리보기': 'Hover the center for all services or an arc for one service',
-    'Gemini는 Antigravity의 Gemini 한도, Grok은 Cursor 주간 한도를 표시합니다.': 'Gemini shows its Antigravity limits. Grok shows the Cursor weekly limit.',
     '플로팅 버튼에 표시할 서비스를 선택하세요.': 'Select a service for the floating button.',
     '작업 표시줄에 표시할 서비스를 선택하세요.': 'Select a service for the taskbar.',
-    '사용량에서 Cursor를 다시 연결하세요.': 'Reconnect Cursor in Usage.',
     '연결 필요': 'Connect',
 })
 
@@ -1026,7 +796,7 @@ EN.update({
     '클릭 펼침': 'Expanded', '복원할 백업이 없습니다.': 'No backup is available.',
     '접힘': 'Collapsed', '중앙 호버': 'Hover center', '표시 진단 복사': 'Copy display report',
     '트레이로 접기': 'Fold to tray', '재연결': 'Reconnect', '표시 진단': 'Display diagnostics',
-    '숨김': 'Hidden', 'Cursor 재연결': 'Reconnect Cursor', '모두 펼치기': 'Expand all',
+    '숨김': 'Hidden', '모두 펼치기': 'Expand all',
     '기본 한도 표시': 'Show default limits', '현재 표시 설정을 이전 백업으로 바꿀까요?': 'Replace display settings with the previous backup?',
     '조회 실패': 'Fetch failed', '모드별로 표시할 서비스와 기간을 선택합니다.': 'Choose services and periods for each mode.',
     '표시 설정 백업 복원': 'Restore display backup',
@@ -1046,7 +816,6 @@ EN.update({
     "바로가기 관리": "Manage shortcuts",
     "바로가기": "Shortcuts",
     "바에 표시할 바로가기": "Shortcuts on the bar",
-    "별도 계정": "Separate account",
     "등록된 바로가기가 없습니다. 바로가기에서 파일, 폴더 또는 웹 링크를 추가하세요.": "No shortcuts yet. Add a file, folder or web link in Shortcuts.",
     "바로가기 수정": "Edit shortcut",
     "다섯 모드 모두 켜기": "Enable all five modes",
@@ -1067,4 +836,47 @@ EN.update({
     '정식 채널에 새 버전이 없습니다.': 'No newer stable release is available.',
     '정식·시험판 채널에 새 버전이 없습니다.': 'No newer stable or prerelease version is available.',
     '업데이트 확인 파일을 읽을 수 없습니다.': 'Could not read local update files.',
+})
+
+EN.update({
+    'Gemini는 Antigravity의 Gemini 한도를 표시합니다.': 'Gemini shows the Gemini limits from Antigravity.',
+    'UsageDesk {p0} · Claude / Codex / Antigravity 사용량': 'UsageDesk {p0} · Claude / Codex / Antigravity usage',
+    'UsageDesk · Claude / Codex / Antigravity · 클릭하여 사용량 확인': 'UsageDesk · Claude / Codex / Antigravity · Click to view usage',
+    'Codex CLI를 찾지 못했습니다. codex.exe 또는 codex.cmd 경로를 선택하세요.': 'Codex CLI was not found. Choose the path to codex.exe or codex.cmd.',
+    'Codex CLI 조회에 실패했습니다. CLI를 최신 버전으로 업데이트하고 ChatGPT 계정으로 로그인했는지 확인하세요.': 'The Codex CLI query failed. Update the CLI and check that it is signed in with a ChatGPT account.',
+    'Claude Code의 상태 줄 설정이 바뀌어 사용률을 받지 못합니다. 다시 연결하세요.': 'The Claude Code status line setting changed, so usage no longer arrives. Connect again.',
+    'Claude Code 설정 파일을 읽을 수 없습니다. settings.json 형식을 확인하세요. 파일은 바꾸지 않았습니다.': 'Cannot read the Claude Code settings. Check the format of settings.json. The file was not changed.',
+    'Claude Code 설정이나 상태 줄 스크립트를 저장하지 못했습니다. 파일 권한을 확인하세요.': 'Cannot save the Claude Code settings or the status line script. Check the file permissions.',
+    '원래 상태 줄 기록(previous.json)을 읽을 수 없습니다. Claude Code settings.json의 statusLine 항목을 직접 고치거나 지운 뒤 다시 시도하세요.': 'Cannot read the saved original status line (previous.json). Edit or remove statusLine in the Claude Code settings.json yourself, then try again.',
+    '공식 CLI에 로그인되어 있지 않습니다. CLI에서 로그인한 뒤 다시 연결하세요.': 'The official CLI is not signed in. Sign in with the CLI, then connect again.',
+    'Grok 열기': 'Open Grok',
+    'Cursor 사용량 열기': 'Open Cursor usage',
+    'Codex 계정 연결': 'Connect Codex',
+    '공식 Codex CLI의 app-server에서 5시간·주간 한도와 크레딧을 조회합니다.': 'Reads the 5-hour and weekly limits and credits from the app-server of the official Codex CLI.',
+    '로그인과 인증 갱신은 공식 CLI가 담당합니다. UsageDesk는 ChatGPT 비밀번호나 토큰을 읽거나 저장하지 않고 CLI 경로와 연결 여부만 암호화해 저장합니다.': 'The official CLI handles sign-in and renewal. UsageDesk does not read or store your ChatGPT password or tokens. It stores only the CLI path and link status, encrypted.',
+    'Codex CLI 실행 파일 · codex.exe 또는 codex.cmd': 'Codex CLI executable · codex.exe or codex.cmd',
+    'Codex CLI 선택': 'Choose Codex CLI',
+    'Codex CLI 로그인 열기': 'Open Codex CLI sign-in',
+    '이미 Codex CLI에 로그인했다면 현재 CLI 계정을 연결하세요.': 'If Codex CLI is already signed in, connect the current CLI account.',
+    'Claude 사용량 연결': 'Connect Claude usage',
+    'Claude Code 상태 줄 공식 문서 열기': 'Open the official Claude Code status line guide',
+    '상태 줄 연결': 'Connect status line',
+    'Claude · Codex · Antigravity 사용량\n각 서비스의 계정 한도를 별도로 표시합니다. Antigravity의 공유 모델 그룹은 한 번만 표시합니다.': 'Claude · Codex · Antigravity usage\nEach service shows its own account limits. Shared Antigravity model groups appear once.',
+    'Claude · Claude Code 상태 줄': 'Claude · Claude Code status line',
+    'Codex · CLI 계정': 'Codex · CLI account',
+    'Grok · Cursor는 공식 페이지에서 확인': 'Check Grok and Cursor on their official pages',
+    '저장된 로그인을 삭제했습니다': 'Saved sign-ins were deleted',
+    '확인했습니다': 'Got it',
+    'Claude Code가 상태 줄에 넘겨주는 5시간·7일 사용률을 받습니다. Pro·Max·Ultra 요금제에서 Claude Code를 사용하는 동안에만 갱신됩니다.': 'Receives the 5-hour and 7-day usage that Claude Code passes to its status line. It updates only while you use Claude Code on a Pro, Max or Ultra plan.',
+    'Claude에 로그인하거나 인증 정보를 읽지 않습니다. 사용률과 초기화 시각만 저장합니다.': 'It does not sign in to Claude or read credentials. Only usage and reset times are stored.',
+    '연결하면 이 파일의 statusLine 항목을 바꿉니다:\n{p0}': 'Connecting changes the statusLine entry in this file:\n{p0}',
+    '지금 쓰는 상태 줄이 있으면 이어서 실행하고, 연결을 해제하면 원래 설정으로 되돌립니다. UsageDesk를 삭제하기 전에 연결을 해제하세요.': 'If you already use a status line, it keeps running. Disconnecting restores the original setting. Disconnect before you remove UsageDesk.',
+    '로그인은 각 서비스의 공식 프로그램이 관리합니다. UsageDesk는 비밀번호·토큰·쿠키를 읽거나 저장하지 않고 연결 설정만 저장합니다.': 'The official program of each service manages sign-in. UsageDesk does not read or store passwords, tokens or cookies, only link settings.',
+    '외부 앱이 사용량을 읽는 공식 방법을 찾지 못해 자동으로 조회하지 않습니다. Grok은 열린 페이지의 Settings → Usage에서 확인하세요.': 'We found no official way for other apps to read this usage, so it is not queried automatically. For Grok, open Settings → Usage on the page.',
+    '이전 버전이 저장한 연결 정보({p0})를 이 PC에서 지웠습니다. 이제 공식 프로그램이 제공하는 값만 읽습니다.\nClaude와 Codex는 아래에서 다시 연결하세요. 서비스 쪽에 남은 로그인 세션은 각 계정 설정에서 확인하세요.': 'Connection data saved by an earlier version ({p0}) was deleted from this PC. UsageDesk now reads only values that official programs provide.\nConnect Claude and Codex again below. Check your account settings for sign-in sessions that remain on the service side.',
+    '연결됨 · Claude Code에서 다음 응답을 받으면 사용률이 표시됩니다.': 'Connected · Usage appears after the next reply in Claude Code.',
+    '연결 / 다시 연결': 'Connect / reconnect',
+    '마지막 Claude Code 응답': 'Last Claude Code reply',
+    'Claude · Codex · Antigravity 사용 한도와 자주 여는 프로그램을\nWindows 바 하나에서 확인하고 관리합니다.\n\n다음 단계에서 필요한 서비스만 연결하거나 건너뛸 수 있습니다.': 'See Claude · Codex · Antigravity limits and the programs you open often\nin a single Windows bar.\n\nIn the next step, connect only the services you need, or skip it.',
+    '각 서비스의 공식 프로그램을 통해 연결합니다. 나중에 사용량 탭에서도 언제든 추가·변경할 수 있습니다.': 'Connects through the official program of each service. You can add or change connections later in the Usage tab.',
 })

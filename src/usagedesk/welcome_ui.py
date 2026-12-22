@@ -49,7 +49,7 @@ class WelcomeDialog(QDialog):
 
         subtitle = QLabel(
             tr(
-                "Claude · Codex · Grok · Grok Bot · Antigravity 사용 한도와 자주 여는 프로그램을\n"
+                "Claude · Codex · Antigravity 사용 한도와 자주 여는 프로그램을\n"
                 "Windows 바 하나에서 확인하고 관리합니다.\n\n"
                 "다음 단계에서 필요한 서비스만 연결하거나 건너뛸 수 있습니다."
             )
@@ -70,13 +70,13 @@ class WelcomeDialog(QDialog):
         header.setFont(hfont)
         p1.addWidget(header)
         desc = QLabel(
-            tr("브라우저 또는 로컬 CLI로 안전하게 연결합니다. 나중에 사용량 탭에서도 언제든 추가·변경할 수 있습니다.")
+            tr("각 서비스의 공식 프로그램을 통해 연결합니다. 나중에 사용량 탭에서도 언제든 추가·변경할 수 있습니다.")
         )
         desc.setWordWrap(True)
         p1.addWidget(desc)
 
         self.status_labels: dict[str, QLabel] = {}
-        for key in ("claude", "codex", "grok", "grokbot", "antigravity"):
+        for key in ("claude", "codex", "antigravity"):
             row = QHBoxLayout()
             name_lbl = QLabel(PROVIDER_NAMES[key])
             name_lbl.setMinimumWidth(110)

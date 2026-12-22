@@ -212,8 +212,6 @@ class LanguagePage(QWidget):
             ("codex_5h", "Codex 5h", 0, 100, 30),
             ("codex_7d", "Codex 7d", 0, 100, 52),
             ("codex_credits", "Codex Credits", 0, 5000, 2500),
-            ("grok_7d", "Grok 7d", 0, 100, 44),
-            ("grokbot_7d", "Grok Bot 7d", 0, 100, 38),
             ("antigravity_5h", "Antigravity 5h", 0, 100, 25),
             ("antigravity_7d", "Antigravity 7d", 0, 100, 60),
         ]
@@ -256,8 +254,6 @@ class LanguagePage(QWidget):
             codex_5h=float(self._debug_sliders["codex_5h"].value()),
             codex_7d=float(self._debug_sliders["codex_7d"].value()),
             codex_credits=float(self._debug_sliders["codex_credits"].value()),
-            grok_7d=float(self._debug_sliders["grok_7d"].value()),
-            grokbot_7d=float(self._debug_sliders["grokbot_7d"].value()),
             antigravity_5h=float(self._debug_sliders["antigravity_5h"].value()),
             antigravity_7d=float(self._debug_sliders["antigravity_7d"].value()),
             simulate_update=self.debug_update_check.isChecked(),

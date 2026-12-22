@@ -73,7 +73,16 @@ class DisplayStore:
         focus = self.settings.value('focus_key', '')
         if not isinstance(focus, str) or len(focus) > 200:
             focus = ''
-        order = selection('orbit_order')
+        # Grok stopped being a display service in beta.12; forget what older settings say about it.
+        order = tuple(k for k in selection('orbit_order') if k in SERVICES)
+        if focus.split(':')[0] not in SERVICES:
+            focus = ''
+        chosen = selection('selected')
+        selected = tuple(k for k in chosen if not k.startswith(('grok/', 'grokbot/')))
+        def services(key, default):
+            values = saved(key, default)
+            kept = tuple(k for k in values if k in SERVICES or k == 'auto')
+            return kept if kept or not values else default
         def saved(key, default):
             return selection(key) if self.settings.contains(key) else default
         def modes(key):
@@ -101,8 +110,8 @@ class DisplayStore:
             choice("appearance", ("system", "light", "dark"), "system"),
             icons,
             percentages or not icons,
-            choice("mode", ("smart", "custom"), "smart"),
-            selection("selected"),
+            choice("mode", ("smart", "custom"), "smart") if selected or not chosen else "smart",
+            selected,
             selection("programs"),
             choice("length", ("auto", "wide", "full"), "auto"),
             choice("placement", ("floating", "top", "bottom"), "floating"),
@@ -127,8 +136,8 @@ class DisplayStore:
                    'capsule' if self.settings.value('resume_surface') == 'mini' else 'classic'),
             focus,
             order if sorted(order) == sorted(SERVICES) else tuple(SERVICES),
-            saved('orbit_services', tuple(SERVICES)),
-            saved('taskbar_services', ('auto',)),
+            services('orbit_services', tuple(SERVICES)),
+            services('taskbar_services', ('auto',)),
             boolean('taskbar_enabled', 'false'),
             boolean('resume_taskbar', 'false'),
             boolean('orbit_hover'),

@@ -63,8 +63,8 @@ def test_quota_domain_has_no_runtime_adapters():
 
 def test_core_dependencies_are_inward_only():
     root = ROOT / 'src' / 'usagedesk'
-    core = {'accounts', 'domain', 'quota_rules', 'taskbar_layout', 'messages', 'i18n_catalog',
-            'ports', 'usage_service', 'account_repository'}
+    core = {'domain', 'quota_rules', 'taskbar_layout', 'messages', 'i18n_catalog',
+            'ports', 'usage_service'}
     for package in ('rules', 'application'):
         core.update(package + '.' + path.stem for path in (root / package).glob('*.py'))
     for name in core:
@@ -74,7 +74,7 @@ def test_core_dependencies_are_inward_only():
                 target = '.'.join([*name.split('.')[:-node.level], node.module or ''])
                 assert target in core, (name, target)
                 if name.startswith('rules.'):
-                    assert target not in {'ports', 'usage_service', 'account_repository'}
+                    assert target not in {'ports', 'usage_service'}
                     assert not target.startswith('application.')
             elif isinstance(node, ast.ImportFrom):
                 assert node.module.split('.')[0] in sys.stdlib_module_names, (name, node.module)

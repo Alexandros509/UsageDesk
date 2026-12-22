@@ -3,11 +3,11 @@ from __future__ import annotations
 import subprocess
 import time
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from PySide6.QtCore import (
     QObject,
     QRunnable,
-    QSignalBlocker,
     Qt,
     QThreadPool,
     QTimer,
@@ -18,30 +18,25 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
     QGroupBox,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QScrollArea,
-    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from .antigravity import INSTALL_URL, find_cli, validate_cli
+from . import antigravity, codex_cli
 from .applog import AppLog
+from .claude_statusline import GUIDE_URL
 from .formatting import PROVIDER_NAMES, format_clock_time
-from .grok import GROK_CLI
-from .grokbot import DASHBOARD_URL, session_cookie
 from .i18n import tr
-from .oauth import CONFIGS, MANUAL_REDIRECT, LoopbackLogin, ProviderError, Transaction
+from .ports import ProviderError
 from .preferences import (
     AppPreferences,
     CodexAnnouncementService,
@@ -49,7 +44,7 @@ from .preferences import (
     DebugSimulationConfig,
     build_debug_snapshots,
 )
-from .usage_adapters import create_usage_service
+from .usage_adapters import create_usage_service, dismiss_notice
 from .usage_rows import UsageRows, label
 
 MESSAGES = {
@@ -57,35 +52,28 @@ MESSAGES = {
     "AGY_COMMAND_FAILED": tr(
         "Antigravity CLI 조회에 실패했습니다. CLI에서 로그인과 /usage 동작을 확인하세요."
     ),
-    "INVALID_SESSION": tr("웹 세션 형식이 올바르지 않습니다. 세션 쿠키 값 하나만 입력하세요."),
-    "LOCAL_AUTH_MISSING": tr(
-        "로컬 Cursor 로그인을 찾지 못했습니다. 같은 계정으로 Cursor에 로그인하거나 웹 세션으로 연결하세요."
+    "CODEX_NOT_FOUND": tr("Codex CLI를 찾지 못했습니다. codex.exe 또는 codex.cmd 경로를 선택하세요."),
+    "CODEX_COMMAND_FAILED": tr(
+        "Codex CLI 조회에 실패했습니다. CLI를 최신 버전으로 업데이트하고 ChatGPT 계정으로 로그인했는지 확인하세요."
     ),
-    "AUTH_BUSY": tr("Grok CLI가 인증을 갱신 중입니다. 잠시 후 자동 재시도합니다."),
-    "AUTH_REQUIRED": tr("인증이 만료되었습니다. 다시 로그인하세요."),
-    "AUTH_DENIED": tr("로그인 승인이 취소되었습니다."),
-    "AUTH_EXPIRED": tr("로그인 시간이 만료되었습니다. 다시 시작하세요."),
-    "INVALID_CALLBACK": tr(
-        "콜백 주소·state가 일치하지 않습니다. 이번 로그인에서 받은 값을 붙여 넣으세요."
+    "CLAUDE_LINK_REPLACED": tr(
+        "Claude Code의 상태 줄 설정이 바뀌어 사용률을 받지 못합니다. 다시 연결하세요."
     ),
-    "PORT_BUSY": tr("로그인 포트를 사용 중입니다. 다른 로그인 창을 닫고 다시 시도하세요."),
+    "CLAUDE_SETTINGS_INVALID": tr(
+        "Claude Code 설정 파일을 읽을 수 없습니다. settings.json 형식을 확인하세요. 파일은 바꾸지 않았습니다."
+    ),
+    "CLAUDE_SETTINGS_WRITE": tr(
+        "Claude Code 설정이나 상태 줄 스크립트를 저장하지 못했습니다. 파일 권한을 확인하세요."
+    ),
+    "CLAUDE_BACKUP_INVALID": tr(
+        "원래 상태 줄 기록(previous.json)을 읽을 수 없습니다. Claude Code settings.json의 statusLine 항목을 직접 고치거나 지운 뒤 다시 시도하세요."
+    ),
+    "AUTH_REQUIRED": tr("공식 CLI에 로그인되어 있지 않습니다. CLI에서 로그인한 뒤 다시 연결하세요."),
     "RATE_LIMITED": tr("요청 제한 · 서버 대기 시간 후 재시도합니다."),
-    "CLOUDFLARE_BLOCKED": tr(
-        "Cloudflare 보안 검사에 차단되었습니다. 브라우저에서 서비스 페이지를 열어 확인한 뒤 잠시 후 다시 시도하세요."
-    ),
-    "USAGE_DASHBOARD_UNAVAILABLE": tr(
-        "계정 요금제에서 사용량 대시보드를 제공하지 않습니다. 무료 요금제이거나 Team/Enterprise 관리자 설정을 확인하세요."
-    ),
-    "OFFLINE": tr("네트워크 연결을 확인하세요."),
     "TIMEOUT": tr("응답 시간이 초과되었습니다."),
-    "SERVER_ERROR": tr("서비스 오류 · 잠시 후 재시도합니다."),
-    "BLOCKED": tr("서비스에서 요청을 차단했습니다. 브라우저에서 계정을 확인한 후 다시 연결하세요."),
     "PARSE_ERROR": tr("응답 형식이 예상과 다릅니다. 마지막 성공 데이터를 유지합니다."),
     "UNSUPPORTED": tr("계정에서 표시할 사용량 데이터를 제공하지 않았습니다."),
-    "USAGE_UNAVAILABLE": tr(
-        "Grok 응답에 현재 사용량 값이 없습니다. 이전 값은 마지막 성공 조회 기준입니다. 새로고침으로 다시 확인할 수 있습니다."
-    ),
-    "REQUEST_REJECTED": tr("서비스가 요청을 거절했습니다. 인증 방식·계정 권한 확인이 필요합니다."),
+    "USAGE_UNAVAILABLE": tr("인증 연결됨 · 서비스가 현재 사용률을 제공하지 않습니다."),
     "STORAGE_ERROR": tr(
         "자격 증명 암호화·읽기·삭제에 실패했습니다. 다시 연결하세요. 삭제 실패 시 저장 파일이 남을 수 있습니다."
     ),
@@ -94,116 +82,21 @@ MESSAGES = {
 
 AUTH_ACTION_ERRORS = frozenset({
     "AUTH_REQUIRED",
-    "BLOCKED",
-    "USAGE_DASHBOARD_UNAVAILABLE",
-    "LOCAL_AUTH_MISSING",
-    "INVALID_SESSION",
     "AGY_NOT_FOUND",
-    "REQUEST_REJECTED",
+    "CODEX_NOT_FOUND",
+    "CODEX_COMMAND_FAILED",
+    "CLAUDE_LINK_REPLACED",
+    "CLAUDE_SETTINGS_INVALID",
+    "CLAUDE_SETTINGS_WRITE",
+    "CLAUDE_BACKUP_INVALID",
     "STORAGE_ERROR",
 })
 MIN_REFRESH_FEEDBACK_SECONDS = 0.8
-
-
-class LoginDialog(QDialog):
-    def __init__(self, key, parent=None):
-        super().__init__(parent)
-        self.config = CONFIGS[key]
-        self.transaction = None
-        self.listener = None
-        self.code = None
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowStaysOnTopHint)
-        self.setWindowTitle(tr("{p0} 로그인", p0=self.config.label))
-        self.resize(610, 290)
-        layout = QVBoxLayout(self)
-        layout.addWidget(
-            label(
-                tr(
-                    "기본 브라우저에서 직접 로그인합니다. 비밀번호는 앱에 입력하지 않습니다.\n"
-                    "원본 공개 클라이언트를 참고한 실험적 연동입니다. 승인 화면의 앱과 권한을 확인하세요."
-                )
-            )
-        )
-        self.status = label(tr("브라우저 로그인을 시작하세요. 로그인은 5분 후 만료됩니다."))
-        layout.addWidget(self.status)
-        self.start_button = QPushButton(tr("브라우저 로그인 시작"))
-        self.start_button.clicked.connect(lambda: self.start(False))
-        layout.addWidget(self.start_button)
-        if key == "claude":
-            manual = QPushButton(tr("Claude 대체 로그인 · 인증 코드 붙여 넣기"))
-            manual.clicked.connect(lambda: self.start(True))
-            layout.addWidget(manual)
-        self.callback = QLineEdit()
-        self.callback.setEchoMode(QLineEdit.Password)
-        self.callback.setPlaceholderText(
-            tr("자동 연결 실패 시 전체 콜백 URL · 대체 로그인에서는 code#state")
-        )
-        self.callback.setMaxLength(8192)
-        layout.addWidget(self.callback)
-        submit = QPushButton(tr("붙여 넣은 값 확인"))
-        submit.clicked.connect(self.submit_callback)
-        layout.addWidget(submit)
-        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Cancel).setText(tr("취소"))
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.check_callback)
-        self.timer.start(200)
-        self.finished.connect(self.cleanup)
-
-    def start(self, manual=False):
-        if self.listener:
-            self.listener.close()
-            self.listener = None
-        if self.transaction:
-            self.transaction.consumed = True
-        self.callback.clear()
-        try:
-            if manual:
-                self.transaction = Transaction(self.config, MANUAL_REDIRECT)
-            else:
-                self.listener = LoopbackLogin(self.config)
-                self.transaction = self.listener.transaction
-            if not QDesktopServices.openUrl(QUrl(self.transaction.authorize_url())):
-                raise ProviderError("INTERNAL_ERROR")
-            self.status.setText(
-                tr("브라우저에서 승인한 후 돌아오세요. 자동 연결을 기다리는 중입니다.")
-                if not manual
-                else tr("브라우저에 표시된 code#state 또는 전체 콜백 URL을 아래에 붙여 넣으세요.")
-            )
-        except ProviderError as exc:
-            self.status.setText(MESSAGES[exc.code])
-
-    def submit_callback(self):
-        if not self.transaction:
-            return
-        raw = self.callback.text().strip()
-        self.callback.clear()
-        try:
-            self.code = self.transaction.accept(raw)
-            self.accept()
-        except ProviderError as exc:
-            self.status.setText(MESSAGES[exc.code])
-
-    def check_callback(self):
-        if self.listener and self.listener.code:
-            self.code = self.listener.code
-            self.accept()
-        elif self.listener and self.listener.error:
-            self.status.setText(MESSAGES.get(self.listener.error, tr("로그인 실패")))
-        elif self.transaction and self.transaction.expired:
-            self.status.setText(MESSAGES["AUTH_EXPIRED"])
-            if self.listener:
-                self.listener.close()
-
-    def cleanup(self, *_):
-        self.timer.stop()
-        self.callback.clear()
-        if self.listener:
-            self.listener.close()
-        elif self.transaction:
-            self.transaction.consumed = True
+# Grok: docs.grok.com/grok/faq names Settings → Usage but gives no direct link.
+OFFICIAL_PAGES = (
+    (tr("Grok 열기"), "https://grok.com/"),
+    (tr("Cursor 사용량 열기"), "https://cursor.com/dashboard?tab=usage"),
+)
 
 
 class Signals(QObject):
@@ -223,91 +116,71 @@ class Task(QRunnable):
             result, error = None, exc
         except Exception:
             result, error = None, ProviderError("INTERNAL_ERROR")
-        self.operation = None  # Drop closures holding authentication codes/verifiers.
+        self.operation = None
         self.signals.done.emit((self, result, error))
 
 
-class GrokLoginDialog(QDialog):
-    def __init__(self, parent=None):
+CLI_LINKS = {
+    "antigravity": SimpleNamespace(
+        module=antigravity,
+        login=(),
+        missing="AGY_NOT_FOUND",
+        failed="AGY_COMMAND_FAILED",
+        filter="Antigravity CLI (*.exe)",
+        title=tr("Antigravity 계정 연결"),
+        intro=tr(
+            "공식 Antigravity CLI의 /usage 결과로 Gemini·Argon·Neon·Claude/GPT 한도를 조회합니다. 공유 한도는 중복 표시하지 않습니다."
+        ),
+        privacy=tr(
+            "로그인과 인증 갱신은 공식 CLI가 담당합니다. UsageDesk는 Google 비밀번호·쿠키·OAuth 토큰을 읽거나 저장하지 않고 CLI 경로와 연결 여부만 암호화해 저장합니다."
+        ),
+        placeholder=tr("Antigravity CLI 실행 파일 · agy.exe"),
+        choose=tr("agy.exe 선택"),
+        open_login=tr("Antigravity CLI 로그인 열기"),
+        ready=tr("이미 Antigravity에 로그인했다면 현재 CLI 계정을 연결하세요. /usage 조회 결과만 읽습니다."),
+    ),
+    "codex": SimpleNamespace(
+        module=codex_cli,
+        login=("login",),
+        missing="CODEX_NOT_FOUND",
+        failed="CODEX_COMMAND_FAILED",
+        filter="Codex CLI (*.exe *.cmd)",
+        title=tr("Codex 계정 연결"),
+        intro=tr("공식 Codex CLI의 app-server에서 5시간·주간 한도와 크레딧을 조회합니다."),
+        privacy=tr(
+            "로그인과 인증 갱신은 공식 CLI가 담당합니다. UsageDesk는 ChatGPT 비밀번호나 토큰을 읽거나 저장하지 않고 CLI 경로와 연결 여부만 암호화해 저장합니다."
+        ),
+        placeholder=tr("Codex CLI 실행 파일 · codex.exe 또는 codex.cmd"),
+        choose=tr("Codex CLI 선택"),
+        open_login=tr("Codex CLI 로그인 열기"),
+        ready=tr("이미 Codex CLI에 로그인했다면 현재 CLI 계정을 연결하세요."),
+    ),
+}
+
+
+class CliLoginDialog(QDialog):
+    def __init__(self, key, parent=None, path=None):
         super().__init__(parent)
+        self.cli = CLI_LINKS[key]
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowStaysOnTopHint)
-        self.setWindowTitle(tr("Grok CLI 계정 연결"))
-        self.resize(580, 240)
-        layout = QVBoxLayout(self)
-        layout.addWidget(
-            label(
-                tr(
-                    "설치된 Grok CLI의 현재 개인 계정으로 실제 사용 한도를 조회합니다.\n"
-                    "인증 토큰은 공식 Grok 인증·한도 조회 서비스에 전송합니다.\n"
-                    "자동 갱신 시 CLI 인증 파일을 안전하게 갱신하며, 연결 해제는 CLI 로그인을 유지합니다."
-                )
-            )
-        )
-        layout.addWidget(label(str(GROK_CLI)))
-        self.status = label(tr("이미 로그인했다면 ‘현재 CLI 계정 연결’을 누르세요."))
-        layout.addWidget(self.status)
-        self.start_button = QPushButton(tr("Grok CLI 로그인 열기"))
-        self.start_button.clicked.connect(self.start_login)
-        layout.addWidget(self.start_button)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText(tr("현재 CLI 계정 연결"))
-        buttons.button(QDialogButtonBox.Cancel).setText(tr("취소"))
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-        self.process = None
-
-    def start_login(self):
-        if self.process is not None and self.process.poll() is None:
-            self.status.setText(tr("열린 CLI 창에서 로그인을 완료한 뒤 연결하세요."))
-            return
-        try:
-            self.process = subprocess.Popen(
-                [str(GROK_CLI), "login", "--oauth"],
-                cwd=str(GROK_CLI.parent),
-                creationflags=subprocess.CREATE_NEW_CONSOLE,
-            )
-            self.status.setText(tr("CLI 창에서 로그인 완료 후 ‘현재 CLI 계정 연결’을 누르세요."))
-        except OSError:
-            self.status.setText(tr("Grok CLI를 실행할 수 없습니다. 위 설치 경로를 확인하세요."))
-
-
-class AntigravityLoginDialog(QDialog):
-    def __init__(self, parent=None, path=None):
-        super().__init__(parent)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowStaysOnTopHint)
-        self.setWindowTitle(tr("Antigravity 계정 연결"))
+        self.setWindowTitle(self.cli.title)
         self.resize(660, 350)
         layout = QVBoxLayout(self)
-        layout.addWidget(
-            label(
-                tr(
-                    "공식 Antigravity CLI의 /usage 결과로 Gemini·Argon·Neon·Claude/GPT 한도를 조회합니다. 공유 한도는 중복 표시하지 않습니다."
-                )
-            )
-        )
-        layout.addWidget(
-            label(
-                tr(
-                    "로그인과 인증 갱신은 공식 CLI가 담당합니다. UsageDesk는 Google 비밀번호·쿠키·OAuth 토큰을 읽거나 저장하지 않고 CLI 경로와 연결 여부만 암호화해 저장합니다."
-                )
-            )
-        )
-        self.path = QLineEdit(str(path or find_cli() or ""))
-        self.path.setPlaceholderText(tr("Antigravity CLI 실행 파일 · agy.exe"))
+        layout.addWidget(label(self.cli.intro))
+        layout.addWidget(label(self.cli.privacy))
+        self.path = QLineEdit(str(path or self.cli.module.find_cli() or ""))
+        self.path.setPlaceholderText(self.cli.placeholder)
         layout.addWidget(self.path)
-        choose = QPushButton(tr("agy.exe 선택"))
+        choose = QPushButton(self.cli.choose)
         choose.clicked.connect(self.choose_cli)
         layout.addWidget(choose)
         install = QPushButton(tr("공식 CLI 설치 안내 열기"))
         install.clicked.connect(self.open_install)
         layout.addWidget(install)
-        login = QPushButton(tr("Antigravity CLI 로그인 열기"))
+        login = QPushButton(self.cli.open_login)
         login.clicked.connect(self.start_login)
         layout.addWidget(login)
-        self.status = label(
-            tr("이미 Antigravity에 로그인했다면 현재 CLI 계정을 연결하세요. /usage 조회 결과만 읽습니다.")
-        )
+        self.status = label(self.cli.ready)
         layout.addWidget(self.status)
         self.cli_path = None
         self.process = None
@@ -320,13 +193,13 @@ class AntigravityLoginDialog(QDialog):
 
     def choose_cli(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, tr("Antigravity CLI 선택"), self.path.text(), "Antigravity CLI (*.exe)"
+            self, self.cli.choose, self.path.text(), self.cli.filter
         )
         if path:
             self.path.setText(path)
 
     def open_install(self):
-        if not QDesktopServices.openUrl(QUrl(INSTALL_URL)):
+        if not QDesktopServices.openUrl(QUrl(self.cli.module.INSTALL_URL)):
             self.status.setText(tr("브라우저를 열 수 없습니다. 기본 브라우저 설정을 확인하세요."))
 
     def start_login(self):
@@ -334,105 +207,66 @@ class AntigravityLoginDialog(QDialog):
             self.status.setText(tr("열린 CLI 창에서 로그인을 완료한 뒤 연결하세요."))
             return
         try:
-            path = validate_cli(self.path.text())
+            path = self.cli.module.validate_cli(self.path.text())
             self.process = subprocess.Popen(
-                [str(path)], cwd=str(path.parent), creationflags=subprocess.CREATE_NEW_CONSOLE
+                [str(path), *self.cli.login], cwd=str(path.parent),
+                creationflags=subprocess.CREATE_NEW_CONSOLE
             )
             self.status.setText(tr("CLI 창에서 로그인 완료 후 ‘현재 CLI 계정 연결’을 누르세요."))
         except ProviderError as exc:
             self.status.setText(MESSAGES[exc.code])
         except OSError:
-            self.status.setText(MESSAGES["AGY_COMMAND_FAILED"])
+            self.status.setText(MESSAGES[self.cli.failed])
 
     def accept(self):
         try:
-            self.cli_path = validate_cli(self.path.text())
+            self.cli_path = self.cli.module.validate_cli(self.path.text())
         except ProviderError as exc:
             self.status.setText(MESSAGES[exc.code])
             return
         super().accept()
 
 
-class GrokBotLoginDialog(QDialog):
-    def __init__(self, parent=None):
+class ClaudeLinkDialog(QDialog):
+    def __init__(self, session, parent=None):
         super().__init__(parent)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowStaysOnTopHint)
-        self.source, self.cookie = None, ""
-        self.setWindowTitle(tr("Grok Bot 계정 연결"))
-        self.resize(660, 420)
+        self.setWindowTitle(tr("Claude 사용량 연결"))
+        self.resize(660, 330)
         layout = QVBoxLayout(self)
         layout.addWidget(
             label(
                 tr(
-                    "Grok Bot에서 사용하는 Cursor 계정의 주간 한도를 연결합니다. 기존 Grok CLI 연결과는 별도입니다."
+                    "Claude Code가 상태 줄에 넘겨주는 5시간·7일 사용률을 받습니다. Pro·Max·Ultra 요금제에서 Claude Code를 사용하는 동안에만 갱신됩니다."
                 )
             )
         )
-        self.tabs = QTabWidget()
-        local = QWidget()
-        local_layout = QVBoxLayout(local)
-        local_layout.addWidget(
+        layout.addWidget(
             label(
                 tr(
-                    "같은 계정으로 이 PC의 Cursor에 로그인한 경우 사용합니다. 연결 후 조회할 때 로그인 항목 하나만 읽습니다. 원본 로그인·대화·설정은 변경하지 않습니다."
+                    "Claude에 로그인하거나 인증 정보를 읽지 않습니다. 사용률과 초기화 시각만 저장합니다."
                 )
             )
         )
-        local_layout.addStretch()
-        self.tabs.addTab(local, tr("로컬 Cursor 로그인"))
-        web = QWidget()
-        web_layout = QVBoxLayout(web)
-        web_layout.addWidget(
+        layout.addWidget(
+            label(tr("연결하면 이 파일의 statusLine 항목을 바꿉니다:\n{p0}", p0=session.settings))
+        )
+        layout.addWidget(
             label(
                 tr(
-                    "1. 웹 사용량 페이지를 열어 Grok Bot과 같은 계정으로 로그인하세요.\n"
-                    "2. 브라우저 개발자 도구의 Application → Cookies → cursor.com에서 WorkosCursorSessionToken 값만 복사하세요.\n"
-                    "3. 아래에 붙여 넣고 연결하세요. 쿠키는 비밀번호처럼 비밀로 관리하고 채팅에 보내지 마세요."
+                    "지금 쓰는 상태 줄이 있으면 이어서 실행하고, 연결을 해제하면 원래 설정으로 되돌립니다. UsageDesk를 삭제하기 전에 연결을 해제하세요."
                 )
             )
         )
-        self.session_input = QLineEdit()
-        self.session_input.setEchoMode(QLineEdit.Password)
-        self.session_input.setMaxLength(16384)
-        self.session_input.setPlaceholderText(tr("세션 쿠키 값 · 입력은 숨겨집니다"))
-        web_layout.addWidget(self.session_input)
-        web_layout.addWidget(
-            label(
-                tr(
-                    "입력한 세션은 이 Windows 사용자만 복호화할 수 있게 저장합니다. 만료 시 웹에서 새 값을 연결해야 합니다."
-                )
-            )
-        )
-        web_layout.addStretch()
-        self.tabs.addTab(web, tr("웹 세션"))
-        layout.addWidget(self.tabs)
-        self.status = label()
-        layout.addWidget(self.status)
-        self.open_button = QPushButton(tr("웹 사용량 페이지 열기"))
-        self.open_button.clicked.connect(self.open_dashboard)
-        layout.addWidget(self.open_button)
+        guide = QPushButton(tr("Claude Code 상태 줄 공식 문서 열기"))
+        guide.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(GUIDE_URL)))
+        layout.addWidget(guide)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText(tr("선택한 방식으로 연결"))
+        buttons.button(QDialogButtonBox.Ok).setText(tr("상태 줄 연결"))
         buttons.button(QDialogButtonBox.Cancel).setText(tr("취소"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        self.finished.connect(lambda *_: self.session_input.clear())
-
-    def open_dashboard(self):
-        if not QDesktopServices.openUrl(QUrl(DASHBOARD_URL)):
-            self.status.setText(tr("브라우저를 열 수 없습니다. 기본 브라우저 설정을 확인하세요."))
-
-    def accept(self):
-        source = "cursor" if self.tabs.currentIndex() == 0 else "session"
-        try:
-            cookie = session_cookie(self.session_input.text()) if source == "session" else ""
-        except ProviderError as exc:
-            self.status.setText(MESSAGES[exc.code])
-            return
-        self.source, self.cookie = source, cookie
-        self.session_input.clear()
-        super().accept()
 
 
 class UsagePane(QWidget):
@@ -463,7 +297,6 @@ class UsagePane(QWidget):
         self._refresh_feedback_until = 0.0
         self.closed = False
         self.cards = {}
-        self.account_bars = {}
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(3)
 
@@ -472,7 +305,7 @@ class UsagePane(QWidget):
         layout.setSpacing(12)
         intro = label(
             tr(
-                "Claude · Codex · Grok · Grok Bot · Antigravity 사용량 — 실험적 연동\n"
+                "Claude · Codex · Antigravity 사용량\n"
                 "각 서비스의 계정 한도를 별도로 표시합니다. Antigravity의 공유 모델 그룹은 한 번만 표시합니다."
             )
         )
@@ -510,43 +343,23 @@ class UsagePane(QWidget):
         cards_layout = QVBoxLayout(content)
         cards_layout.setContentsMargins(0, 2, 8, 8)
         cards_layout.setSpacing(14)
+        self.notice = self._removed_logins_notice()
+        if self.notice is not None:
+            cards_layout.addWidget(self.notice)
         from .account_overview import AccountOverview
         self.overview = AccountOverview(self)
         cards_layout.addWidget(self.overview)
         self.details = QHBoxLayout()
         self.details.addWidget(self.overview.graph, 4)
         cards_layout.addLayout(self.details)
-        names = {key: config.label for key, config in CONFIGS.items()}
-        names["grok"] = tr("Grok · CLI 계정")
-        names["grokbot"] = tr("Grok Bot · 웹 계정")
-        names["antigravity"] = tr("Antigravity · Google 계정")
+        names = {
+            "claude": tr("Claude · Claude Code 상태 줄"),
+            "codex": tr("Codex · CLI 계정"),
+            "antigravity": tr("Antigravity · Google 계정"),
+        }
         for key, name in names.items():
             card = QGroupBox(name)
             card_layout = QVBoxLayout(card)
-
-            # Multi-account bar for Claude & Codex (hidden when 0 accounts).
-            if key in CONFIGS:
-                acc_holder = QWidget()
-                acc_row = QHBoxLayout(acc_holder)
-                acc_row.setContentsMargins(0, 0, 0, 0)
-                combo = QComboBox()
-                combo.activated.connect(
-                    lambda idx, k=key, c=combo: self.switch_account(k, c.itemData(idx))
-                )
-                add_btn = QPushButton(tr("계정 추가"))
-                add_btn.clicked.connect(lambda checked=False, k=key: self.add_account(k))
-                rename_btn = QPushButton(tr("별칭"))
-                rename_btn.clicked.connect(lambda checked=False, k=key: self.rename_active_account(k))
-                remove_btn = QPushButton(tr("계정 삭제"))
-                remove_btn.clicked.connect(lambda checked=False, k=key: self.remove_active_account(k))
-                acc_row.addWidget(QLabel(tr("계정")))
-                acc_row.addWidget(combo, 1)
-                acc_row.addWidget(add_btn)
-                acc_row.addWidget(rename_btn)
-                acc_row.addWidget(remove_btn)
-                acc_holder.setVisible(False)
-                card_layout.addWidget(acc_holder)
-                self.account_bars[key] = (acc_holder, combo, add_btn, rename_btn, remove_btn)
 
             status = label(tr("계정 미연결"))
             card_layout.addWidget(status)
@@ -558,7 +371,7 @@ class UsagePane(QWidget):
             buttons = []
             # QPushButton.clicked emits a bool; keep it separate from the captured provider key.
             for text, callback in (
-                (tr("로그인 / 다시 연결"), lambda checked=False, k=key: self.login(k)),
+                (tr("연결 / 다시 연결"), lambda checked=False, k=key: self.login(k)),
                 (tr("새로고침"), lambda checked=False, k=key: self.refresh(k, True)),
                 (tr("연결 해제"), lambda checked=False, k=key: self.disconnect(k)),
             ):
@@ -575,14 +388,14 @@ class UsagePane(QWidget):
             self.cards[key] = (status, data_layout, buttons)
             self.overview.cards[key] = card
             self.details.addWidget(card, 6)
+        cards_layout.addWidget(self._official_pages())
         cards_layout.addStretch()
         scroll.setWidget(content)
         layout.addWidget(scroll)
         layout.addWidget(
             label(
                 tr(
-                    "Claude·Codex·Grok Bot 웹 세션은 Windows 사용자 범위로 암호화됩니다. "
-                    "Grok 인증은 CLI와 공유합니다. Antigravity 인증은 공식 CLI가 관리하며, UsageDesk는 연결 설정만 저장합니다."
+                    "로그인은 각 서비스의 공식 프로그램이 관리합니다. UsageDesk는 비밀번호·토큰·쿠키를 읽거나 저장하지 않고 연결 설정만 저장합니다."
                 )
             )
         )
@@ -594,6 +407,54 @@ class UsagePane(QWidget):
                 self.restore(key)
         self._sync_quick_controls()
         self.render()
+
+    def _official_pages(self):
+        """Services without an official way to read usage only get a link."""
+        box = QGroupBox(tr("Grok · Cursor는 공식 페이지에서 확인"))
+        layout = QVBoxLayout(box)
+        layout.addWidget(
+            label(
+                tr(
+                    "외부 앱이 사용량을 읽는 공식 방법을 찾지 못해 자동으로 조회하지 않습니다. Grok은 열린 페이지의 Settings → Usage에서 확인하세요."
+                )
+            )
+        )
+        row = QHBoxLayout()
+        for text, url in OFFICIAL_PAGES:
+            button = QPushButton(text)
+            button.clicked.connect(lambda checked=False, u=url: QDesktopServices.openUrl(QUrl(u)))
+            row.addWidget(button)
+        row.addStretch()
+        layout.addLayout(row)
+        return box
+
+    def _removed_logins_notice(self):
+        removed = self.usage.removed_logins
+        if not removed:
+            return None
+        names = {"claude": "Claude", "codex": "Codex", "grok": "Grok", "grokbot": "Grok Bot"}
+        box = QGroupBox(tr("저장된 로그인을 삭제했습니다"))
+        layout = QVBoxLayout(box)
+        layout.addWidget(
+            label(
+                tr(
+                    "이전 버전이 저장한 연결 정보({p0})를 이 PC에서 지웠습니다. 이제 공식 프로그램이 제공하는 값만 읽습니다.\n"
+                    "Claude와 Codex는 아래에서 다시 연결하세요. 서비스 쪽에 남은 로그인 세션은 각 계정 설정에서 확인하세요.",
+                    p0=" · ".join(names[key] for key in removed if key in names),
+                )
+            )
+        )
+        button = QPushButton(tr("확인했습니다"))
+        button.clicked.connect(self._dismiss_notice)
+        layout.addWidget(button, 0, Qt.AlignLeft)
+        return box
+
+    def _dismiss_notice(self):
+        try:
+            dismiss_notice(self.directory)
+        except OSError:
+            AppLog.error("Auth", "Could not clear the sign-in removal notice")
+        self.notice.hide()
 
     def set_preferences(self, prefs: AppPreferences) -> None:
         previous_mode = self.prefs.refresh_mode
@@ -684,98 +545,20 @@ class UsagePane(QWidget):
     def restore(self, key):
         self.submit(key, "restore", self.usage.restore(key))
 
-    def login(self, key, *, add_mode: bool = False):
-        if key in self.tasks:
-            return
-        if not add_mode and self.usage.login_blocked(key, time.monotonic()):
-            return
-        if key == "antigravity":
-            session = self.sessions[key]
-            dialog = AntigravityLoginDialog(self, session.cli_path)
-            accepted = dialog.exec() == QDialog.Accepted
-            path = dialog.cli_path
-            dialog.deleteLater()
-            if accepted:
-                self.submit(key, "fetch", self.usage.connect(key, time.monotonic(), path))
-            return
-        if key in {"grok", "grokbot"}:
-            dialog = GrokLoginDialog(self) if key == "grok" else GrokBotLoginDialog(self)
-            accepted = dialog.exec() == QDialog.Accepted
-            source, cookie = (dialog.source, dialog.cookie) if key == "grokbot" else (None, "")
-            if key == "grokbot":
-                dialog.cookie = ""
-            dialog.deleteLater()
-            if accepted:
-                args = (source, cookie) if key == "grokbot" else ()
-                self.submit(key, "fetch", self.usage.connect(key, time.monotonic(), *args))
-            return
-
-        session = self.sessions[key]
-        epoch = session.epoch if add_mode else self.usage.prepare_login(key)
-
-        dialog = LoginDialog(key, self)
-        if dialog.exec() != QDialog.Accepted:
-            dialog.deleteLater()
-            if not add_mode:
-                self.restore(key)
-            return
-        transaction, code = dialog.transaction, dialog.code
-        dialog.transaction = dialog.code = None
-        dialog.deleteLater()
-        if not self.closed and epoch == session.epoch:
-            operation = self.usage.authorize(
-                key, epoch, transaction, code, time.monotonic(), adding=add_mode
-            )
-            self.submit(key, "fetch", operation)
-
-    def add_account(self, key: str) -> None:
-        if key in CONFIGS:
-            self.login(key, add_mode=True)
-
-    def switch_account(self, key: str, account_id: str | None) -> None:
-        if key not in CONFIGS or not account_id or key in self.tasks:
-            return
-        if not self.usage.switch_account(key, account_id):
-            return
-        self.refresh(key, True)
-        self.render()
-
-    def rename_active_account(self, key: str) -> None:
-        if key not in CONFIGS:
+    def login(self, key):
+        if key in self.tasks or self.usage.login_blocked(key, time.monotonic()):
             return
         session = self.sessions[key]
-        active = session.active_account()
-        if active is None:
-            return
-        alias, ok = QInputDialog.getText(
-            self,
-            tr("계정 별칭 설정"),
-            tr("표시할 별칭을 입력하세요 (비우면 기본 이름 사용):"),
-            text=active.alias,
+        dialog = (
+            ClaudeLinkDialog(session, self)
+            if key == "claude"
+            else CliLoginDialog(key, self, session.cli_path)
         )
-        if ok:
-            self.usage.accounts[key].rename_account(active.id, alias)
-            self.render()
-
-    def remove_active_account(self, key: str) -> None:
-        if key not in CONFIGS:
-            return
-        session = self.sessions[key]
-        active = session.active_account()
-        if active is None:
-            return
-        if (
-            QMessageBox.question(
-                self,
-                tr("계정 삭제"),
-                tr("선택한 계정({p0})을 연결 목록에서 삭제할까요?", p0=active.display_name),
-            )
-            != QMessageBox.Yes
-        ):
-            return
-        if self.usage.remove_account(key, active.id):
-            self.refresh(key, True)
-        self.render()
+        accepted = dialog.exec() == QDialog.Accepted
+        args = () if key == "claude" else (dialog.cli_path,)
+        dialog.deleteLater()
+        if accepted:
+            self.submit(key, "fetch", self.usage.connect(key, time.monotonic(), *args))
 
     def disconnect(self, key):
         self.usage.disconnect(key)
@@ -894,21 +677,6 @@ class UsagePane(QWidget):
             return owner.bar.options.quota_display
         return "used"
 
-    def _sync_account_bar(self, key):
-        holder, combo, _, rename, remove = self.account_bars[key]
-        items, active_id = self.usage.account_choices(key)
-        holder.setVisible(bool(items))
-        # Preserve an open account picker when only the refresh clock ticks.
-        with QSignalBlocker(combo):
-            if items != [(combo.itemText(i), combo.itemData(i)) for i in range(combo.count())]:
-                combo.clear()
-                for name, account_id in items:
-                    combo.addItem(name, account_id)
-            if active_id is not None:
-                combo.setCurrentIndex(max(0, combo.findData(active_id)))
-        rename.setEnabled(active_id is not None)
-        remove.setEnabled(active_id is not None)
-
     def render(self):
         now = datetime.now(UTC)
         now_mono = time.monotonic()
@@ -917,35 +685,30 @@ class UsagePane(QWidget):
         use_pace = self.prefs.graph_style == "pace"
 
         for key, (status, layout, buttons) in self.cards.items():
-            if key in self.account_bars:
-                self._sync_account_bar(key)
-
             policy = self.policies[key]
             snapshot = self.snapshots.get(key)
             error = self.errors.get(key)
             text = MESSAGES.get(
                 error, tr("계정 미연결") if self.sessions[key].tokens is None else tr("연결됨")
             )
-            if key == "grok" and error == "AUTH_REQUIRED":
-                text = tr(
-                    "Grok 인증을 자동 갱신할 수 없습니다. 로그인 / 다시 연결에서 CLI 로그인하세요. 로그인 후 자동 복구됩니다."
-                )
-            if key == "grokbot" and error == "AUTH_REQUIRED":
-                text = tr("Grok Bot 웹 인증이 만료되었습니다. 같은 계정으로 로그인한 뒤 다시 연결하세요.")
-            if key in {"grok", "grokbot", "antigravity"} and error == "USAGE_UNAVAILABLE":
+            if key == "claude" and error == "USAGE_UNAVAILABLE":
+                text = tr("연결됨 · Claude Code에서 다음 응답을 받으면 사용률이 표시됩니다.")
+            elif error == "USAGE_UNAVAILABLE":
                 text = tr("인증 연결됨 · 서비스가 현재 사용률을 제공하지 않습니다.")
             if key in self.tasks:
                 text = tr("인증·사용량 확인 중…")
             if policy.retry_at > now_mono:
                 text += tr(" · 재시도까지 {p0}초", p0=int(policy.retry_at - now_mono) + 1)
-            elif error == "USAGE_UNAVAILABLE" and policy.next_auto > now_mono:
+            elif error == "USAGE_UNAVAILABLE" and key != "claude" and policy.next_auto > now_mono:
                 minutes = max(1, int((policy.next_auto - now_mono + 59) // 60))
                 text += tr(" · 다음 자동 조회 약 {p0}분 후", p0=minutes)
             if snapshot:
                 age = (now - snapshot.fetched_at).total_seconds()
                 stale = bool(error) or age > max(360, self._effective_interval() * 2)
                 prefix = (
-                    tr("마지막 인증·기간 조회")
+                    tr("마지막 Claude Code 응답")
+                    if key == "claude" and not error
+                    else tr("마지막 인증·기간 조회")
                     if snapshot.limits and all(q.used_percent is None for q in snapshot.limits)
                     else tr("이전 데이터")
                     if stale

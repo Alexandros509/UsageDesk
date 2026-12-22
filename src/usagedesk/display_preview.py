@@ -22,7 +22,6 @@ from .domain import QuotaLimit
 from .formatting import reset_countdown
 from .i18n import tr
 from .orbit import Dial, Item, placement
-from .providers import Snapshot
 from .quota_paint import label_color, paint_pair, ui_font
 from .quota_view import (
     SERVICES,
@@ -32,6 +31,7 @@ from .quota_view import (
     service_pairs,
     snapshot_key,
 )
+from .rules.reading import Snapshot
 from .taskstrip import Shell, layout, paint_backplate, paint_usage, usage_width
 
 
@@ -76,21 +76,17 @@ def preview_data(pane):
     snapshots = dict(pane.snapshots)
     examples = []
     now = datetime.now(UTC).replace(second=0, microsecond=0)
-    for provider, numbers in zip(SERVICES, ((67, 87), (18, 33), (24, 51), (None, 42)), strict=True):
+    for provider, numbers in zip(SERVICES, ((67, 87), (18, 33), (24, 51)), strict=True):
         if provider in snapshots or pane.sessions[provider].tokens is not None:
             continue
         examples.append(provider)
         limits = []
         for j, used in enumerate(numbers):
-            if used is None:
-                continue
             key = ('five_hour', 'seven_day')[j]
             label = ('5h', '7d')[j]
             if provider == 'antigravity':
                 label = 'Gemini · ' + label
                 key = ('agy/gemini-5h', 'agy/gemini-weekly')[j]
-            if provider == 'grokbot':
-                key = 'weekly'
             limits.append(QuotaLimit(key, label, used, now + timedelta(minutes=(81, 4921)[j]),
                                      (18000, 604800)[j]))
         snapshots[provider] = Snapshot(now, limits)

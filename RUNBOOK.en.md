@@ -7,7 +7,7 @@ Run commands in PowerShell at the repository root. Adding or pushing this docume
 
 ## 1. Freeze the release source
 
-- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.11` for the app, pyproject and ZIP, `v0.2.0-beta.11` for the GitHub tag and Python-normalized `0.2.0b11` in uv.lock.
+- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.12` for the app, pyproject and ZIP, `v0.2.0-beta.12` for the GitHub tag and Python-normalized `0.2.0b12` in uv.lock.
 - Increment each prerelease counter through `alpha.N`, `beta.N` and `rc.N`. Drop the suffix for stable releases. During initial development, increment minor for new features and patch for compatible fixes. Document compatibility changes in CHANGELOG.md.
 - Prepare the development environment with `setup.ps1` on Windows 11 x64. Skip this if it is already installed.
 - For application changes, align the version in `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py` and both READMEs. Do not replace an already published version's ZIP with different contents.
@@ -55,11 +55,11 @@ If the build modifies tracked files, review and commit those changes, update the
 
 In beta.3, enable the full bar, focus capsule, single tray icon, floating button and taskbar in **Display and launcher**. Close Settings to the tray and verify that the floating button stays visible. Check capsule-only folding, capsule cycling and restart persistence, popup contrast and resets, and service window icons/minimize/disposal on mode changes. Double rings pair inner 5h and outer weekly quotas only within the same account/shared pool. Missing periods must not become 0%, and independent pools must never be combined. `scripts/render_compact.py --output <dedicated-output-folder>` renders Qt surfaces with synthetic quotas. Offscreen window tests do not establish actual Explorer button placement.
 
-Toggle service names off/on and verify width reduction/restoration. Icons, hover details, accessible names and gauges must remain available. Enabled CPU readings must fit below each icon without overlap. Check Compact/Standard/Prominent sizes, restart, tray restoration and unchanged program names. In Custom mode, uncheck all Grok quotas and enable entire-service hiding: Grok's name, icon and CPU area must disappear while separately selected Grok Bot remains visible. Antigravity captions must show only periods such as 5h/7d regardless of the name setting. Verify that hover details and Usage details still identify each model group.
+Toggle service names off/on and verify width reduction/restoration. Icons, hover details, accessible names and gauges must remain available. Enabled CPU readings must fit below each icon without overlap. Check Compact/Standard/Prominent sizes, restart, tray restoration and unchanged program names. In Custom mode, uncheck all Codex quotas and enable entire-service hiding: only Codex's name, icon and CPU area must disappear. Antigravity captions must show only periods such as 5h/7d regardless of the name setting. Verify that hover details and Usage details still identify each model group.
 
 Antigravity reads groups/buckets from the official `agy -p /usage --output-format json` command. Verify Gemini/Argon/Neon/Claude-GPT groups, shared-bucket deduplication, missing values as `—`, same-group weekly exhaustion, separation from other services/pools, link restoration/disconnection, missing CLI, malformed/oversized output, timeout and cancellation. Leave interactive sign-in to the user; synthetic CLI tests do not establish live account success. Install the CLI separately. Do not distribute tokens or directly call Google's internal APIs.
 
-For Grok Bot, verify local Cursor/manual web-session connection, encrypted persistence, restart restoration and disconnect. It must take no bar space before connection. With dummy credentials, test 38% used/62% remaining, reset/hover/visibility, four-service overflow, stopping after 401 and honoring 429 wait periods. Do not report live account validation until values have been compared with the actual account.
+Test the Claude link with a temporary `--data-dir` and `CLAUDE_CONFIG_DIR`, never with the real `~/.claude/settings.json`. Verify that an existing status line keeps running, that disconnecting restores the original setting, and that a status line changed by another program is not overwritten. Test Codex with a scripted app-server for signed-out, error, exit and timeout cases, and report live account results separately.
 
 Use a unique test directory that cannot change real user settings.
 
@@ -78,8 +78,8 @@ $releaseExe = Join-Path $releaseDir 'UsageDesk\UsageDesk.exe'
 - Register and open sample files; check hotkey assignment, conflicts and clearing. Do not use files containing personal information.
 - Switch Type between File/Web link in the Add/Edit dialog and verify input preservation and saving. Confirm a local test URL opens from the bar/tray in the default browser and that links have no working-directory or console controls. Open settings containing web links with version 0.1.0a20 or later.
 - If live account verification is needed, use a separately authorized account. Confirm missing values are not treated as 0% usage, previous data is labeled, and a valid response restores normal display. Keep test credentials out of distribution files.
-- With dummy Grok credentials, verify proactive refresh, one retry after 401, shared locking, revoked refresh tokens, network/write failures and disconnect during rotation. Also check recovery after CLI sign-in and that disconnected accounts remain disconnected.
-- For period-only Grok responses, check `—`, reset time and connected authentication. Preserve old values only within the same period, and check Save button contrast in light/dark themes.
+- Verify that sign-in files from beta.11 or earlier are deleted on first start with one notice, and that new link settings stay.
+- For period-only Antigravity responses, check `—`, reset time and connected authentication. Preserve old values only within the same period, and check Save button contrast in light/dark themes.
 - Exit fully with `⋯ → Exit`, then verify restart and second-instance handoff. The window's X button is not a full exit.
 
 ## 5. Generate corresponding sources and checksums
@@ -123,7 +123,7 @@ Omit both arguments to verify local files only. Use --makensis to specify a comp
 1. Exit through `⋯ → Exit`. Stop replacement if executable files are still locked.
 2. Back up the existing application folder under a dated/versioned name. Before moving or deleting files, verify resolved absolute paths remain inside the intended installation location.
 3. Install the **entire UsageDesk folder** from the new ZIP. Do not replace only the EXE or mix `_internal` files from different versions.
-4. Preserve `%LOCALAPPDATA%\UsageDesk` and the Grok CLI authentication directory. Verify language, placement, hotkeys and connection state.
+4. Preserve `%LOCALAPPDATA%\UsageDesk`. Going back to beta.11 or earlier requires signing in to Claude and Codex again, so disconnect Claude first to restore the status line. Verify language, placement, hotkeys and connection state.
 5. If the update fails, exit the new app and restore the previous application folder. If the old version cannot read a newer settings format, keep private settings intact and investigate with an isolated `--data-dir`.
    Version 0.1.0a24 adds monitor preference fields to existing display settings. Older versions ignore them. If needed, select **Always use primary monitor** in the new version before rolling back. Authentication, program and hotkey storage formats are unchanged.
    Version 0.1.0a30 adds display mode, resume mode and focused-service settings. Recover by selecting **Classic full bar** or restoring the bar from the tray. Select the classic bar before rolling back to retain the original placement. No authentication migration or irreversible data changes are involved.

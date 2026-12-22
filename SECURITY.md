@@ -1,38 +1,31 @@
 # Security and privacy
 
-UsageDesk handles authentication material and launches user-selected local files.
+UsageDesk starts official CLIs and launches user-selected local files.
 
 ## Data handling
 
-- Claude/Codex credentials: current-user Windows DPAPI with restricted local ACLs.
-- Grok: reads the CLI credentials for billing and renews them at the fixed official
-  `https://auth.x.ai/oauth2/token` endpoint. Uses the CLI-compatible shared lock,
-  rechecks credentials after acquiring it, and atomically replaces the CLI file
-  with user/SYSTEM-only permissions. Only the link preference is kept in the app's vault.
-  A response containing rotated tokens is persisted even if the UI disconnects
-  during the exchange. Failed writes retain the response in memory for a retry;
-  closing the app before a successful write can still require CLI sign-in again.
-- Grok Bot: connects only after the user chooses a source. A local Cursor link
-  queries only `cursorAuth/accessToken` in `state.vscdb` using SQLite read-only
-  mode, without copying the database; the vault stores only the source preference.
-  A manually entered `WorkosCursorSessionToken` is stored in `grokbot.dpapi`
-  using current-user DPAPI and user/SYSTEM-only ACLs. It is sent only to the fixed
-  HTTPS Cursor dashboard usage endpoint. Browser cookies, Grok Bot vault files,
-  conversations and unrelated database entries are not imported. Disconnecting
-  deletes the app's stored link/session without signing out the original app.
-  Web sessions have no invented refresh grant: on expiry reconnect explicitly;
-  local Cursor links reread the current sign-in and recover after it changes.
-- No UsageDesk telemetry or collection server. Provider requests go directly to
-  configured service endpoints over HTTPS.
+- UsageDesk does not sign in to any AI service and does not read or store passwords,
+  tokens or cookies.
+- Claude: connecting changes `statusLine` in the Claude Code `settings.json` to a
+  script in UsageDesk's data folder. The script stores only the 5-hour and 7-day
+  percentages, reset times and the time received, then runs the status line that was
+  configured before. Disconnecting restores the original setting. A status line that
+  was changed after connecting is left alone.
+- Codex and Antigravity: the installed official CLI is started for each query and
+  handles sign-in and its own network traffic. Its credential files are not read.
+- Only the link status and CLI paths are stored, with current-user Windows DPAPI and
+  restricted local ACLs.
+- The first start of beta.12 deletes Claude, Codex, Grok and Grok Bot connection data
+  stored by earlier versions. This does not revoke sessions on the service side.
+- No UsageDesk telemetry or collection server. The app itself sends requests only for
+  update checks and the optional Codex reset watch, over HTTPS.
 - HTTP redirects and automatic proxy environment configuration are disabled.
-- OAuth callbacks bind to loopback and check transaction state.
-- Local logout does not revoke tokens on provider servers. Process memory is not
-  guaranteed to be completely overwritten on logout.
+- Disconnecting does not sign out of Claude Code or a CLI.
 
 ## Reporting a problem
 
 For UI bugs, include the app version, Windows version, steps and a redacted image.
-Never attach tokens, complete OAuth callback URLs, `auth.json`, DPAPI files, user
+Never attach tokens, `auth.json`, DPAPI files, user
 configuration backups or unredacted network dumps.
 
 For credential-exposure issues, use GitHub private vulnerability reporting when
@@ -43,8 +36,7 @@ details or secrets in a public issue.
 
 The repository excludes runtime credentials, user settings, local reference clones,
 test output, Python environments, logs, dumps, binaries and private working notes.
-Public OAuth client IDs and endpoint constants are protocol configuration, not
-access tokens or client secrets. Test credentials are dummy data.
+Test data is synthetic.
 
 Only register files you intend to open or execute. File associations may execute
 code, and a child application can continue running after UsageDesk exits.

@@ -7,7 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from .oauth import CONFIGS, ProviderError
+from .ports import ProviderError
 
 
 class CredentialVault:
@@ -15,7 +15,7 @@ class CredentialVault:
         self.directory = directory / "secrets"
 
     def _path(self, provider: str) -> Path:
-        if provider not in CONFIGS and provider not in {"grok", "grokbot", 'antigravity'}:
+        if provider not in {"claude", "codex", "antigravity", "grok", "grokbot"}:
             raise ProviderError("STORAGE_ERROR")
         return self.directory / f"{provider}.dpapi"
 
@@ -90,6 +90,9 @@ class CredentialVault:
             return value
         except Exception:
             raise ProviderError("STORAGE_ERROR") from None
+
+    def exists(self, provider: str) -> bool:
+        return self._path(provider).is_file()
 
     def delete(self, provider: str):
         try:

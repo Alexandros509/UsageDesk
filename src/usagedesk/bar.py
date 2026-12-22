@@ -55,8 +55,6 @@ def service_icon(provider):
     filename = {
         "claude": "claude.svg",
         "codex": "openai.svg",
-        "grok": "grok.svg",
-        "grokbot": "grok.svg",
         "antigravity": "antigravity.svg",
     }[provider]
     renderer = QSvgRenderer((Path(__file__).parent / "assets" / filename).read_bytes())
@@ -551,19 +549,6 @@ class UsageBar(BarCanvas):
             lambda k=target_provider: self.pane.refresh(k, True),
         )
         menu.addAction(tr("사용량 / 잔량 전환"), self.toggle_quota_display)
-        session = self.pane.sessions.get(target_provider)
-        if session is not None and hasattr(session, "list_accounts"):
-            accounts = session.list_accounts()
-            if len(accounts) > 1:
-                acc_menu = menu.addMenu(tr("{p0} 계정 전환", p0=pname))
-                active = session.active_account()
-                for rec in accounts:
-                    act = acc_menu.addAction(rec.display_name.replace("&", "&&"))
-                    act.setCheckable(True)
-                    act.setChecked(active is not None and rec.id == active.id)
-                    act.triggered.connect(
-                        lambda checked=False, k=target_provider, aid=rec.id: self.pane.switch_account(k, aid)
-                    )
         status_url = STATUS_PAGE_URLS.get(target_provider)
         if status_url:
             menu.addAction(
@@ -661,8 +646,8 @@ class UsageBar(BarCanvas):
                 if action == "detail" and _text == tr('기본 한도 표시') and provider:
                     prefix = f'classic/{provider}/'
                     periods = tuple(x for x in self.options.periods if not x.startswith(prefix))
-                    self.apply_options(replace(self.options, periods=periods + (prefix + ('2' if provider == 'grokbot' else '3'),)))
-                elif action == "detail" and _text in (tr('재연결'), tr('Cursor 재연결')):
+                    self.apply_options(replace(self.options, periods=periods + (prefix + '3',)))
+                elif action == "detail" and _text == tr('재연결'):
                     self.owner.open_tab(0)
                     self.pane.login(provider)
                 elif action == "detail" and _text == tr('다시 시도'):

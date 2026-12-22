@@ -17,16 +17,12 @@ from .quota_rules import effective_usage, exhausted_weekly
 PROVIDER_NAMES: dict[str, str] = {
     "claude": "Claude",
     "codex": "Codex",
-    "grok": "Grok",
-    "grokbot": "Grok Bot",
     "antigravity": "Antigravity",
 }
 
 STATUS_PAGE_URLS: dict[str, str] = {
     "claude": "https://status.claude.com",
     "codex": "https://status.openai.com/",
-    "grok": "https://status.x.ai/",
-    "grokbot": "https://status.cursor.com/",
     "antigravity": "https://status.cloud.google.com/",
 }
 
@@ -34,8 +30,6 @@ STATUS_PAGE_URLS: dict[str, str] = {
 PROVIDER_ACCENT_HEX: dict[str, str] = {
     "claude": "#d97757",
     "codex": "#10a37f",
-    "grok": "#38bdf8",
-    "grokbot": "#818cf8",
     "antigravity": "#4ade80",
 }
 
@@ -193,12 +187,6 @@ def limit_color_hex(
         if shape == "dashed_circle":
             return ("#60a5fa", "#2563eb", "#1e3a8a")[tier]
         return ("#2dd4bf", "#0d9488", "#134e4a")[tier]
-
-    if provider == "grok":
-        return ("#34d399", "#f59e0b", "#ef4444")[tier]
-
-    if provider == "grokbot":
-        return ("#818cf8", "#6366f1", "#be123c")[tier]
 
     if provider == "antigravity":
         if shape == "dashed_circle":

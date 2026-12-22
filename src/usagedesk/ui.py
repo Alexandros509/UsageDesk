@@ -67,7 +67,6 @@ from .launcher import (
     uses_file_association,
     validate_web_link,
 )
-from .oauth import CONFIGS
 from .preferences import (
     AppPreferences,
     DebugSimulationConfig,
@@ -323,7 +322,7 @@ class MainWindow(QMainWindow):
         self.cpu_last = 0.0
         self.quitting = False
         self.tray_available = tray_enabled and QSystemTrayIcon.isSystemTrayAvailable()
-        self.setWindowTitle(tr("UsageDesk {p0} · Claude / Codex / Grok 사용량", p0=__version__))
+        self.setWindowTitle(tr("UsageDesk {p0} · Claude / Codex / Antigravity 사용량", p0=__version__))
         available = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1040, available.width() - 40), min(920, available.height() - 80))
         self.setMinimumSize(720, 480)
@@ -505,7 +504,7 @@ class MainWindow(QMainWindow):
         self._page_meta: dict[int, tuple[str, str]] = {
             0: (
                 tr("사용량"),
-                tr("연결된 AI 서비스의 실시간 한도, 페이스 그래프, 다중 계정을 관리합니다."),
+                tr("연결된 AI 서비스의 실시간 한도, 페이스 그래프, 연결을 관리합니다."),
             ),
             1: (
                 tr("바로가기"),
@@ -583,7 +582,7 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(0)
         self.bar = UsageBar(self, self.usage, self.store.directory)
         self.tray = QSystemTrayIcon(icon, self)
-        self.tray.setToolTip(tr("UsageDesk · Claude / Codex / Grok · 클릭하여 사용량 확인"))
+        self.tray.setToolTip(tr("UsageDesk · Claude / Codex / Antigravity · 클릭하여 사용량 확인"))
         self.tray.activated.connect(self.tray_activated)
         try:
             self.entries = self.store.load()
@@ -805,25 +804,6 @@ class MainWindow(QMainWindow):
         toggle_act = menu.addAction(tr("사용량 / 잔량 전환"), self.toggle_quota_display)
         toggle_act.setCheckable(True)
         toggle_act.setChecked(self.bar.options.quota_display == "remaining")
-
-        multi_providers = [
-            key
-            for key in CONFIGS
-            if len(self.usage.sessions[key].list_accounts()) > 1
-        ]
-        if multi_providers:
-            acc_root = menu.addMenu(tr("계정 전환"))
-            for key in multi_providers:
-                session = self.usage.sessions[key]
-                active = session.active_account()
-                p_menu = acc_root.addMenu(PROVIDER_NAMES.get(key, key.title()))
-                for rec in session.list_accounts():
-                    act = p_menu.addAction(rec.display_name.replace("&", "&&"))
-                    act.setCheckable(True)
-                    act.setChecked(active is not None and rec.id == active.id)
-                    act.triggered.connect(
-                        lambda checked=False, k=key, aid=rec.id: self.usage.switch_account(k, aid)
-                    )
 
         connected_keys = [
             key

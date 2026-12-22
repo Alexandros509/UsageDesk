@@ -1,5 +1,18 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-beta.12
+
+[beta.11과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.11...v0.2.0-beta.12)
+
+### beta.12 공식 경로로 전환
+
+- UsageDesk가 직접 하던 Claude·Codex 로그인과 Grok·Cursor 비공개 주소 조회를 없앴습니다. 다른 앱의 client ID로 로그인하거나 웹 세션 토큰을 쓰는 방식은 서비스 약관을 어기거나 계정이 제한될 수 있습니다.
+- **Claude**는 Claude Code가 상태 줄에 넘겨주는 5시간·7일 사용률을 받습니다. Pro·Max·Ultra 요금제에서 **Claude Code를 사용하는 동안에만** 갱신됩니다. 쓰던 상태 줄은 이어서 실행하고, 연결을 해제하면 원래 설정으로 되돌립니다.
+- **Codex**는 설치된 공식 Codex CLI(`codex app-server`)에서 한도와 크레딧을 조회합니다. 로그인은 CLI가 관리합니다.
+- **Grok·Cursor**는 외부 앱이 사용량을 읽는 공식 방법을 찾지 못해 자동 조회를 뺐습니다. 사용량 탭의 버튼으로 공식 페이지를 엽니다.
+- **업데이트하면** 이전 버전이 저장한 Claude·Codex·Grok·Grok Bot 연결 정보를 이 PC에서 지웁니다. 사용량 탭에서 Claude와 Codex를 다시 연결하세요. 서비스 쪽에 남은 로그인 세션은 각 계정 설정에서 확인하세요.
+- **없어진 기능**: Claude·Codex 다중 계정 전환, Claude 모델별 한도와 추가 사용량 금액, Grok·Grok Bot 수치.
+
 ## 0.2.0-beta.11
 
 [beta.10과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.10...v0.2.0-beta.11)

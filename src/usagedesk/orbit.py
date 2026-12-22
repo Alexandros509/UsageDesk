@@ -123,7 +123,7 @@ class Preview(QWidget):
                 if pair.snapshot is None:
                     p.setFont(ui_font(12))
                     p.drawText(QRect(119, y, 140, 29), Qt.AlignCenter,
-                               'Cursor · ' + tr('연결 필요') if pair.provider == 'grokbot' else tr('연결 필요'))
+                               tr('연결 필요'))
                 else:
                     for j, q in enumerate((pair.five, pair.week)):
                         p.drawText(QRect(123+j*67, y, 67, 29), Qt.AlignCenter, brief(pair, q, bar.options))
@@ -221,15 +221,17 @@ class Dial(QWidget):
             p.setBrush(QColor('#0b1426'))
             p.drawEllipse(QRectF(0, 0, 100, 100))
             p.drawPixmap(QRect(20,20,60,60), self.logo)
+            step = 360 // len(bar.options.orbit_order)
+            span = step - 10
             for i, key in enumerate(bar.options.orbit_order):
                 if key not in bar.options.orbit_services:
                     continue
                 pair = self.controller.services[key]
                 for radius, quota in ((43, pair.week), (34.6, pair.five)):
-                    if quota is None and (pair.snapshot or (key == 'grokbot' and radius < 40)):
+                    if quota is None and pair.snapshot:
                         continue
                     rect = QRectF(50-radius, 50-radius, radius*2, radius*2)
-                    start = 130-i*90
+                    start = 90 + span/2 - i*step
                     color = QColor(SERVICE_COLORS[key])
                     track = QColor(color)
                     track.setAlpha(66)
@@ -237,13 +239,13 @@ class Dial(QWidget):
                     # One stroke keeps the translucent track from thickening the fill.
                     brush = QBrush(track if not amount or amount < 0 else color)
                     if amount is not None and 0 < amount < 100:
-                        gradient = QConicalGradient(rect.center(), start - 90)
-                        edge = (90 - .8 * amount) / 360
+                        gradient = QConicalGradient(rect.center(), start - step)
+                        edge = (step - span/100 * amount) / 360
                         gradient.setColorAt(edge - .001, track)
                         gradient.setColorAt(edge + .001, color)
                         brush = QBrush(gradient)
                     p.setPen(QPen(brush, 7, Qt.SolidLine, Qt.FlatCap))
-                    p.drawArc(rect, start * 16, -80*16)
+                    p.drawArc(rect, round(start * 16), -span*16)
 
 class Orbit(Dial):
     def __init__(self, controller):
@@ -315,7 +317,9 @@ class Orbit(Dial):
             self.move(position(point-self.offset, screen.availableGeometry()))
             return
         x, y = event.position().x()-30, event.position().y()-30
-        key = self.controller.bar.options.orbit_order[int((degrees(atan2(y,x))+135)%360//90)]
+        order = self.controller.bar.options.orbit_order
+        step = 360 // len(order)
+        key = order[int((degrees(atan2(y,x))+90+step/2)%360//step)]
         zone = key if hypot(x,y) >= 18 and key in self.keys() else 'all'
         if zone != self.zone:
             self.zone = zone

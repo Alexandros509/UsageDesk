@@ -13,15 +13,15 @@ from usagedesk.applog import (
     RepeatCollapser,
     scan_previous_session_outcome,
 )
-from usagedesk.diagnostics import classify_http_response, run_diagnostics
+from usagedesk.diagnostics import run_diagnostics
 from usagedesk.domain import QuotaLimit
-from usagedesk.providers import Snapshot, Tokens
 from usagedesk.redactor import (
     redact_body_preview,
     redact_log_message,
     redact_organization_id,
     redact_secret_token,
 )
+from usagedesk.rules.reading import Snapshot
 from usagedesk.usage_ui import UsagePane
 
 
@@ -82,30 +82,10 @@ def test_applog_collapses_repeats_caps_disk_at_512kb_and_detects_crash(tmp_path)
     assert store3.disk_usage_bytes() <= MAX_TOTAL_BYTES + 4096
 
 
-def test_diagnostic_classifier_and_non_destructive_report_export(tmp_path, monkeypatch):
-    assert classify_http_response("claude", 403, "<!DOCTYPE html><html>Cloudflare</html>")[0] == "cloudflare_challenge"
-    assert (
-        classify_http_response(
-            "claude", 403, '{"error": {"type": "permission_error", "message": "expired"}}'
-        )[0]
-        == "credentials_rejected"
-    )
-    assert (
-        classify_http_response("claude", 200, '{"five_hour": null, "seven_day": null}')[0]
-        == "usage_dashboard_unavailable"
-    )
-    assert (
-        classify_http_response("codex", 200, '{"accessToken": null}')[0]
-        == "credentials_rejected"
-    )
-    assert (
-        classify_http_response("claude", 200, '{"five_hour": {"utilization": 12}}')[0]
-        == "usage_data_available"
-    )
-
+def test_diagnostics_use_the_existing_connection_and_redact(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     pane = UsagePane(tmp_path, autoload=False)
-    pane.sessions["claude"].tokens = Tokens("eyJaaa.eyJbbb.ccc", "rt_super_secret_token_99999999999")
+    pane.sessions["claude"].tokens = True
     called = []
     monkeypatch.setattr(
         pane.sessions["claude"],
@@ -117,7 +97,7 @@ def test_diagnostic_classifier_and_non_destructive_report_export(tmp_path, monke
         assert called == [pane.sessions["claude"].epoch]
         assert report.overall_success
         md = report.to_markdown()
-        assert "rt_super_secret_token_99999999999" not in md
+        assert "status line (no sign-in)" in md
         assert "PRIVACY NOTICE" in md
         assert "## Claude Diagnostic" in md
         assert "## Runtime" in md

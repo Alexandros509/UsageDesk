@@ -8,29 +8,9 @@ imply sponsorship or API compatibility guarantees.
 - Repository: https://github.com/f-is-h/Usage4Claude
 - Reviewed commit: `e0030f1ada6014eadce3c58c785ecb4039a74e52`
 - Reference: `Usage4Claude/Services/ClaudeOAuth/`, `CodexOAuth/`, API services and response models (`ClaudeAPIResponseModels.swift`, `CodexUsageData.swift`, `OAuthTokenCache.swift`), plus pure policy, visualization, diagnostics, logging, and account helpers (`SmartRefreshPolicy.swift`, `UsageFetchBackoffPolicy.swift`, `ResetTimeChange.swift`, `OAuthGrantFailure.swift`, `NotificationDecisionEngine.swift`, `UsagePaceGraphMath.swift`, `PaceGraphView.swift`, `UsageDisplayMode.swift`, `ColorScheme.swift`, `IconShapePaths.swift`, `SensitiveDataRedactor.swift`, `AppLog.swift`, `LogFormatting.swift`, `DiagnosticResponseClassifier.swift`, `DiagnosticRunner.swift`, `DiagnosticReport.swift`, `AccountStore.swift`, `AccountTokenRotation.swift`, `CodexAnnouncementFetchPolicy.swift`, `WelcomeView.swift`).
-- Use: menu-bar usage-monitor concept, OAuth configuration/flow, quota protocol, adaptive smart refresh, failure backoff, precision reset verification, notification decision engine, pace graph math and label collision avoidance, shape/color conventions, redacted bounded logging, connection diagnostics, multi-account token rotation safety, and onboarding patterns independently ported to Python/PySide6. No macOS app icons, brand assets, or WebView code are copied.
+- Use: menu-bar usage-monitor concept, quota response fields, adaptive smart refresh, failure backoff, precision reset verification, notification decision engine, pace graph math and label collision avoidance, shape/color conventions, redacted bounded logging, connection diagnostics, and onboarding patterns independently ported to Python/PySide6. No macOS app icons, brand assets, or WebView code are copied.
 - Copyright (c) 2025-2026 f-is-h.
 - Original license: [Usage4Claude-MIT.txt](licenses/Usage4Claude-MIT.txt).
-
-## Grok Build — Apache-2.0
-
-- Repository: https://github.com/xai-org/grok-build
-- Reviewed commit: `2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8`
-- Reference: [billing.rs](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-shell/src/extensions/billing.rs), CLI login configuration and credential storage.
-- Additional reference: `xai-grok-login/src/oidc/protocol.rs`, `oidc/refresh.rs` and `manager/lock.rs` for OAuth refresh and the Windows shared auth lock.
-- Use: Python adapter written against the CLI billing protocol, default personal OAuth credential format and refresh/locking protocol. No CLI executable or Rust source tree is included.
-- Copyright 2023-2026 SpaceXAI, as stated in the referenced license.
-- Original license: [Grok-Build-Apache-2.0.txt](licenses/Grok-Build-Apache-2.0.txt). No root NOTICE file was found at this commit.
-
-## Grok Bot usage protocol reference — MIT
-
-- Repository: https://github.com/bcharleson/grokbot-usage-cli
-- Reviewed commit: `7e784a020595b6ce1a3e853c58d89fa5b7bbe898`
-- Reference: `cli/grokbot_usage.py`, `meter_grokbot` and Cursor session format.
-- Use: independently implemented Windows adapter for the dashboard's weekly percentage and reset timestamp; no downloaded CLI is installed or executed.
-- Copyright (c) 2026 grokbot-usage contributors.
-- Original license: [GrokBot-Usage-MIT.txt](licenses/GrokBot-Usage-MIT.txt).
-- Public response examples: https://github.com/steipete/CodexBar/issues/4545. No CodexBar source is included.
 
 ## Antigravity usage protocol reference — MIT
 
@@ -53,7 +33,7 @@ imply sponsorship or API compatibility guarantees.
 
 ## Runtime dependencies and compiled distribution
 
-Starting with 0.1.0a23, the local Cursor sign-in reader uses Python's sqlite3
+Versions 0.1.0a23 through 0.2.0-beta.11 used Python's sqlite3
 module and the unmodified SQLite 3.50.4 DLL from the official CPython runtime.
 SQLite's deliverable library is public domain; see
 [SQLite-Public-Domain.txt](licenses/SQLite-Public-Domain.txt) and

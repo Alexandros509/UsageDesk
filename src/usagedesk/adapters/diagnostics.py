@@ -6,7 +6,6 @@ DiagnosticReport, and DiagnosticsView (MIT); see licenses/Usage4Claude-MIT.txt.
 
 from __future__ import annotations
 
-import json
 import platform
 import time
 from dataclasses import dataclass, field
@@ -16,74 +15,8 @@ from .. import __version__
 from ..applog import MAX_TOTAL_BYTES, AppLog
 from ..formatting import PROVIDER_NAMES
 from ..messages import language
-from ..oauth import ProviderError
-from ..providers import looks_like_cloudflare_challenge
-from ..redactor import redact_body_preview, redact_log_message, redact_secret_token
-
-
-def classify_http_response(
-    provider: str,
-    status_code: int,
-    body_text: str,
-    headers: dict[str, str] | None = None,
-) -> tuple[str, str]:
-    """Classify an HTTP response before decoding so auth errors are never mislabeled as parse errors.
-
-    Returns (outcome_code, detail).
-    """
-    if looks_like_cloudflare_challenge(body_text, status_code, headers):
-        return "cloudflare_challenge", f"Cloudflare challenge detected (HTTP {status_code})"
-    if status_code == 429:
-        return "rate_limited", "Server returned HTTP 429 Too Many Requests"
-    if status_code >= 500:
-        return "server_error", f"Server error (HTTP {status_code})"
-
-    parsed = None
-    try:
-        parsed = json.loads(body_text) if body_text else None
-    except ValueError:
-        parsed = None
-
-    if isinstance(parsed, dict):
-        err = parsed.get("error")
-        if isinstance(err, dict):
-            err_type = str(err.get("type") or err.get("code") or "")
-            err_msg = str(err.get("message") or "")
-            if err_type in {"permission_error", "authentication_error"} or status_code in (401, 403):
-                return (
-                    "credentials_rejected",
-                    f"HTTP {status_code}: {err_msg or err_type or 'Rejected'}",
-                )
-
-    if status_code in (401, 403):
-        return "credentials_rejected", f"Server rejected credentials (HTTP {status_code})"
-
-    if isinstance(parsed, dict):
-        if provider == "claude":
-            windows = (
-                parsed.get("five_hour"),
-                parsed.get("seven_day"),
-                parsed.get("seven_day_opus"),
-                parsed.get("seven_day_sonnet"),
-                parsed.get("seven_day_oauth_apps"),
-            )
-            limits = parsed.get("limits") or []
-            if all(w is None for w in windows) and not limits:
-                return (
-                    "usage_dashboard_unavailable",
-                    "Credentials accepted (HTTP 200), but no usage windows were returned",
-                )
-            return "usage_data_available", "Valid Claude usage response"
-        if provider == "codex":
-            if parsed.get("rate_limit") is not None or parsed.get("credits") is not None:
-                return "usage_data_available", "Valid Codex usage response"
-            if "accessToken" in parsed and not parsed.get("accessToken"):
-                return (
-                    "credentials_rejected",
-                    f"Session endpoint returned HTTP {status_code} with no access token",
-                )
-
-    return "unparsable", f"Unexpected response structure (HTTP {status_code})"
+from ..ports import ProviderError
+from ..redactor import redact_body_preview, redact_log_message
 
 
 @dataclass(frozen=True)
@@ -93,7 +26,6 @@ class DiagnosticStep:
     response_time_ms: float | None = None
     error_type: str | None = None
     error_description: str | None = None
-    cloudflare_challenge: bool = False
     notes: str = ""
     body_preview: str = ""
 
@@ -177,8 +109,6 @@ class DiagnosticReport:
                 lines.append(f"- **Result**: {'Pass' if step.success else 'Fail'}")
                 if step.response_time_ms is not None:
                     lines.append(f"- **Response Time**: {step.response_time_ms:.0f} ms")
-                if step.cloudflare_challenge:
-                    lines.append("- **Cloudflare Challenge**: Detected")
                 if step.error_type:
                     lines.append(f"- **Error Type**: {step.error_type}")
                 if step.error_description:
@@ -240,51 +170,49 @@ def _diagnosis_for_error(provider: str, code: str | None) -> tuple[str, list[str
             ["No action needed."],
             "High",
         )
-    if code == "CLOUDFLARE_BLOCKED":
-        return (
-            "Request was blocked by Cloudflare security protection.",
-            [
-                "Open the service web page in your browser and complete any security check.",
-                "Wait 5-10 minutes and retry; avoid repeated manual refreshes.",
-                "Check if a VPN or proxy is triggering IP reputation blocks.",
-                "Use Smart Refresh mode to reduce request frequency.",
-            ],
-            "High",
-        )
     if code == "AUTH_REQUIRED":
         return (
-            "Authentication was rejected or the refresh grant expired/revoked.",
+            "The official CLI is not signed in.",
+            ["Sign in with the official CLI, then connect again from the Usage tab."],
+            "High",
+        )
+    if code == "TIMEOUT":
+        return (
+            "The official CLI did not answer in time.",
+            ["Check your internet connection and run the CLI once in a terminal."],
+            "High",
+        )
+    if code == "USAGE_UNAVAILABLE":
+        return (
+            "The connection works, but no current usage value is available yet.",
+            ["For Claude, send a message in Claude Code on a Pro, Max or Ultra plan."],
+            "High",
+        )
+    if code in {"CODEX_NOT_FOUND", "CODEX_COMMAND_FAILED"}:
+        return (
+            "Codex CLI was not found or its app-server returned an error.",
             [
-                "Sign in again from the Usage tab.",
-                "If this repeats frequently on Codex, verify ChatGPT account session settings.",
+                "Verify the Codex CLI path in Usage -> Codex.",
+                "Update Codex CLI and sign in with a ChatGPT account.",
             ],
             "High",
         )
-    if code == "USAGE_DASHBOARD_UNAVAILABLE":
+    if code == "CLAUDE_LINK_REPLACED":
         return (
-            "Credentials are valid, but this account plan exposes no usage windows.",
-            [
-                "Free plans do not provide a usage dashboard.",
-                "On Team/Enterprise plans, ask an organization admin to enable member usage visibility.",
-            ],
+            "Another program or setting replaced the Claude Code status line.",
+            ["Connect Claude again from the Usage tab."],
             "High",
         )
-    if code == "RATE_LIMITED":
+    if code == "CLAUDE_BACKUP_INVALID":
         return (
-            "The usage endpoint rate-limited requests (HTTP 429).",
-            [
-                "Wait for the automatic exponential backoff period to finish.",
-                "Switch to Smart Refresh mode to reduce polling while idle.",
-            ],
+            "The saved original status line (previous.json) could not be read.",
+            ["Edit or remove statusLine in the Claude Code settings.json, then connect again."],
             "High",
         )
-    if code in {"OFFLINE", "TIMEOUT"}:
+    if code in {"CLAUDE_SETTINGS_INVALID", "CLAUDE_SETTINGS_WRITE"}:
         return (
-            "Network connection failed or timed out.",
-            [
-                "Check your internet connection and DNS.",
-                "Check Windows Firewall, antivirus, or corporate proxy restrictions.",
-            ],
+            "Claude Code settings.json could not be read or saved.",
+            ["Check that settings.json is valid JSON and writable, then connect again."],
             "High",
         )
     if code in {"AGY_NOT_FOUND", "AGY_COMMAND_FAILED"}:
@@ -293,14 +221,6 @@ def _diagnosis_for_error(provider: str, code: str | None) -> tuple[str, list[str
             [
                 "Verify agy.exe installation path in Usage -> Antigravity.",
                 "Run 'agy -p /usage --output-format json' in a terminal to confirm CLI login.",
-            ],
-            "High",
-        )
-    if code in {"LOCAL_AUTH_MISSING", "INVALID_SESSION"}:
-        return (
-            "Local Cursor login or web session cookie is missing/invalid.",
-            [
-                "Sign in to Cursor with the matching account or reconnect with a fresh web session cookie.",
             ],
             "High",
         )
@@ -317,8 +237,7 @@ def _diagnosis_for_error(provider: str, code: str | None) -> tuple[str, list[str
 def run_diagnostics(usage_pane, refresh_mode: str, refresh_interval: int, display_mode: str) -> DiagnosticReport:
     """Run safe, non-destructive diagnostics through each provider's existing session path.
 
-    Invariant: OAuth providers NEVER call refresh directly outside AccountSession, preventing
-    single-use refresh_token consumption without persistence.
+    The official programs own every sign-in, so a probe cannot use up or change one.
     """
     AppLog.event("Diagnostics", "Starting connection diagnostics")
     results: list[ProviderDiagnosticResult] = []
@@ -339,20 +258,10 @@ def run_diagnostics(usage_pane, refresh_mode: str, refresh_interval: int, displa
 
         creds: dict[str, str] = {}
         notes = ""
-        if key in {"claude", "codex"}:
-            active = session.active_account()
-            creds["Auth Path"] = "OAuth (PKCE)"
-            if active is not None:
-                creds["Account"] = redact_log_message(active.display_name)
-            if session.tokens and session.tokens.refresh_token:
-                creds["Refresh Token"] = redact_secret_token(session.tokens.refresh_token)
-            notes = session.token_timing_description()
-        elif key == "grok":
-            creds["Auth Path"] = "Grok Build CLI (~/.grok/auth.json)"
-        elif key == "grokbot":
-            creds["Auth Path"] = (
-                "Local Cursor SQLite" if getattr(session, "source", "") == "cursor" else "DPAPI Web Session"
-            )
+        if key == "claude":
+            creds["Auth Path"] = "Claude Code status line (no sign-in)"
+        elif key == "codex":
+            creds["Auth Path"] = "Official Codex CLI (app-server)"
         elif key == "antigravity":
             creds["Auth Path"] = "Official Antigravity CLI (agy.exe)"
 
@@ -392,7 +301,6 @@ def run_diagnostics(usage_pane, refresh_mode: str, refresh_interval: int, displa
                 response_time_ms=elapsed_ms,
                 error_type=exc.code,
                 error_description=f"ProviderError({exc.code})",
-                cloudflare_challenge=exc.code == "CLOUDFLARE_BLOCKED",
                 notes=notes,
             )
             diag, suggestions, conf = _diagnosis_for_error(key, exc.code)

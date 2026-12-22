@@ -9,7 +9,7 @@ from .formatting import (
 )
 from .i18n import tr
 
-SERVICES = {'claude': 'Claude', 'codex': 'Codex', 'antigravity': 'Gemini', 'grokbot': 'Grok'}
+SERVICES = {'claude': 'Claude', 'codex': 'Codex', 'antigravity': 'Gemini'}
 
 
 def brief(pair, quota, options):
@@ -62,21 +62,15 @@ def pair_quotas(provider, snapshot, limits, status=''):
 
 
 def service_pairs(snapshots, errors, statuses):
-    """Independent of classic bar filtering. Never substitute CLI data for Cursor."""
+    """Independent of classic bar filtering."""
     result = {}
     for provider, label in SERVICES.items():
         snapshot = snapshots.get(provider)
         status = statuses.get(provider, '')
-        if provider == 'grokbot' and (snapshot is None or errors.get(provider) in {
-                'AUTH_REQUIRED', 'LOCAL_AUTH_MISSING', 'INVALID_SESSION', 'STORAGE_ERROR'}):
-            snapshot = None
-            status = tr('사용량에서 Cursor를 다시 연결하세요.')
         limits = snapshot.limits if snapshot else []
         if provider == 'antigravity':
             limits = [q for q in limits if q.label.split(' · ')[0].casefold() == 'gemini']
         pair = pair_quotas(provider, snapshot, limits, status)[0]
-        if provider == 'grokbot':
-            pair = replace(pair, five=None, extras=())
         result[provider] = replace(pair, key='service:' + provider, label=label)
     return result
 
@@ -150,7 +144,5 @@ def display_pairs(snapshots, options, select, statuses, authenticated, mode='cap
         rows = pair_quotas(provider, snapshot, limits, statuses.get(provider, ''))
         if mode == 'tray':
             rows = [replace(rows[0], label=SERVICES[provider])]
-        if provider == 'grokbot':
-            rows = [replace(rows[0], label='Grok', five=None, extras=())]
         pairs.extend(rows)
     return pairs

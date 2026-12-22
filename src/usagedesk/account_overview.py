@@ -76,18 +76,14 @@ class AccountOverview(QGroupBox):
         self.detail.toggled.connect(self.expand)
         self.graph = PaceGraphWidget([], now=datetime.now(UTC))
         self.graph.setMaximumHeight(220)
-        for row, (key, name) in enumerate({**SERVICES, 'grok': 'Grok CLI'}.items(), 1):
+        for row, (key, name) in enumerate(SERVICES.items(), 1):
             button = QPushButton(name)
             button.setCheckable(True)
             button.setProperty('scenario', True)
             button.setCursor(Qt.PointingHandCursor)
             button.clicked.connect(lambda _, k=key: self.choose(k))
             self.buttons[key] = button
-            if key == 'grok':
-                self.grid.addWidget(button, row, 0)
-                self.grid.addWidget(self.detail, row, 3, 1, 2)
-                continue
-            asset = {'codex': 'openai', 'grokbot': 'grok'}.get(key, key)
+            asset = {'codex': 'openai'}.get(key, key)
             button.setIcon(QIcon(str(Path(__file__).parent / 'assets' / (asset+'.svg'))))
             button.setIconSize(QSize(21, 21))
             self.grid.addWidget(button, row, 0)
@@ -102,6 +98,7 @@ class AccountOverview(QGroupBox):
             link.clicked.connect(lambda: self.window().navigate(12))
             self.links[key] = link
             self.grid.addWidget(link, row, 4)
+        self.grid.addWidget(self.detail, len(SERVICES) + 1, 3, 1, 2)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -165,12 +162,9 @@ def display_rows(owner):
     pane, bar = owner.usage, owner.bar
     o, compact = bar.options, bar.compact
     focus = compact.focused_pair() if compact.pairs else None
-    for key, name in {**SERVICES, 'grok': 'Grok CLI'}.items():
+    for key, name in SERVICES.items():
         status, tone = connection_status(pane, key)
         badges = []
-        if key == 'grok':
-            yield key, name, status, tone, ((tr('별도 계정'), 0),)
-            continue
         snap = pane.snapshots.get(key)
         if 'classic' in o.active_modes and visible_limits(snap, key, o, 'classic'):
             badges.append((tr('전체 바'), 4))

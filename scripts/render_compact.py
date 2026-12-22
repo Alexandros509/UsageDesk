@@ -12,7 +12,7 @@ from PySide6.QtGui import QFont, QFontDatabase  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from usagedesk.domain import QuotaLimit  # noqa: E402
-from usagedesk.providers import Snapshot  # noqa: E402
+from usagedesk.rules.reading import Snapshot  # noqa: E402
 from usagedesk.storage import ConfigStore  # noqa: E402
 from usagedesk.ui import MainWindow  # noqa: E402
 
@@ -33,8 +33,7 @@ def main():
     window.usage.pool.waitForDone()
     window.tray_available = True
     now = datetime.now(UTC)
-    for provider, values in (('claude', (28, 54)), ('codex', (62, 82)),
-                             ('grok', (None, 39)), ('grokbot', (None, 2.9086))):
+    for provider, values in (('claude', (28, 54)), ('codex', (62, 82))):
         limits = [QuotaLimit('seven_day', '7d', values[1], now + timedelta(days=2), 604800)]
         if values[0] is not None:
             limits.insert(0, QuotaLimit('five_hour', '5h', values[0], now + timedelta(hours=2), 18000))

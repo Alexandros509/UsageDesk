@@ -5,10 +5,8 @@ from .formatting import reset_countdown, resolve_limit_color_hex
 from .quota_view import value
 from .shapes import paint_double_gauge
 
-SERVICE_COLORS = {'claude': '#ffa373', 'codex': '#60dfcb', 'antigravity': '#77adff',
-                  'grokbot': '#d1b0ff', 'grok': '#d1b0ff'}
-_LIGHT_COLORS = {'claude': '#a64013', 'codex': '#00695d', 'antigravity': '#2158ab',
-                 'grokbot': '#7041a5', 'grok': '#7041a5'}
+SERVICE_COLORS = {'claude': '#ffa373', 'codex': '#60dfcb', 'antigravity': '#77adff'}
+_LIGHT_COLORS = {'claude': '#a64013', 'codex': '#00695d', 'antigravity': '#2158ab'}
 
 
 def label_color(provider, options, *, light=False):
@@ -53,7 +51,7 @@ def panel(widget, radius):
 
 
 def service_image(bar, pair):
-    return bar.service_images['grok' if pair.key == 'service:grokbot' else pair.provider]
+    return bar.service_images[pair.provider]
 
 
 def paint_pair(painter, rect, pair, bar, *, raised=False):

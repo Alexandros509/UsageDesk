@@ -9,8 +9,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from usagedesk.account_repository import AccountRepository
-from usagedesk.accounts import upsert_account
 from usagedesk.domain import QuotaLimit
 from usagedesk.ports import ProviderError
 from usagedesk.usage_service import UsageService
@@ -29,7 +27,7 @@ def test_core_runs_without_site_packages():
             """
 import sys
 sys.path.insert(0, sys.argv[1])
-from usagedesk import usage_service, taskbar_layout, account_repository
+from usagedesk import usage_service, taskbar_layout
 assert not any(name.startswith(("PySide6", "win32", "httpx", "ctypes")) for name in sys.modules)
 """,
             str(Path(__file__).resolve().parents[1] / "src"),
@@ -47,43 +45,60 @@ def reading(percent, reset=NOW):
 def create(key):
     source = Mock(epoch=7, tokens=object())
     source.fetch.return_value = reading(30)
-    source.active_account.return_value = SimpleNamespace(id="first")
     service = UsageService(
         {key: source},
-        {key: source} if key == "codex" else {},
         Mock(),
         {},
         Mock(),
-        revision=lambda key: "a",
-        uses_cursor=lambda: True,
+        revision=lambda key: None,
         uniform=lambda lo, hi: lo,
     )
     assert service.restored(key, 7, True, None)
     return service, source
 
 
-def test_switch_drops_late_results_and_isolates_notifications():
+def test_reconnect_drops_late_results_and_disconnect_clears():
     s, source = create("codex")
-    operation = s.begin("codex", PREFS, 0)
-    assert not source.fetch.called
-    old = operation()
+    old = s.begin("codex", PREFS, 0)()
     source.fetch.assert_called_once_with(7)
-    source.switch_account.return_value = True
-    source.epoch = 8
-    source.active_account.return_value = SimpleNamespace(id="second")
-    assert s.switch_account("codex", "second")
+    source.reset.return_value = source.epoch = 8
+    source.connect.return_value = reading(12)
+    current = s.connect("codex", 1, "path")()
+    source.connect.assert_called_once_with(8, "path")
     assert not s.restored("codex", 7, False, ProviderError("AUTH_REQUIRED"))
     assert not s.finish("codex", 7, old, None, PREFS, 1, NOW)
     assert not s.snapshots and not s.errors
-    current = s.begin("codex", PREFS, 2)()
     assert s.finish("codex", 8, current, None, PREFS, 3, NOW)
     s.notifications.check_snapshot.assert_called_once_with(
-        "codex", "Codex", "second", current, None
+        "codex", "Codex", "default", current, None
     )
     source.tokens = None
-    assert not s.remove_account("codex", "second")
-    s.notifications.reset_account_states.assert_called_once_with("codex", "second")
+    s.disconnect("codex")
+    source.reset.assert_called_with(delete=True)
+    s.notifications.reset_account_states.assert_called_once_with("codex", "default")
     assert not s.snapshots and not list(s.wake_targets())
+
+
+def test_changed_source_is_read_again_without_waiting_for_the_interval():
+    s, _ = create("claude")
+    current = [1]
+    s.revision = lambda key: current[0]
+
+    def due(now):
+        list(s.tick((), now))
+        return s.begin("claude", PREFS, now) is not None
+
+    def done(now):
+        s.finish("claude", 7, None, ProviderError("CLAUDE_LINK_REPLACED"), PREFS, now, NOW)
+
+    assert due(0)
+    done(0)
+    assert not due(11)  # Unchanged.
+    current[0] = 2
+    assert not due(9)  # At most one read in ten seconds.
+    assert due(12)  # A change also restarts a source that had stopped.
+    done(12)
+    assert s.errors["claude"] == "CLAUDE_LINK_REPLACED" and not due(30)
 
 
 def test_rate_limit_resume_debounce_and_manual_override():
@@ -101,8 +116,8 @@ def test_rate_limit_resume_debounce_and_manual_override():
     assert not s.login_blocked("codex", 52)
 
 
-@pytest.mark.parametrize("key", ["grok", "grokbot", "antigravity"])
-def test_partial_snapshot_never_carries_across_a_reset(key):
+def test_partial_snapshot_never_carries_across_a_reset():
+    key = "antigravity"
     s, _ = create(key)
     for t, percent, reset, expected in [
         (0, 30, NOW, 30),
@@ -114,27 +129,6 @@ def test_partial_snapshot_never_carries_across_a_reset(key):
         assert s.snapshots[key].limits[0].used_percent == expected
     assert s.errors[key] == "USAGE_UNAVAILABLE"
     s.notifications.check_snapshot.assert_called_once()
-
-
-def test_vault_round_trip_legacy_multi_empty_and_error():
-    store = Mock()
-    repo = AccountRepository("codex", store)
-    raw = {"access_token": "synthetic-secret", "account_id": "a"}
-    store.load.return_value = raw
-    records, active = repo.load()
-    assert "synthetic-secret" not in repr(records)
-    repo.save(records, active)
-    store.save.assert_called_once_with("codex", raw)
-    new = upsert_account(records, "codex", dict(raw, account_id="b"), "other", adding=True)
-    repo.save(records, new.id)
-    store.load.return_value = store.save.call_args.args[1]
-    assert store.load.return_value["version"] == 2
-    assert repo.load() == (records, new.id)
-    repo.save([], None)
-    store.delete.assert_called_once_with("codex")
-    store.save.side_effect = ProviderError("STORAGE_ERROR")
-    with pytest.raises(ProviderError, match="STORAGE_ERROR"):
-        repo.save(records, active)
 
 
 def test_settings_failure_does_not_apply_alerts():
@@ -154,12 +148,20 @@ def test_settings_failure_does_not_apply_alerts():
     alerts.reset_defaults.assert_called_once()
 
 
-def test_worker_resolves_current_connection_and_never_logs_cookie():
-    s, source = create("grokbot")
-    s.connections = {"grokbot": source}
-    source.reset.return_value = 8
-    op = s.connect("grokbot", 5, "cursor", "fake-cookie")
-    source.connect = Mock(return_value=reading(12))
-    assert op().limits[0].used_percent == 12
-    source.connect.assert_called_once_with(8, "cursor", "fake-cookie")
-    assert "fake-cookie" not in repr(op) + repr(s.log.mock_calls)
+def test_ended_claude_windows_are_not_shown_and_the_reset_is_still_reported(tmp_path):
+    from usagedesk.notifications import NotificationCoordinator
+
+    s, _ = create("claude")
+    s.notifications = NotificationCoordinator(tmp_path)
+    s.notifications._build_message = lambda name, label, action: (action.kind, label)
+    seen = []
+    check = s.notifications.check_snapshot
+    s.notifications.check_snapshot = lambda *args: seen.append(check(*args))
+    s.begin("claude", PREFS, 0)
+    s.finish("claude", 7, reading(95, NOW), None, PREFS, 1, NOW)
+    s.begin("claude", PREFS, 20, True)
+    s.finish("claude", 7, None, ProviderError("USAGE_UNAVAILABLE"), PREFS, 21, NOW)
+    assert "claude" not in s.snapshots
+    s.begin("claude", PREFS, 40, True)
+    s.finish("claude", 7, reading(2, NOW + timedelta(hours=5)), None, PREFS, 41, NOW)
+    assert [kind for kind, _ in seen[-1]] == ["reset"]

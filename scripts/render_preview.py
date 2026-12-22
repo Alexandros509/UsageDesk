@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from usagedesk.bar import DisplayDialog  # noqa: E402
 from usagedesk.domain import QuotaLimit  # noqa: E402
 from usagedesk.launcher import LauncherEntry  # noqa: E402
-from usagedesk.providers import Snapshot  # noqa: E402
+from usagedesk.rules.reading import Snapshot  # noqa: E402
 from usagedesk.storage import ConfigStore  # noqa: E402
 from usagedesk.ui import EntryDialog, MainWindow  # noqa: E402
 
@@ -51,10 +51,6 @@ for key, values in (("claude", (42, 68)), ("codex", (18, 54))):
         QuotaLimit("seven_day", "7일", values[1], window_seconds=604800),
     ])
     window.usage.cards[key][0].setText("미리보기용 예시 데이터")
-window.usage.snapshots["grok"] = Snapshot(datetime.now(UTC), [
-    QuotaLimit("account", "통합 주간 한도", 35, window_seconds=604800),
-])
-window.usage.cards["grok"][0].setText("미리보기용 예시 데이터")
 window.bar.options = replace(window.bar.options, appearance="dark",
                              programs=tuple(e.id for e in window.entries))
 window.bar.refresh()

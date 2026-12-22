@@ -14,7 +14,7 @@ from usagedesk.notifications import (
     limit_prefix,
     silence_reached_thresholds,
 )
-from usagedesk.providers import CodexCreditsInfo, Snapshot
+from usagedesk.rules.reading import CodexCreditsInfo, Snapshot
 
 
 def test_threshold_config_sanitizes_bounds_steps_and_ordering():

@@ -10,8 +10,8 @@ from PySide6.QtWidgets import QApplication, QPushButton
 
 from usagedesk.bar import DisplayDialog, DisplayOptions, DisplayStore
 from usagedesk.domain import QuotaLimit
-from usagedesk.providers import Snapshot
 from usagedesk.quota_view import pair_quotas, pair_tooltip, value
+from usagedesk.rules.reading import Snapshot
 from usagedesk.storage import ConfigStore
 from usagedesk.ui import MainWindow
 
@@ -46,7 +46,7 @@ def test_antigravity_groups_are_independent_and_weekly_exhaustion_stays_in_its_p
 def test_missing_and_unknown_periods_remain_unknown():
     weekly = quota('account', 0, 604800)
     snapshot = Snapshot(datetime.now(UTC), [weekly])
-    pair, = pair_quotas('grok', snapshot, snapshot.limits)
+    pair, = pair_quotas('antigravity', snapshot, snapshot.limits)
     assert pair.five is None and value(pair, pair.five, DisplayOptions()) is None
     assert value(pair, weekly, DisplayOptions()) == 0
     assert '5h · 한도 미제공' in pair_tooltip(pair, DisplayOptions())
@@ -100,7 +100,7 @@ def test_display_editor_exposes_all_modes_and_preserves_previous_placement(windo
             assert result.surface_mode == mode and result.placement == 'bottom'
             assert result.tray_mode == (mode == 'tray')
         dialog.slots[0].setCurrentIndex(1)
-        assert dialog.value().orbit_order == ('codex', 'claude', 'antigravity', 'grokbot')
+        assert dialog.value().orbit_order == ('codex', 'claude', 'antigravity')
         dialog.taskbar_enabled.setChecked(True)
         assert dialog.value().taskbar_enabled
     finally:
@@ -335,24 +335,24 @@ def test_orbit_and_taskbar(window):
     widget, app = window
     bar = widget.bar
     options = replace(bar.options, surface_mode='orbit', taskbar_enabled=True,
-                      taskbar_services=('codex', 'grokbot'), orbit_numbers=())
+                      taskbar_services=('codex', 'antigravity'), orbit_numbers=())
     assert bar.apply_options(options)
     app.processEvents()
     assert bar.store.load() == options
     surface = bar.compact
     orbit = surface.orbit
-    assert orbit.isVisible() and set(surface.windows) == {'codex', 'grokbot'}
+    assert orbit.isVisible() and set(surface.windows) == {'codex', 'antigravity'}
     assert orbit.grab().toImage().pixelColor(0, 0).alpha() == 0
     assert not preview(surface.services['codex'], surface).isNull()
     orbit.zone = 'all'
     orbit.show_preview()
-    assert len(orbit.preview.rows) == 4
-    orbit.zone = 'grokbot'
+    assert len(orbit.preview.rows) == 3
+    orbit.zone = 'codex'
     orbit.show_preview()
-    assert len(orbit.preview.rows) == 1 and 'Cursor' in orbit.preview.rows[0].status
+    assert len(orbit.preview.rows) == 1
     QTest.mouseClick(orbit, Qt.LeftButton)
     app.processEvents()
-    assert len(orbit.expansion.findChildren(Item)) == 4
+    assert len(orbit.expansion.findChildren(Item)) == 3
     QTest.keyClick(orbit.expansion, Qt.Key_Escape)
     assert orbit.expansion is None
     QTest.mouseClick(orbit, Qt.LeftButton)
@@ -400,19 +400,6 @@ def test_service_name_colors_follow_orbit_on_dark_and_keep_contrast_on_light():
         assert label_color(provider, DisplayOptions()).name() == color
         assert label_color(provider, DisplayOptions(), light=True).lightness() < 128
         assert label_color(provider, DisplayOptions(theme="mono")).name() == "#f3f5f8"
-
-
-def test_orbit_cursor_only(window):
-    from usagedesk.quota_view import service_pairs
-    widget, _ = window
-    pane = widget.usage
-    pane.snapshots['grok'] = pane.snapshots['claude']
-    assert service_pairs(pane.snapshots, pane.errors, {})['grokbot'].week is None
-    pane.snapshots['grokbot'] = pane.snapshots['codex']
-    grok = service_pairs(pane.snapshots, pane.errors, {})['grokbot']
-    assert grok.label == 'Grok' and not grok.five and grok.week
-    pane.errors['grokbot'] = 'AUTH_REQUIRED'
-    assert not service_pairs(pane.snapshots, pane.errors, {})['grokbot'].week
 
 
 def test_strip_geometry_and_overflow():
@@ -733,13 +720,12 @@ def test_orbit_hover_zones_and_missing_monitor(window):
     app.processEvents()
     assert app.primaryScreen().availableGeometry().contains(orbit.geometry())
     for point, key in ((QPoint(30, 30), 'all'), (QPoint(30, 5), 'claude'),
-                       (QPoint(55, 30), 'codex'), (QPoint(30, 55), 'antigravity'),
-                       (QPoint(5, 30), 'grokbot')):
+                       (QPoint(52, 42), 'codex'), (QPoint(8, 42), 'antigravity')):
         QTest.mouseMove(orbit, point)
         app.processEvents()
         assert orbit.zone == key
         orbit.show_preview()
-        assert len(orbit.preview.rows) == (4 if key == 'all' else 1)
+        assert len(orbit.preview.rows) == (3 if key == 'all' else 1)
 
 
 def test_narrow_preview_wraps_without_changing_live_bar(window):
@@ -786,7 +772,7 @@ def test_small_taskbar_preview_preserves_all_hit_targets(window):
             preview.refresh()
             assert preview.scroll.geometry().bottom() < preview.height()
             assert preview.image.width() <= preview.scroll.viewport().width()
-            assert len(preview.hits) == 4
+            assert len(preview.hits) == 3
             for rect in preview.hits.values():
                 assert preview.scroll.viewport().rect().contains(rect.toAlignedRect())
 
@@ -944,12 +930,6 @@ def test_refresh_detects_in_place_changes_and_disconnects(window):
     bar.refresh()
     assert surface.services['claude'].five.used_percent == 67
     assert next(p for p in surface.pairs if p.provider == 'claude').five.used_percent == 67
-    pane.snapshots['grokbot'] = snap
-    bar.refresh()
-    assert surface.services['grokbot'].week
-    pane.errors['grokbot'] = 'AUTH_REQUIRED'
-    bar.refresh()
-    assert surface.services['grokbot'].week is None
     pane.snapshots.pop('claude')
     bar.refresh()
     assert surface.services['claude'].five is None
@@ -973,13 +953,13 @@ def test_unchanged_refresh_reuses_pairs_until_connection_changes(window, monkeyp
     clock.now.return_value += timedelta(minutes=1)
     bar.refresh()
     assert bar.compact.pairs is not previous
-    assert 'grokbot' not in bar.compact.strip.buttons
-    pane.sessions['grokbot'].tokens = True
+    assert 'antigravity' not in bar.compact.strip.buttons
+    pane.sessions['antigravity'].tokens = True
     bar.refresh()
-    assert 'grokbot' in bar.compact.strip.buttons
-    pane.sessions['grokbot'].tokens = None
+    assert 'antigravity' in bar.compact.strip.buttons
+    pane.sessions['antigravity'].tokens = None
     bar.refresh()
-    assert 'grokbot' not in bar.compact.strip.buttons
+    assert 'antigravity' not in bar.compact.strip.buttons
 
 
 def test_card_reuses_rows_and_advances_pace_without_duplicate_clicks(window):
@@ -1008,27 +988,6 @@ def test_card_reuses_rows_and_advances_pace_without_duplicate_clicks(window):
     assert layout.itemAt(layout.count()-1).widget().text() == 'warning'
     pane.set_preferences(replace(pane.prefs, pace_weekdays_only=True))
     assert layout.itemAt(0).widget().weekdays_only
-
-
-def test_account_picker_does_not_reset_on_timer_and_updates_on_edit(window):
-    from usagedesk.accounts import AccountRecord
-
-    pane = window[0].usage
-    session = pane.sessions['claude']
-    session.accounts = [AccountRecord('a', 'claude', 'A', {}), AccountRecord('b', 'claude', 'B', {})]
-    combo = pane.account_bars['claude'][1]
-    pane.render()
-    resets = []
-    combo.model().modelReset.connect(lambda: resets.append(True))
-    session.active_account_id = 'b'
-    pane.render()
-    assert not resets and combo.currentData() == 'b'
-    session.accounts[1].alias = 'Work'
-    pane.render()
-    assert combo.currentText() == 'Work'
-    session.accounts.clear()
-    pane.render()
-    assert combo.count() == 0
 
 
 def test_missing_five_hour_value_stays_unknown_during_weekly_exhaustion():
@@ -1084,13 +1043,12 @@ def test_tray_preview_defaults_to_list_without_polluting_live_data(window):
     app.processEvents()
     preview = widget.display_editor.preview
     assert preview.mode == 'tray' and preview.states['tray'].currentIndex() == 2
-    assert len(preview.rows_hit) == 4 and not preview.hits
+    assert len(preview.rows_hit) == 3 and not preview.hits
     assert 'Gemini' in preview.source.text()
     point = next(iter(preview.rows_hit.values())).center()
     QTest.mouseClick(preview.image, Qt.LeftButton, pos=point)
     assert preview.states['tray'].currentIndex() == 3
     assert widget.usage.snapshots == before
-    assert 'grokbot' not in widget.usage.snapshots
 
 
 def test_sidebar_independent_and_remembered_folds(window):
@@ -1147,7 +1105,7 @@ def test_account_overview_preserves_every_detail(window):
     widget.navigate(0)
     app.processEvents()
     overview = widget.usage.overview
-    assert len(overview.cells) == 4
+    assert len(overview.cells) == 3
     assert set(overview.buttons) == set(overview.cards)
     for key, button in overview.buttons.items():
         assert not button.visibleRegion().isEmpty()
@@ -1163,7 +1121,7 @@ def test_account_overview_preserves_every_detail(window):
     widget.navigate(6)
     app.processEvents()
     widget.diagnostics_page.open_badge(0)
-    assert overview.cards['grok'].isVisible()
+    assert overview.cards['claude'].isVisible()
 
 
 def test_overview_and_graph_layout(window):

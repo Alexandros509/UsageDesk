@@ -31,7 +31,7 @@ from usagedesk.pace import (
     weekday_elapsed_ratio,
     weekday_seconds,
 )
-from usagedesk.providers import Snapshot
+from usagedesk.rules.reading import Snapshot
 from usagedesk.shapes import paint_quota_gauge
 
 

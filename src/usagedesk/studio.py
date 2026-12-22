@@ -195,10 +195,9 @@ def task_cards(editor, parent, task_layout, task_group, hint):
     linked_switch(left, tr('연결된 서비스 자동 선택'), editor.task_auto)
     editor.task_toggles = {}
     for key, name in SERVICES.items():
-        vendor = {'claude': 'Anthropic', 'codex': 'ChatGPT', 'antigravity': 'Antigravity',
-                  'grokbot': 'Cursor · 7d'}[key]
+        vendor = {'claude': 'Anthropic', 'codex': 'ChatGPT', 'antigravity': 'Antigravity'}[key]
         toggle = linked_switch(left, name+'\n'+vendor, editor.task_checks[key],
-                               parent.bar.service_images['grok' if key == 'grokbot' else key])
+                               parent.bar.service_images[key])
         editor.task_toggles[key] = toggle
         editor.task_auto.toggled.connect(toggle.setDisabled)
     columns.addWidget(services, 0, Qt.AlignTop)

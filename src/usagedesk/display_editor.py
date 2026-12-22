@@ -161,10 +161,8 @@ class DisplayDialog(QDialog):
         self.focus = NoWheelComboBox()
         self.focus.addItem(tr('자동'), '')
         for key, snapshot in snapshots.items():
-            if key == 'grok':
-                continue
             for pair in pair_quotas(key, snapshot, snapshot.limits):
-                self.focus.addItem('Grok' if key == 'grokbot' else pair.label, pair.key)
+                self.focus.addItem(pair.label, pair.key)
         for service, label in SERVICES.items():
             if service not in snapshots:
                 self.focus.addItem(label, service + ':account')
@@ -350,8 +348,6 @@ class DisplayDialog(QDialog):
                 check.setChecked(quota_selected(snapshot, provider, quota.key, options.selected))
                 self.checks[key] = check
                 choices.addWidget(check)
-                if provider == 'grok':
-                    check.hide()
             credits = getattr(snapshot, "codex_credits", None)
             if provider == "codex" and credits is not None and credits.enabled and credits.badge_text is not None:
                 key = "codex/codex_credits"
@@ -447,7 +443,7 @@ class DisplayDialog(QDialog):
         grid = QGridLayout()
         grid.setHorizontalSpacing(5)
         grid.setVerticalSpacing(8)
-        directions = (tr('위'), tr('오른쪽'), tr('아래'), tr('왼쪽'))
+        directions = (tr('위'), tr('오른쪽 아래'), tr('왼쪽 아래'))
         grid.addWidget(QLabel(tr('서비스')), 0, 0)
         for column, label in enumerate(self.mode_names.values(), 1):
             title = QLabel(label.replace(' ', '\n', 1))
@@ -578,7 +574,7 @@ class DisplayDialog(QDialog):
         self.hover = QCheckBox(tr('버튼 중앙에 올리면 전체, 호에 올리면 해당 서비스 미리보기'))
         self.hover.setChecked(options.orbit_hover)
         controls.addRow(self.hover)
-        note = QLabel(tr('Gemini는 Antigravity의 Gemini 한도, Grok은 Cursor 주간 한도를 표시합니다.'))
+        note = QLabel(tr('Gemini는 Antigravity의 Gemini 한도를 표시합니다.'))
         note.setWordWrap(True)
         targets.addRow(note)
         sections.addStretch()
@@ -655,14 +651,14 @@ class DisplayDialog(QDialog):
 
     def choose_service(self, mode, key, enabled):
         if mode not in ('taskbar', 'orbit') or enabled:
-            self.periods[mode, key] = (2 if key == 'grokbot' else 3) if enabled else 0
+            self.periods[mode, key] = 3 if enabled else 0
         self.period_mode.setCurrentIndex(self.period_mode.findData(mode))
         self.show_periods()
         if hasattr(self, 'preview') and getattr(self, 'view', '') == 'services':
             self.preview.follow_mode(mode)
 
     def period_mask(self, mode, key):
-        default = 2 if key == 'grokbot' else 3
+        default = 3
         if (mode, key) in self.periods:
             return self.periods[mode, key]
         if mode in ('taskbar', 'orbit') or self.mode.currentData() == 'smart':
@@ -682,7 +678,7 @@ class DisplayDialog(QDialog):
             active = self.columns[mode][key].isChecked()
             mask = self.period_mask(mode, key)
             box.setChecked(active and bool(mask & (1 << j)))
-            box.setEnabled(active and not (key == 'grokbot' and not j)
+            box.setEnabled(active
                            and not (mode == 'taskbar' and self.task_auto.isChecked()))
 
     def change_period(self, key, bit, on):
@@ -708,7 +704,7 @@ class DisplayDialog(QDialog):
         for key, box in self.columns[mode].items():
             if box.isEnabled():
                 box.setChecked(True)
-            self.periods[mode, key] = 2 if key == 'grokbot' else 3
+            self.periods[mode, key] = 3
         self.show_periods()
         if hasattr(self, 'preview'):
             self.preview.follow_mode(mode)
@@ -1036,7 +1032,7 @@ class DisplayEditor(DisplayDialog):
                 box.blockSignals(True)
                 box.setChecked(active and (not col or bool(mask & (1 << (col-1)))))
                 box.setEnabled(not (mode == 'taskbar' and self.task_auto.isChecked())
-                               and (not col or active) and not (key == 'grokbot' and col == 1))
+                               and (not col or active))
                 box.blockSignals(False)
 
     def enable_every_mode(self):

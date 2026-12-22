@@ -2,7 +2,6 @@
 
 from typing import Protocol
 
-from .accounts import AccountRecord
 from .domain import QuotaLimit
 
 
@@ -30,15 +29,6 @@ class UsageSource(Protocol):
 
 class LinkedSource(UsageSource, Protocol):
     def connect(self, epoch: int, *args) -> Reading: ...
-
-
-class AccountSource(UsageSource, Protocol):
-    def login(self, epoch: int, tx, code: str, *, add_mode: bool = False) -> Reading: ...
-    def active_account(self) -> AccountRecord | None: ...
-    def list_accounts(self) -> list[AccountRecord]: ...
-    def switch_account(self, account_id: str) -> bool: ...
-    def remove_account(self, account_id: str) -> bool: ...
-    def rename_account(self, account_id: str, alias: str) -> bool: ...
 
 
 class CredentialStore(Protocol):

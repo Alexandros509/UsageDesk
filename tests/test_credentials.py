@@ -2,7 +2,7 @@ import pytest
 import win32security
 
 from usagedesk.credentials import CredentialVault
-from usagedesk.oauth import ProviderError
+from usagedesk.ports import ProviderError
 
 
 def test_real_dpapi_roundtrip_no_plaintext_and_protected_acl(tmp_path):
