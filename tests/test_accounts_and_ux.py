@@ -113,7 +113,7 @@ def test_preferences_autostart_updates_and_codex_announcement(tmp_path):
     assert ann is not None and ann.title == "Global Reset"
 
     sim = build_debug_snapshots(DebugSimulationConfig(enabled=True))
-    assert set(sim) == {"claude", "codex", "antigravity"}
+    assert set(sim) == {"claude", "codex", "antigravity", "grok"}
 
 
 def test_mainwindow_ux_toggle_pace_reset_defaults_onboarding_and_debug(tmp_path):
@@ -154,7 +154,7 @@ def test_mainwindow_ux_toggle_pace_reset_defaults_onboarding_and_debug(tmp_path)
         window.apply_debug_simulation(
             DebugSimulationConfig(enabled=True, simulate_update=True, simulate_codex_announcement=True)
         )
-        assert set(window.usage.snapshots) == {"claude", "codex", "antigravity"}
+        assert set(window.usage.snapshots) == {"claude", "codex", "antigravity", "grok"}
         assert window.has_unacknowledged_update()
         assert window.usage.codex_announcement is not None
 

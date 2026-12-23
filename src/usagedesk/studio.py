@@ -195,7 +195,8 @@ def task_cards(editor, parent, task_layout, task_group, hint):
     linked_switch(left, tr('연결된 서비스 자동 선택'), editor.task_auto)
     editor.task_toggles = {}
     for key, name in SERVICES.items():
-        vendor = {'claude': 'Anthropic', 'codex': 'ChatGPT', 'antigravity': 'Antigravity'}[key]
+        vendor = {'claude': 'Anthropic', 'codex': 'ChatGPT', 'antigravity': 'Antigravity',
+                  'grok': 'xAI · 7d'}[key]
         toggle = linked_switch(left, name+'\n'+vendor, editor.task_checks[key],
                                parent.bar.service_images[key])
         editor.task_toggles[key] = toggle

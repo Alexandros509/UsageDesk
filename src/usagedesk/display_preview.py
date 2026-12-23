@@ -76,17 +76,21 @@ def preview_data(pane):
     snapshots = dict(pane.snapshots)
     examples = []
     now = datetime.now(UTC).replace(second=0, microsecond=0)
-    for provider, numbers in zip(SERVICES, ((67, 87), (18, 33), (24, 51)), strict=True):
+    for provider, numbers in zip(SERVICES, ((67, 87), (18, 33), (24, 51), (None, 42)), strict=True):
         if provider in snapshots or pane.sessions[provider].tokens is not None:
             continue
         examples.append(provider)
         limits = []
         for j, used in enumerate(numbers):
+            if used is None:
+                continue
             key = ('five_hour', 'seven_day')[j]
             label = ('5h', '7d')[j]
             if provider == 'antigravity':
                 label = 'Gemini · ' + label
                 key = ('agy/gemini-5h', 'agy/gemini-weekly')[j]
+            if provider == 'grok':
+                key = 'account'
             limits.append(QuotaLimit(key, label, used, now + timedelta(minutes=(81, 4921)[j]),
                                      (18000, 604800)[j]))
         snapshots[provider] = Snapshot(now, limits)

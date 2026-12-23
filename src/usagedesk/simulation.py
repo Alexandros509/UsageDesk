@@ -22,6 +22,7 @@ class DebugSimulationConfig:
     codex_credits: float = 2500.0
     antigravity_5h: float = 25.0
     antigravity_7d: float = 60.0
+    grok_7d: float = 44.0
     simulate_update: bool = False
     simulate_codex_announcement: bool = False
 
@@ -82,4 +83,7 @@ def build_debug_snapshots(config: DebugSimulationConfig, now: datetime | None = 
         "claude": claude_snap,
         "codex": codex_snap,
         "antigravity": agy_snap,
+        "grok": Snapshot(fetched_at=ts, limits=[
+            QuotaLimit("account", "통합 주간 한도", config.grok_7d, ts + timedelta(days=2, hours=5), 604800),
+        ]),
     }

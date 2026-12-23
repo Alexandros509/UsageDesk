@@ -322,7 +322,7 @@ class MainWindow(QMainWindow):
         self.cpu_last = 0.0
         self.quitting = False
         self.tray_available = tray_enabled and QSystemTrayIcon.isSystemTrayAvailable()
-        self.setWindowTitle(tr("UsageDesk {p0} · Claude / Codex / Antigravity 사용량", p0=__version__))
+        self.setWindowTitle(tr("UsageDesk {p0} · Claude / Codex / Antigravity / Grok 사용량", p0=__version__))
         available = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1040, available.width() - 40), min(920, available.height() - 80))
         self.setMinimumSize(720, 480)
@@ -582,7 +582,7 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(0)
         self.bar = UsageBar(self, self.usage, self.store.directory)
         self.tray = QSystemTrayIcon(icon, self)
-        self.tray.setToolTip(tr("UsageDesk · Claude / Codex / Antigravity · 클릭하여 사용량 확인"))
+        self.tray.setToolTip(tr("UsageDesk · Claude / Codex / Antigravity / Grok · 클릭하여 사용량 확인"))
         self.tray.activated.connect(self.tray_activated)
         try:
             self.entries = self.store.load()

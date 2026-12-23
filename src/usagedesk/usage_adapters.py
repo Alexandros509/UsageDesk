@@ -4,15 +4,21 @@ import json
 
 from .antigravity import AntigravitySession
 from .applog import AppLog
-from .claude_statusline import ClaudeSession
+from .claude_cli import ClaudeSession
 from .codex_cli import CodexSession
 from .credentials import CredentialVault
 from .formatting import PROVIDER_NAMES
+from .grok_cli import GrokSession
 from .notifications import NotificationCoordinator
 from .ports import ProviderError
 from .usage_service import UsageService
 
 NOTICE_FILE = 'removed-logins.json'
+
+
+def is_link(saved):
+    # The Grok link of beta.11 has no path, because that version read the CLI's token file.
+    return (saved.get('cli_link') is True and 'cli_path' in saved) or saved.get('statusline_link') is True
 
 
 def remove_old_logins(directory, vault):
@@ -22,13 +28,12 @@ def remove_old_logins(directory, vault):
         removed = json.loads(notice.read_text('utf-8'))
     except (OSError, ValueError):
         removed = []
-    links = {'claude': 'statusline_link', 'codex': 'cli_link'}
     for key in ('claude', 'codex', 'grok', 'grokbot'):
         try:
             if not vault.exists(key):
                 continue
-            # The Grok files have no use any more, so even an unreadable one goes.
-            if key in links and vault.load(key).get(links[key]) is True:
+            # Grok Bot has no use any more, so even an unreadable file goes.
+            if key != 'grokbot' and is_link(vault.load(key)):
                 continue
             vault.delete(key)
         except ProviderError:
@@ -55,13 +60,13 @@ def create_usage_service(directory):
         'claude': ClaudeSession(vault, directory),
         'codex': CodexSession(vault, directory),
         'antigravity': AntigravitySession(vault, directory),
+        'grok': GrokSession(vault, directory),
     }
     service = UsageService(
         sessions,
         NotificationCoordinator(directory),
         PROVIDER_NAMES,
         AppLog,
-        revision=lambda key: sessions['claude'].revision() if key == 'claude' else None,
     )
     service.removed_logins = removed
     return service

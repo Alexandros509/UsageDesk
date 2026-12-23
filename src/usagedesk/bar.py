@@ -56,6 +56,7 @@ def service_icon(provider):
         "claude": "claude.svg",
         "codex": "openai.svg",
         "antigravity": "antigravity.svg",
+        "grok": "grok.svg",
     }[provider]
     renderer = QSvgRenderer((Path(__file__).parent / "assets" / filename).read_bytes())
     pixmap = QPixmap(96, 96)
@@ -646,7 +647,7 @@ class UsageBar(BarCanvas):
                 if action == "detail" and _text == tr('기본 한도 표시') and provider:
                     prefix = f'classic/{provider}/'
                     periods = tuple(x for x in self.options.periods if not x.startswith(prefix))
-                    self.apply_options(replace(self.options, periods=periods + (prefix + '3',)))
+                    self.apply_options(replace(self.options, periods=periods + (prefix + ('2' if provider == 'grok' else '3'),)))
                 elif action == "detail" and _text == tr('재연결'):
                     self.owner.open_tab(0)
                     self.pane.login(provider)

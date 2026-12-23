@@ -81,6 +81,9 @@ window.usage.snapshots['antigravity'] = normalize_antigravity({
              'reset_time': (now + timedelta(hours=3)).isoformat()}]},
     ]}},
 }, now)
+window.usage.snapshots["grok"] = Snapshot(now, [
+    QuotaLimit("account", ("Combined Weekly limit" if args.language == "en" else "통합 주간 한도"), 19, now + timedelta(days=5, hours=2), 604800),
+])
 window.usage.render()
 for card in window.usage.cards.values():
     card[0].setText("Example data · No real account" if args.language == "en" else "예시 데이터 · 실제 계정과 무관")
@@ -292,14 +295,11 @@ link_dialog.show()
 app.processEvents()
 link_dialog.grab().save(str(output / ("web-link" + ("-en" if args.language == "en" else "") + ".png")))
 link_dialog.reject()
-from pathlib import PureWindowsPath  # noqa: E402
-from types import SimpleNamespace  # noqa: E402
-
-from usagedesk.usage_ui import ClaudeLinkDialog, CliLoginDialog  # noqa: E402
+from usagedesk.usage_ui import CliLoginDialog  # noqa: E402
 
 for name, dialog in (
-    ('claude', ClaudeLinkDialog(SimpleNamespace(
-        settings=PureWindowsPath(r'C:\UsageDeskDemo\.claude\settings.json')), window)),
+    ('claude', CliLoginDialog('claude', window, r'C:\UsageDeskDemo\claude.exe')),
+    ('grok', CliLoginDialog('grok', window, r'C:\UsageDeskDemo\grok.exe')),
     ('codex', CliLoginDialog('codex', window, r'C:\UsageDeskDemo\codex.exe')),
 ):
     dialog.show()

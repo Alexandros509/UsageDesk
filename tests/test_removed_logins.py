@@ -13,8 +13,9 @@ def test_old_sign_ins_are_deleted_and_links_stay(tmp_path):
     vault.save('claude', {'access_token': 'old', 'refresh_token': 'old'})
     vault.save('codex', {'cli_link': True, 'cli_path': 'C:/codex.cmd'})
     vault.save('antigravity', {'cli_link': True, 'cli_path': 'C:/agy.exe'})
-    (vault.directory / 'grok.dpapi').write_bytes(b'unreadable')
-    assert create_usage_service(tmp_path).removed_logins == ['claude', 'grok']
+    vault.save('grok', {'cli_link': True})  # beta.11 read the CLI's token file through this.
+    (vault.directory / 'grokbot.dpapi').write_bytes(b'unreadable')
+    assert create_usage_service(tmp_path).removed_logins == ['claude', 'grok', 'grokbot']
     assert sorted(p.name for p in vault.directory.glob('*.dpapi')) == ['antigravity.dpapi', 'codex.dpapi']
     # The notice returns until it is closed.
     app = QApplication.instance() or QApplication([])
@@ -30,16 +31,25 @@ def test_old_sign_ins_are_deleted_and_links_stay(tmp_path):
         app.processEvents()
 
 
-def test_display_settings_forget_grok(tmp_path):
+def load(tmp_path, **values):
     store = DisplayStore(tmp_path)
-    settings = store.settings
-    settings.setValue('mode', 'custom')
-    settings.setValue('selected', ['grok/account', 'grokbot/weekly'])
-    settings.setValue('orbit_order', ['grokbot', 'codex', 'claude', 'antigravity'])
-    settings.setValue('orbit_services', ['grokbot'])
-    settings.setValue('taskbar_services', ['grokbot', 'codex'])
-    options = store.load()
-    assert options.mode == 'smart' and options.selected == ()
-    assert options.orbit_order == ('codex', 'claude', 'antigravity')
-    assert options.orbit_services == ('claude', 'codex', 'antigravity')
-    assert options.taskbar_services == ('codex',)
+    for key, value in values.items():
+        store.settings.setValue(key, value)
+    return store.load()
+
+
+def test_display_settings_of_grok_bot_move_to_grok(tmp_path):
+    options = load(tmp_path, mode='custom', selected=['grok/account', 'grokbot/weekly', 'codex/five_hour'],
+                   focus_key='grokbot:account', orbit_order=['grokbot', 'codex', 'claude', 'antigravity'],
+                   orbit_services=['grokbot'], taskbar_services=['grokbot', 'codex'],
+                   periods=['classic/grokbot/2'])
+    assert options.mode == 'custom' and options.selected == ('grok/account', 'codex/five_hour')
+    assert options.focus_key == 'grok:account' and options.mask('classic', 'grok') == 2
+    assert options.orbit_order == ('grok', 'codex', 'claude', 'antigravity')
+    assert options.orbit_services == ('grok',) and options.taskbar_services == ('grok', 'codex')
+
+
+def test_display_settings_of_beta_12_get_grok_back(tmp_path):
+    options = load(tmp_path, orbit_order=['codex', 'claude', 'antigravity'], orbit_services=['codex'])
+    assert options.orbit_order == ('codex', 'claude', 'antigravity', 'grok')
+    assert options.orbit_services == ('codex', 'grok')

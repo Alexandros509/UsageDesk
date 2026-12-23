@@ -9,7 +9,7 @@ from .formatting import (
 )
 from .i18n import tr
 
-SERVICES = {'claude': 'Claude', 'codex': 'Codex', 'antigravity': 'Gemini'}
+SERVICES = {'claude': 'Claude', 'codex': 'Codex', 'antigravity': 'Gemini', 'grok': 'Grok'}
 
 
 def brief(pair, quota, options):

@@ -228,7 +228,7 @@ class Dial(QWidget):
                     continue
                 pair = self.controller.services[key]
                 for radius, quota in ((43, pair.week), (34.6, pair.five)):
-                    if quota is None and pair.snapshot:
+                    if quota is None and (pair.snapshot or (key == 'grok' and radius < 40)):
                         continue
                     rect = QRectF(50-radius, 50-radius, radius*2, radius*2)
                     start = 90 + span/2 - i*step

@@ -27,6 +27,11 @@ def _valid_hex(value, default: str) -> str:
     return default
 
 
+def current_name(value):
+    """Up to beta.11 the Cursor limit of Grok Bot stood in the place that Grok has now."""
+    return value.replace('grokbot/weekly', 'grok/account').replace('grokbot', 'grok')
+
+
 class DisplayStore:
     def __init__(self, directory):
         self.path = directory / "display.ini"
@@ -65,7 +70,9 @@ class DisplayStore:
             values = self.settings.value(key, [])
             if isinstance(values, str):
                 values = [values]
-            return tuple(v for v in values if isinstance(v, str)) if isinstance(values, list) else ()
+            if not isinstance(values, list):
+                return ()
+            return tuple(dict.fromkeys(current_name(v) for v in values if isinstance(v, str)))
         legacy_tray = self.settings.value("placement") == "tray"
         monitor = self.settings.value('monitor_id', '')
         if not isinstance(monitor, str) or len(monitor) != 64 or any(c not in '0123456789abcdef' for c in monitor):
@@ -73,16 +80,12 @@ class DisplayStore:
         focus = self.settings.value('focus_key', '')
         if not isinstance(focus, str) or len(focus) > 200:
             focus = ''
-        # Grok stopped being a display service in beta.12; forget what older settings say about it.
-        order = tuple(k for k in selection('orbit_order') if k in SERVICES)
-        if focus.split(':')[0] not in SERVICES:
-            focus = ''
-        chosen = selection('selected')
-        selected = tuple(k for k in chosen if not k.startswith(('grok/', 'grokbot/')))
-        def services(key, default):
-            values = saved(key, default)
-            kept = tuple(k for k in values if k in SERVICES or k == 'auto')
-            return kept if kept or not values else default
+        focus = current_name(focus)
+        order = selection('orbit_order')
+        orbit = selection('orbit_services') if self.settings.contains('orbit_services') else tuple(SERVICES)
+        if sorted((*order, 'grok')) == sorted(SERVICES):  # Saved by beta.12, which had no Grok.
+            order += ('grok',)
+            orbit += ('grok',) if orbit else ()
         def saved(key, default):
             return selection(key) if self.settings.contains(key) else default
         def modes(key):
@@ -110,8 +113,8 @@ class DisplayStore:
             choice("appearance", ("system", "light", "dark"), "system"),
             icons,
             percentages or not icons,
-            choice("mode", ("smart", "custom"), "smart") if selected or not chosen else "smart",
-            selected,
+            choice("mode", ("smart", "custom"), "smart"),
+            selection("selected"),
             selection("programs"),
             choice("length", ("auto", "wide", "full"), "auto"),
             choice("placement", ("floating", "top", "bottom"), "floating"),
@@ -136,8 +139,8 @@ class DisplayStore:
                    'capsule' if self.settings.value('resume_surface') == 'mini' else 'classic'),
             focus,
             order if sorted(order) == sorted(SERVICES) else tuple(SERVICES),
-            services('orbit_services', tuple(SERVICES)),
-            services('taskbar_services', ('auto',)),
+            orbit,
+            saved('taskbar_services', ('auto',)),
             boolean('taskbar_enabled', 'false'),
             boolean('resume_taskbar', 'false'),
             boolean('orbit_hover'),

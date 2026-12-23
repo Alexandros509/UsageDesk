@@ -18,12 +18,14 @@ PROVIDER_NAMES: dict[str, str] = {
     "claude": "Claude",
     "codex": "Codex",
     "antigravity": "Antigravity",
+    "grok": "Grok",
 }
 
 STATUS_PAGE_URLS: dict[str, str] = {
     "claude": "https://status.claude.com",
     "codex": "https://status.openai.com/",
     "antigravity": "https://status.cloud.google.com/",
+    "grok": "https://status.x.ai/",
 }
 
 
@@ -31,6 +33,7 @@ PROVIDER_ACCENT_HEX: dict[str, str] = {
     "claude": "#d97757",
     "codex": "#10a37f",
     "antigravity": "#4ade80",
+    "grok": "#38bdf8",
 }
 
 DEFAULT_ELEMENT_COLORS: dict[str, str] = {
@@ -187,6 +190,9 @@ def limit_color_hex(
         if shape == "dashed_circle":
             return ("#60a5fa", "#2563eb", "#1e3a8a")[tier]
         return ("#2dd4bf", "#0d9488", "#134e4a")[tier]
+
+    if provider == "grok":
+        return ("#34d399", "#f59e0b", "#ef4444")[tier]
 
     if provider == "antigravity":
         if shape == "dashed_circle":

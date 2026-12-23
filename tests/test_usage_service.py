@@ -50,7 +50,6 @@ def create(key):
         Mock(),
         {},
         Mock(),
-        revision=lambda key: None,
         uniform=lambda lo, hi: lo,
     )
     assert service.restored(key, 7, True, None)
@@ -79,28 +78,6 @@ def test_reconnect_drops_late_results_and_disconnect_clears():
     assert not s.snapshots and not list(s.wake_targets())
 
 
-def test_changed_source_is_read_again_without_waiting_for_the_interval():
-    s, _ = create("claude")
-    current = [1]
-    s.revision = lambda key: current[0]
-
-    def due(now):
-        list(s.tick((), now))
-        return s.begin("claude", PREFS, now) is not None
-
-    def done(now):
-        s.finish("claude", 7, None, ProviderError("CLAUDE_LINK_REPLACED"), PREFS, now, NOW)
-
-    assert due(0)
-    done(0)
-    assert not due(11)  # Unchanged.
-    current[0] = 2
-    assert not due(9)  # At most one read in ten seconds.
-    assert due(12)  # A change also restarts a source that had stopped.
-    done(12)
-    assert s.errors["claude"] == "CLAUDE_LINK_REPLACED" and not due(30)
-
-
 def test_rate_limit_resume_debounce_and_manual_override():
     s, source = create("codex")
     assert s.begin("codex", PREFS, 0)
@@ -116,8 +93,17 @@ def test_rate_limit_resume_debounce_and_manual_override():
     assert not s.login_blocked("codex", 52)
 
 
-def test_partial_snapshot_never_carries_across_a_reset():
-    key = "antigravity"
+def test_a_missing_claude_report_stops_polling_until_reconnect():
+    s, source = create("claude")
+    assert s.begin("claude", PREFS, 0)
+    assert not s.finish("claude", 7, None, ProviderError("CLAUDE_REPORT_MISSING"), PREFS, 1, NOW)
+    assert s.begin("claude", PREFS, 100000) is None and not list(s.wake_targets())
+    s.connect("claude", 100001, "path")
+    assert not s.policies["claude"].halted
+
+
+@pytest.mark.parametrize("key", ["antigravity", "grok"])
+def test_partial_snapshot_never_carries_across_a_reset(key):
     s, _ = create(key)
     for t, percent, reset, expected in [
         (0, 30, NOW, 30),
@@ -148,7 +134,7 @@ def test_settings_failure_does_not_apply_alerts():
     alerts.reset_defaults.assert_called_once()
 
 
-def test_ended_claude_windows_are_not_shown_and_the_reset_is_still_reported(tmp_path):
+def test_a_window_missing_between_two_periods_still_reports_the_reset(tmp_path):
     from usagedesk.notifications import NotificationCoordinator
 
     s, _ = create("claude")
@@ -160,8 +146,7 @@ def test_ended_claude_windows_are_not_shown_and_the_reset_is_still_reported(tmp_
     s.begin("claude", PREFS, 0)
     s.finish("claude", 7, reading(95, NOW), None, PREFS, 1, NOW)
     s.begin("claude", PREFS, 20, True)
-    s.finish("claude", 7, None, ProviderError("USAGE_UNAVAILABLE"), PREFS, 21, NOW)
-    assert "claude" not in s.snapshots
+    s.finish("claude", 7, SimpleNamespace(limits=[]), None, PREFS, 21, NOW)
     s.begin("claude", PREFS, 40, True)
     s.finish("claude", 7, reading(2, NOW + timedelta(hours=5)), None, PREFS, 41, NOW)
     assert [kind for kind, _ in seen[-1]] == ["reset"]

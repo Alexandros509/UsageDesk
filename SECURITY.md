@@ -6,17 +6,17 @@ UsageDesk starts official CLIs and launches user-selected local files.
 
 - UsageDesk does not sign in to any AI service and does not read or store passwords,
   tokens or cookies.
-- Claude: connecting changes `statusLine` in the Claude Code `settings.json` to a
-  script in UsageDesk's data folder. The script stores only the 5-hour and 7-day
-  percentages, reset times and the time received, then runs the status line that was
-  configured before. Disconnecting restores the original setting. A status line that
-  was changed after connecting is left alone.
-- Codex and Antigravity: the installed official CLI is started for each query and
-  handles sign-in and its own network traffic. Its credential files are not read.
+- Claude, Codex, Antigravity and Grok: the installed official program is started for
+  each query and handles sign-in and its own network traffic. Its credential files are
+  not read.
+- The Claude query runs `claude -p /usage` without tools, MCP servers or a saved
+  session. API keys and tokens in environment variables are not passed to it.
+- If beta.12 changed `statusLine` in the Claude Code `settings.json`, the original
+  setting is restored. A status line that was changed afterwards is left alone.
 - Only the link status and CLI paths are stored, with current-user Windows DPAPI and
   restricted local ACLs.
-- The first start of beta.12 deletes Claude, Codex, Grok and Grok Bot connection data
-  stored by earlier versions. This does not revoke sessions on the service side.
+- The first start of beta.12 or later deletes sign-in data stored by beta.11 and
+  earlier, including Grok Bot. This does not revoke sessions on the service side.
 - No UsageDesk telemetry or collection server. The app itself sends requests only for
   update checks and the optional Codex reset watch, over HTTPS.
 - HTTP redirects and automatic proxy environment configuration are disabled.

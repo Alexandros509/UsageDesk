@@ -185,7 +185,7 @@ def _diagnosis_for_error(provider: str, code: str | None) -> tuple[str, list[str
     if code == "USAGE_UNAVAILABLE":
         return (
             "The connection works, but no current usage value is available yet.",
-            ["For Claude, send a message in Claude Code on a Pro, Max or Ultra plan."],
+            ["Refresh later. For Claude, check that the account has a Pro, Max or Ultra plan."],
             "High",
         )
     if code in {"CODEX_NOT_FOUND", "CODEX_COMMAND_FAILED"}:
@@ -197,10 +197,25 @@ def _diagnosis_for_error(provider: str, code: str | None) -> tuple[str, list[str
             ],
             "High",
         )
-    if code == "CLAUDE_LINK_REPLACED":
+    if code in {"CLAUDE_NOT_FOUND", "CLAUDE_COMMAND_FAILED"}:
         return (
-            "Another program or setting replaced the Claude Code status line.",
-            ["Connect Claude again from the Usage tab."],
+            "Claude Code was not found or did not answer /usage.",
+            ["Verify the Claude Code path in Usage -> Claude.", "Update Claude Code, then connect again."],
+            "High",
+        )
+    if code == "CLAUDE_REPORT_MISSING":
+        return (
+            "Claude Code answered /usage without plan limits, so polling stopped.",
+            [
+                "Sign in to Claude Code with a Pro, Max or Ultra account (claude auth login).",
+                "Update Claude Code, then connect again from the Usage tab.",
+            ],
+            "High",
+        )
+    if code in {"GROK_NOT_FOUND", "GROK_COMMAND_FAILED"}:
+        return (
+            "Grok CLI was not found or its agent mode returned an error.",
+            ["Verify the Grok CLI path in Usage -> Grok.", "Update Grok CLI, then connect again."],
             "High",
         )
     if code == "CLAUDE_BACKUP_INVALID":
@@ -259,11 +274,13 @@ def run_diagnostics(usage_pane, refresh_mode: str, refresh_interval: int, displa
         creds: dict[str, str] = {}
         notes = ""
         if key == "claude":
-            creds["Auth Path"] = "Claude Code status line (no sign-in)"
+            creds["Auth Path"] = "Official Claude Code (/usage)"
         elif key == "codex":
             creds["Auth Path"] = "Official Codex CLI (app-server)"
         elif key == "antigravity":
             creds["Auth Path"] = "Official Antigravity CLI (agy.exe)"
+        elif key == "grok":
+            creds["Auth Path"] = "Official Grok CLI (agent mode)"
 
         started = time.monotonic()
         epoch = session.epoch

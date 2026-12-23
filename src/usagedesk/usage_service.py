@@ -30,19 +30,16 @@ class UsageService:
         names: Mapping[str, str],
         log: EventLog,
         *,
-        revision: Callable[[str], object | None],
         uniform: Callable[[float, float], float] = random.uniform,
     ):
         self.sessions = sessions
         self.notifications = notifications
         self.names = names
         self.log = log
-        self.revision = revision
         self.uniform = uniform
         self.snapshots: dict[str, Reading] = {}
         self.errors: dict[str, str] = {}
         self.last_fetch = float("-inf")
-        self.revisions = {}
         self.policies = {key: RefreshPolicy() for key in self.sessions}
         self.smart_policy = SmartRefreshPolicy()
         self.reset_schedules = {key: ResetVerificationSchedule() for key in self.sessions}
@@ -120,28 +117,12 @@ class UsageService:
             if source.tokens is not None and not self.policies[key].halted
         )
 
-    def tick(self, busy, now):
-        self.check_updates(busy, now)
+    def tick(self, now):
         for key in self.sessions:
             verify = self.reset_schedules[key].pop_due(now)
             if verify:
                 self.log.event("Refresh", f"{key} precision reset verification triggered")
             yield key, verify
-
-    def check_updates(self, busy, now):
-        """Read again as soon as a source says that its data changed on disk."""
-        for key, source in self.sessions.items():
-            revision = self.revision(key)
-            if (
-                revision is None
-                or key in busy
-                or source.tokens is None
-                or now - self.policies[key].last_start < 10
-            ):
-                continue
-            if revision != self.revisions.get(key):
-                self.revisions[key] = revision
-                self.policies[key].reconnect()
 
     @staticmethod
     def _primary_utilization(snapshot) -> float | None:
@@ -181,7 +162,7 @@ class UsageService:
             error = ProviderError("USAGE_UNAVAILABLE")
         policy = self.policies[key]
         partial = (
-            key == "antigravity"
+            key in {"antigravity", "grok"}
             and not error
             and value.limits
             and all(q.used_percent is None for q in value.limits)
@@ -208,16 +189,13 @@ class UsageService:
         )
         if error:
             self.errors[key] = error.code
-            if key == "claude" and error.code == "USAGE_UNAVAILABLE":
-                self.snapshots.pop(key, None)  # Every window it described has ended.
             self.log.warning("Refresh", f"{key} refresh failed: {error.code}")
             if error.code in {
                 "STORAGE_ERROR",
                 "AGY_NOT_FOUND",
                 "CODEX_NOT_FOUND",
-                "CLAUDE_LINK_REPLACED",
-                "CLAUDE_BACKUP_INVALID",
-                "CLAUDE_SETTINGS_INVALID",
+                "GROK_NOT_FOUND",
+                "CLAUDE_REPORT_MISSING",
             }:
                 policy.halted = True
         elif partial:

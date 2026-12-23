@@ -1,5 +1,17 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-beta.13
+
+[beta.12와 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.12...v0.2.0-beta.13)
+
+### beta.13 Claude 조회 수정과 Grok 복원
+
+- **Claude**: beta.12의 상태 줄 방식은 터미널에서 실행한 Claude Code에서만 값을 받아, 데스크톱 앱만 쓰면 사용량이 나오지 않았습니다. 이제 공식 Claude Code의 `/usage` 결과를 갱신 주기마다 읽습니다. 터미널용과 데스크톱 앱에 포함된 Claude Code를 모두 찾으며, 조회에 모델을 호출하지 않습니다. 모델별 한도도 다시 표시합니다.
+- **상태 줄 복원**: beta.12에서 Claude를 연결했다면 첫 실행 때 원래 상태 줄 설정으로 되돌리고 새 방식으로 전환합니다. 다시 연결할 필요가 없습니다.
+- **Grok**: 설치된 공식 Grok CLI에서 계정 한도를 조회합니다. 로그인과 토큰 갱신은 CLI가 맡고 UsageDesk는 토큰을 읽지 않습니다. 사용량 탭에서 다시 연결하세요.
+- **바뀔 수 있는 부분**: Claude의 `usage_report` 형식은 공식 문서에 실험적 기능으로 적혀 있고, Grok의 조회 항목은 xAI 사용 안내서에 없습니다. 프로그램 업데이트로 조회가 멈출 수 있으며, 그때는 수치를 추정하지 않고 오류를 표시합니다.
+- **Cursor**는 계속 공식 페이지에서 확인합니다. 이전의 Grok Bot 조회는 Cursor 웹 세션 토큰을 쓰는 방식이라 되살리지 않았습니다.
+
 ## 0.2.0-beta.12
 
 [beta.11과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.11...v0.2.0-beta.12)

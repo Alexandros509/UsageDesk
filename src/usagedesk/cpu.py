@@ -5,7 +5,7 @@ import time
 from ctypes import wintypes
 from dataclasses import dataclass
 
-AI_EXECUTABLES = {'claude': {'claude.exe'}, 'codex': {'codex.exe'},
+AI_EXECUTABLES = {'claude': {'claude.exe'}, 'codex': {'codex.exe'}, 'grok': {'grok.exe'},
                   'antigravity': {'agy.exe', 'antigravity.exe', 'antigravity ide.exe'}}
 
 

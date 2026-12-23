@@ -13,7 +13,7 @@ from usagedesk.rules.reading import Snapshot
 from usagedesk.usage_ui import UsagePane
 
 
-@pytest.mark.parametrize("provider", ["claude", "codex", "antigravity"])
+@pytest.mark.parametrize("provider", ["claude", "codex", "antigravity", "grok"])
 @pytest.mark.parametrize("index,method,arguments", [
     (0, "login", ()), (1, "refresh", (True,)), (2, "disconnect", ()),
 ])
@@ -55,7 +55,7 @@ def test_live_controller_shows_snapshot_preserves_stale_and_logout(tmp_path, mon
         pane.refresh("claude", True)
         pump(app, pane)
         assert pane.snapshots["claude"] == snapshot
-        assert "마지막 Claude Code 응답" in pane.cards["claude"][0].text()
+        assert "마지막 성공 조회" in pane.cards["claude"][0].text()
         assert "42.5%" in pane.cards["claude"][1].itemAt(0).widget().text()
 
         def fail(_):

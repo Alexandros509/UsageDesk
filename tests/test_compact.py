@@ -100,7 +100,7 @@ def test_display_editor_exposes_all_modes_and_preserves_previous_placement(windo
             assert result.surface_mode == mode and result.placement == 'bottom'
             assert result.tray_mode == (mode == 'tray')
         dialog.slots[0].setCurrentIndex(1)
-        assert dialog.value().orbit_order == ('codex', 'claude', 'antigravity')
+        assert dialog.value().orbit_order == ('codex', 'claude', 'antigravity', 'grok')
         dialog.taskbar_enabled.setChecked(True)
         assert dialog.value().taskbar_enabled
     finally:
@@ -335,24 +335,24 @@ def test_orbit_and_taskbar(window):
     widget, app = window
     bar = widget.bar
     options = replace(bar.options, surface_mode='orbit', taskbar_enabled=True,
-                      taskbar_services=('codex', 'antigravity'), orbit_numbers=())
+                      taskbar_services=('codex', 'grok'), orbit_numbers=())
     assert bar.apply_options(options)
     app.processEvents()
     assert bar.store.load() == options
     surface = bar.compact
     orbit = surface.orbit
-    assert orbit.isVisible() and set(surface.windows) == {'codex', 'antigravity'}
+    assert orbit.isVisible() and set(surface.windows) == {'codex', 'grok'}
     assert orbit.grab().toImage().pixelColor(0, 0).alpha() == 0
     assert not preview(surface.services['codex'], surface).isNull()
     orbit.zone = 'all'
     orbit.show_preview()
-    assert len(orbit.preview.rows) == 3
-    orbit.zone = 'codex'
+    assert len(orbit.preview.rows) == 4
+    orbit.zone = 'grok'
     orbit.show_preview()
     assert len(orbit.preview.rows) == 1
     QTest.mouseClick(orbit, Qt.LeftButton)
     app.processEvents()
-    assert len(orbit.expansion.findChildren(Item)) == 3
+    assert len(orbit.expansion.findChildren(Item)) == 4
     QTest.keyClick(orbit.expansion, Qt.Key_Escape)
     assert orbit.expansion is None
     QTest.mouseClick(orbit, Qt.LeftButton)
@@ -720,12 +720,13 @@ def test_orbit_hover_zones_and_missing_monitor(window):
     app.processEvents()
     assert app.primaryScreen().availableGeometry().contains(orbit.geometry())
     for point, key in ((QPoint(30, 30), 'all'), (QPoint(30, 5), 'claude'),
-                       (QPoint(52, 42), 'codex'), (QPoint(8, 42), 'antigravity')):
+                       (QPoint(55, 30), 'codex'), (QPoint(30, 55), 'antigravity'),
+                       (QPoint(5, 30), 'grok')):
         QTest.mouseMove(orbit, point)
         app.processEvents()
         assert orbit.zone == key
         orbit.show_preview()
-        assert len(orbit.preview.rows) == (3 if key == 'all' else 1)
+        assert len(orbit.preview.rows) == (4 if key == 'all' else 1)
 
 
 def test_narrow_preview_wraps_without_changing_live_bar(window):
@@ -772,7 +773,7 @@ def test_small_taskbar_preview_preserves_all_hit_targets(window):
             preview.refresh()
             assert preview.scroll.geometry().bottom() < preview.height()
             assert preview.image.width() <= preview.scroll.viewport().width()
-            assert len(preview.hits) == 3
+            assert len(preview.hits) == 4
             for rect in preview.hits.values():
                 assert preview.scroll.viewport().rect().contains(rect.toAlignedRect())
 
@@ -953,13 +954,14 @@ def test_unchanged_refresh_reuses_pairs_until_connection_changes(window, monkeyp
     clock.now.return_value += timedelta(minutes=1)
     bar.refresh()
     assert bar.compact.pairs is not previous
-    assert 'antigravity' not in bar.compact.strip.buttons
-    pane.sessions['antigravity'].tokens = True
-    bar.refresh()
-    assert 'antigravity' in bar.compact.strip.buttons
-    pane.sessions['antigravity'].tokens = None
-    bar.refresh()
-    assert 'antigravity' not in bar.compact.strip.buttons
+    for key in ('antigravity', 'grok'):
+        assert key not in bar.compact.strip.buttons
+        pane.sessions[key].tokens = True
+        bar.refresh()
+        assert key in bar.compact.strip.buttons
+        pane.sessions[key].tokens = None
+        bar.refresh()
+        assert key not in bar.compact.strip.buttons
 
 
 def test_card_reuses_rows_and_advances_pace_without_duplicate_clicks(window):
@@ -1043,7 +1045,7 @@ def test_tray_preview_defaults_to_list_without_polluting_live_data(window):
     app.processEvents()
     preview = widget.display_editor.preview
     assert preview.mode == 'tray' and preview.states['tray'].currentIndex() == 2
-    assert len(preview.rows_hit) == 3 and not preview.hits
+    assert len(preview.rows_hit) == 4 and not preview.hits
     assert 'Gemini' in preview.source.text()
     point = next(iter(preview.rows_hit.values())).center()
     QTest.mouseClick(preview.image, Qt.LeftButton, pos=point)
@@ -1105,7 +1107,7 @@ def test_account_overview_preserves_every_detail(window):
     widget.navigate(0)
     app.processEvents()
     overview = widget.usage.overview
-    assert len(overview.cells) == 3
+    assert len(overview.cells) == 4
     assert set(overview.buttons) == set(overview.cards)
     for key, button in overview.buttons.items():
         assert not button.visibleRegion().isEmpty()

@@ -9,13 +9,13 @@
 **AI usage limits and your favorite programs and files, in one Windows toolbar.**<br/>
 **3 AI Services Unified · Pace Graph & Alerts · Program & Web Launcher**
 
-*An independent Windows desktop utility that tracks quotas and reset timers for Claude, Codex, and Antigravity with shape-coded gauges and pace graphs — while launching your favorite apps, documents, and web links from the same bar.*
+*An independent Windows desktop utility that tracks quotas and reset timers for Claude, Codex, Antigravity, and Grok with shape-coded gauges and pace graphs — while launching your favorite apps, documents, and web links from the same bar.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.2.0--beta.12-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-0.2.0--beta.13-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20574%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20607%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -42,7 +42,7 @@
 
 <sub>Windows 11 x64 · Installer EXE · Portable ZIP · Python 3.13 + uv &nbsp;·&nbsp; <a href="#-privacy-local-storage--security-policy">No Stored Sign-ins · Zero Telemetry</a></sub>
 
-**[Download the beta.12 installer](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.12/UsageDesk-0.2.0-beta.12-Setup.exe)** · [Installer SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.12/UsageDesk-0.2.0-beta.12-Setup.exe.sha256) · [Portable ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.12/UsageDesk-0.2.0-beta.12-windows-x64.zip)
+**[Download the beta.13 installer](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.13/UsageDesk-0.2.0-beta.13-Setup.exe)** · [Installer SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.13/UsageDesk-0.2.0-beta.13-Setup.exe.sha256) · [Portable ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.13/UsageDesk-0.2.0-beta.13-windows-x64.zip)
 
 <p>
   <a href="#-background-comparison--fit-check">Background &amp; Fit</a> ·
@@ -62,7 +62,7 @@
 
 > [!IMPORTANT]
 > **Independent Open-Source Windows Utility · Direct Local Requests**<br/>
-> Inspired by [Usage4Claude](https://github.com/f-is-h/Usage4Claude) (MIT), UsageDesk is an independent Windows application written in Python/Qt. It is not an official Windows port and is not affiliated with Anthropic, OpenAI, or Google. It reads only the values that each service's official program provides on your PC, and never reads or stores sign-in tokens or cookies. There are no analytics or collection servers.
+> Inspired by [Usage4Claude](https://github.com/f-is-h/Usage4Claude) (MIT), UsageDesk is an independent Windows application written in Python/Qt. It is not an official Windows port and is not affiliated with Anthropic, OpenAI, Google, or xAI. It reads only the values that each service's official program provides on your PC, and never reads or stores sign-in tokens or cookies. There are no analytics or collection servers.
 
 <div align="center">
 
@@ -76,16 +76,15 @@
 
 ---
 
-[Changelog](CHANGELOG.md) · [Latest public prerelease 0.2.0-beta.12](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.12) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
+[Changelog](CHANGELOG.md) · [Latest public prerelease 0.2.0-beta.13](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.13) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
 
-### Official sources in beta.12
+### beta.13 Claude fix and Grok
 
-- Removed UsageDesk's own Claude and Codex sign-ins and its private Grok and Cursor queries. Signing in with another app's client ID or using web session tokens can break a service's terms or get an account restricted.
-- **Claude** receives the 5-hour and 7-day usage that Claude Code passes to its status line. It updates **only while you use Claude Code** on a Pro, Max or Ultra plan. An existing status line keeps running, and disconnecting restores the original setting.
-- **Codex** reads limits and credits from the installed official Codex CLI (`codex app-server`). The CLI manages sign-in.
-- **Grok and Cursor** are no longer queried, because we found no official way for other apps to read that usage. Buttons in the Usage tab open the official pages.
-- **Updating** deletes the Claude, Codex, Grok and Grok Bot connection data that earlier versions stored on this PC. Connect Claude and Codex again in the Usage tab. Check your account settings for sign-in sessions that remain on the service side.
-- **Removed features**: switching between several Claude or Codex accounts, Claude per-model limits and extra usage amounts, and Grok and Grok Bot numbers.
+- **Claude**: the status line link in beta.12 received values only from Claude Code in a terminal, so nothing appeared if you used only the desktop app. UsageDesk now reads `/usage` from the official Claude Code on the refresh schedule. It finds both the terminal version and the one inside the desktop app, and the query does not call a model. Per-model limits are back.
+- **Status line restored**: if you connected Claude in beta.12, the first start restores your original status line setting and switches to the new method. You do not need to reconnect.
+- **Grok**: the account limit comes from the installed official Grok CLI. The CLI handles sign-in and token renewal, and UsageDesk does not read its tokens. Reconnect it in the Usage tab.
+- **What may change**: the official docs mark the Claude `usage_report` format as experimental, and the xAI user guide does not list the Grok query. A program update may stop either one. UsageDesk then shows an error instead of estimating numbers.
+- **Cursor** still opens its official page. The earlier Grok Bot query used a Cursor web session token, so it stays removed.
 
 ### Update checks in beta.11
 
@@ -115,7 +114,7 @@ If beta.10 or earlier hits the old rate limit, use the installer or ZIP above. D
 
 ### Settings in beta.9
 
-- **Usage & Accounts** compares 5-hour and weekly limits, reset countdowns and connection status for Claude, Codex and Gemini. Select a service for account controls and detailed limits. A dash means no value is available.
+- **Usage & Accounts** compares 5-hour and weekly limits, reset countdowns and connection status for Claude, Codex, Gemini and Grok. Select a service for account controls and detailed limits. A dash means no value is available.
 - Select a mode count to open the service matrix. Enable all five modes together or choose a subset and a default. Preview the combined layout inline or open a mode for a focused preview.
 - Colored buttons in diagnostics open the matching settings. Graph settings and the preview align side by side in wide windows.
 - **Shortcuts** keeps existing programs, files, folders and web links together.
@@ -179,9 +178,9 @@ Drag each floating window to save its own position. Fold the capsule separately 
 
 ## 📌 Background, Comparison & Fit Check
 
-Working across Claude, Codex, and Antigravity means constantly opening separate browser tabs just to check when five-hour or weekly quotas run out and reset. **UsageDesk** eliminates that context switching and keeps everything visible in one compact Windows bar.
+Working across Claude, Codex, Antigravity, and Grok means constantly opening separate browser tabs just to check when five-hour or weekly quotas run out and reset. **UsageDesk** eliminates that context switching and keeps everything visible in one compact Windows bar.
 
-- **Compare quotas and resets** for Claude, Codex and Gemini on the bar.
+- **Compare quotas and resets** for Claude, Codex, Gemini and Grok on the bar.
 - **Instant visual clarity**: Shape-coded gauges (5h circle, 7d dashed circle, model rounded square, Extra Usage chamfered square with currency spend, Codex credits hexagon), 3-tier usage-based severity colors, 1-click spring-animated used/remaining toggle, and a weekly Pace Graph.
 - **Built-in refresh resilience**: Adaptive Smart Refresh (`1m → 3m → 5m → 10m`), post-reset verification polls (`+1s / +10s / +30s`), Windows sleep-wake recovery refresh, and exponential backoff.
 - **Quota bar + desktop launcher in one**: Pin EXE/BAT/Python scripts, HTML pages, PDFs, folders, documents, and web links next to your gauges, with floating / top- or bottom-docked AppBar / tray-only placement and multi-monitor restore.
@@ -203,7 +202,7 @@ Working across Claude, Codex, and Antigravity means constantly opening separate 
     <td width="50%" valign="top">
       <h4>✅ Great fit if you...</h4>
       <ul>
-        <li>Use <strong>two or more</strong> of Claude, Codex, or Antigravity and plan work around reset windows</li>
+        <li>Use <strong>two or more</strong> of Claude, Codex, Antigravity, or Grok and plan work around reset windows</li>
         <li>Want <strong>used/remaining, Extra Usage spend, Codex credits, and burn pace</strong> visible without leaving your IDE</li>
         <li>Want <strong>Windows tray alerts</strong> before hitting limits plus quick-launch shortcuts on the same bar</li>
       </ul>
@@ -221,7 +220,7 @@ Working across Claude, Codex, and Antigravity means constantly opening separate 
 
 | Area | Delivered Scope | Status |
 | --- | --- | --- |
-| **Multi-provider Bar & Launcher** | Claude · Codex · Antigravity · Multi-monitor AppBar · Files/Folders/Web links · Hotkeys · CPU | ✅ Done |
+| **Multi-provider Bar & Launcher** | Claude · Codex · Antigravity · Grok · Multi-monitor AppBar · Files/Folders/Web links · Hotkeys · CPU | ✅ Done |
 | **Resilience, Alerts & Pace Graph** | Smart Refresh · Reset verification · Wake refresh · Windows threshold/reset alerts · Weekdays-only Pace Graph | ✅ Done |
 | **Sidebar Settings UI & Diagnostics** | Left-rail navigation + card Light/Dark UI · KO/EN UI · Launch at login · Update check · Auto-redacted Diagnostics | ✅ Done |
 
@@ -299,10 +298,11 @@ Working across Claude, Codex, and Antigravity means constantly opening separate 
 **Global Hotkey Settings**
 <p><img src="docs/images/hotkey-settings-en.png" width="840" alt="Hotkey settings tab" /></p>
 
-**Claude, Codex &amp; Antigravity Connection Dialogs**
-<p><img src="docs/images/claude-connect-en.png" width="620" alt="Claude status line connection dialog" /></p>
+**Claude, Codex, Antigravity &amp; Grok Connection Dialogs**
+<p><img src="docs/images/claude-connect-en.png" width="620" alt="Claude Code connection dialog" /></p>
 <p><img src="docs/images/codex-connect-en.png" width="620" alt="Codex CLI connection dialog" /></p>
 <p><img src="docs/images/antigravity-connect-en.png" width="620" alt="Antigravity connection dialog" /></p>
+<p><img src="docs/images/grok-connect-en.png" width="620" alt="Grok CLI connection dialog" /></p>
 
 </details>
 
@@ -314,7 +314,7 @@ Working across Claude, Codex, and Antigravity means constantly opening separate 
 
 **Alpha.5** separates usage rules from desktop I/O. [UsageService](src/usagedesk/usage_service.py) schedules fetches, checks the connection epoch and dispatches notifications through [ports](src/usagedesk/ports.py). The desktop wires provider sessions and storage in [usage_adapters.py](src/usagedesk/usage_adapters.py). You can test these rules without Qt, Windows or a network connection.
 
-Beta.12 deletes sign-in files from earlier versions, so connect Claude and Codex again. Other settings are kept. See the alpha.5 [regression checks](docs/verification-alpha5.md).
+Since beta.12, sign-in files from earlier versions are deleted, so reconnect your services when you update from beta.11 or earlier. Other settings are kept. See the alpha.5 [regression checks](docs/verification-alpha5.md).
 
 **Alpha.4** puts shared weekly exhaustion rules in [quota_rules.py](src/usagedesk/quota_rules.py), which imports only the Python standard library. It preserves the original provider values and keeps missing percentages unknown.
 
@@ -329,7 +329,7 @@ flowchart TB
     DOMAIN["Domain rules<br/>domain.py · quota_rules.py"]
     PORTS["Ports<br/>ports.py"]
     WIRE["Desktop wiring<br/>usage_adapters.py"]
-    ADAPTERS["Sessions · notifications · logs<br/>claude_statusline.py · codex_cli.py · antigravity.py"]
+    ADAPTERS["Sessions · notifications · logs<br/>claude_cli.py · codex_cli.py · antigravity.py · grok_cli.py"]
     STORAGE["CredentialVault<br/>credentials.py"]
     STRIP["Taskbar view<br/>taskstrip.py"]
     UI --> SETTINGS["Settings and hotkey changes<br/>application/"]
@@ -368,12 +368,14 @@ UsageDesk/
 │   ├── applog.py            # Bounded 512 KB 2-file rotating log, 14-day retention, repeat collapse, crash scanner
 │   ├── diagnostics.py       # Diagnostics tab and report export
 │   ├── preferences.py       # JSON preferences and compatibility imports
-│   ├── claude_statusline.py # Claude Code status line link (assets/claude-statusline.ps1)
+│   ├── claude_cli.py / grok_cli.py            # Claude Code and Grok CLI queries
+│   ├── cli_process.py       # Child process handling shared by the CLI queries
+│   ├── claude_statusline.py # Restores the Claude Code status line changed by beta.12
 │   ├── cli_link.py / codex_cli.py / antigravity.py   # Official CLI links & response normalization
 │   ├── credentials.py / storage.py            # DPAPI store for link settings & atomic config storage
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows desktop integration
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # 574 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
+├── tests/                   # 607 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, third-party license texts
 └── .github/workflows/       # Windows CI (version sync check · Ruff · pytest)
@@ -388,7 +390,7 @@ UsageDesk/
 | **`httpx`** | Update checks and the optional Codex reset watch |
 | **Windows DPAPI & Win32 (`pywin32`)** | Current-user encryption of link settings, AppBar docking, `WM_POWERBROADCAST` wake detection, global hotkeys, `HKCU\...\Run` autostart |
 | **PyInstaller** | Deterministic Windows x64 portable folder bundle isolated from external PATH DLLs |
-| **`pytest` + `Ruff` + GitHub Actions** | 574 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
+| **`pytest` + `Ruff` + GitHub Actions** | 607 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
 
 ---
 
@@ -404,7 +406,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
   └─ On error:
        • Timeout or CLI error        → Exponential backoff; manual refresh bypasses it (10s cooldown)
        • CLI signed out or missing   → Halts auto-polling & reveals Diagnostics action
-       • Claude status line replaced → Halts auto-polling; checks again when the settings file changes
+       • Claude returns no plan usage → Halts auto-polling until you reconnect
 ```
 
 ### Connecting Accounts
@@ -412,14 +414,12 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 > UsageDesk reads only what the official programs provide. Available items depend on the program version and your plan.
 
 <details>
-<summary><strong>Claude</strong> — Claude Code status line</summary>
+<summary><strong>Claude</strong> — Official Claude Code</summary>
 
-1. Open **Usage → Claude → Connect / reconnect**, check which settings file will change, and click **Connect status line**.
-2. UsageDesk replaces the `statusLine` entry in `~/.claude/settings.json` with its own script. If you already use a status line, the script runs it afterwards.
-3. After the next reply in Claude Code, the 5-hour and 7-day usage and reset times from the [official status line data](https://code.claude.com/docs/en/statusline) appear. Conversation and session details are not stored.
-4. **It updates only while you use Claude Code on a Pro, Max or Ultra plan.** Usage from claude.ai or the apps shows up the next time you use Claude Code. Numbers whose reset time has passed are not shown, and the reset alert also arrives with the next Claude Code reply.
-5. If nothing appears, check that you trusted the working folder in Claude Code, that `disableAllHooks` is off, and that project settings do not define another `statusLine`.
-6. **Disconnect before you uninstall UsageDesk or delete its data folder.** Disconnecting restores the original status line setting.
+1. Sign in to Claude Code with a subscription account. The terminal version and the one inside the Claude desktop app both work. **Open Claude Code sign-in** in the connection dialog also works.
+2. In **Usage → Claude → Connect / reconnect**, check the detected `claude.exe` or `claude.cmd` and click **Connect current CLI account**.
+3. Each query briefly runs `claude -p /usage` and reads only the structured [`usage_report`](https://code.claude.com/docs/en/agent-sdk/typescript). It does not call a model or save a conversation.
+4. The 5-hour, 7-day and per-model limits appear. An account without plan limits, such as one that uses only an API key, gets a message instead of numbers.
 
 </details>
 
@@ -444,7 +444,17 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 
 </details>
 
-**Grok and Cursor** are not queried. In the Usage tab, **Open Grok** (then Settings → Usage on the page) and **Open Cursor usage** take you to the official pages.
+<details>
+<summary><strong>Grok</strong> — Official Grok CLI</summary>
+
+1. Install the [Grok CLI](https://github.com/xai-org/grok-build) and sign in (default Windows path: `%USERPROFILE%\.grok\bin\grok.exe`). **Open Grok CLI sign-in** in the connection dialog also works.
+2. In **Usage → Grok → Connect / reconnect**, check the `grok.exe` path and click **Connect current CLI account**.
+3. Each query briefly runs the CLI's agent mode and reads the account limit. The xAI user guide does not list this query, so a CLI update may change it.
+4. This is *the account limit shared by Grok products*, not a Build token count. A monthly plan limit may not appear in the 5h and 7d places on the bar. Check the details in the Usage tab.
+
+</details>
+
+**Cursor** is not queried. **Open Cursor usage** in the Usage tab takes you to the official page.
 
 ---
 
@@ -455,22 +465,21 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | Mode | Requirements | Command / Output | Notes |
 | --- | --- | --- | --- |
 | **Quick Start (Source)** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | Installs Python 3.13 and pinned dependencies from `uv.lock` into local `.venv`. |
-| **Portable Beta EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.2.0-beta.12\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
+| **Portable Beta EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.2.0-beta.13\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
 | **Release Archive Packaging** | Verification & checksums | `python scripts/package_release.py` | Generates binary ZIP, corresponding source ZIP, and SHA-256 checksums. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | **Windows installer** | Windows x64 · NSIS 3.13 | `python scripts/build_installer.py` | Verifies the packaged ZIP and creates a per-user installer and its SHA-256 file. |
 | **Debug UI Simulator** | Preview UI/alerts without accounts | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | Unlocks live sliders in General settings to test gauges, Pace Graph, and badges offline. |
 
 ### 2. Provider Capability Matrix
 
-| Capability | Claude | Codex | Antigravity |
-| --- | --- | --- | --- |
-| **Core Quotas (5h / 7d / Weekly)** | ✅ 5h · 7d | ✅ 5h · 7d | ✅ Shared groups |
-| **Updates** | While you use Claude Code | On the refresh schedule | On the refresh schedule |
-| **Credits** | — | ✅ Credits badge | — |
-| **Pace Graph & Weekdays-Only** | ✅ Supported | ✅ Supported | ✅ Supported |
-| **Windows Threshold & Reset Alerts** | ✅ Supported | ✅ Supported | ✅ Supported |
-| **Data source** | Claude Code status line | `codex app-server` | `agy` CLI `/usage` |
-| **Optional Local CPU Reading** | ✅ `claude.exe` | ✅ `codex.exe` | — |
+| Capability | Claude | Codex | Antigravity | Grok |
+| --- | --- | --- | --- | --- |
+| **Core Quotas (5h / 7d / Weekly)** | ✅ 5h · 7d · per model | ✅ 5h · 7d | ✅ Shared groups | ✅ Weekly or monthly |
+| **Credits** | — | ✅ Credits badge | — | — |
+| **Pace Graph & Weekdays-Only** | ✅ Supported | ✅ Supported | ✅ Supported | ✅ Supported |
+| **Windows Threshold & Reset Alerts** | ✅ Supported | ✅ Supported | ✅ Supported | ✅ Supported |
+| **Data source** | Claude Code `/usage` | `codex app-server` | `agy` CLI `/usage` | `grok agent` |
+| **Optional Local CPU Reading** | ✅ `claude.exe` | ✅ `codex.exe` | — | ✅ `grok.exe` |
 
 ### 3. Developer Commands
 
@@ -534,8 +543,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 
 | File / Directory | Purpose |
 | --- | --- |
-| `secrets/*.dpapi` | Current-user Windows DPAPI encrypted link status and CLI paths (`claude`, `codex`, `antigravity`) |
-| `claude-statusline/` | Status line script, last usage, and the `statusLine` setting from before connecting |
+| `secrets/*.dpapi` | Current-user Windows DPAPI encrypted link status and CLI paths (`claude`, `codex`, `antigravity`, `grok`) |
 | `preferences.json` | Smart/fixed refresh mode, Pace Graph & weekdays-only, clock format, onboarding & update state |
 | `notifications.json` | Alert thresholds and cycle-keyed delivery records (prevents duplicate alerts across restarts) |
 | `display.ini` | Bar theme, size, light/dark mode, placement, monitor identity hash, visible limits, CPU options |
@@ -546,14 +554,14 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 
 ## ✅ Verification & Key Engineering Decisions
 
-### Automated Verification Summary (`0.2.0-beta.12`)
+### Automated Verification Summary (`0.2.0-beta.13`)
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| **`pytest` Unit & Integration Suite** | **574 passed (0 failed)** | Smart refresh, backoff, running the status line script, a scripted Codex CLI, removal of old sign-ins, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-monitor, AppBar, launcher, hotkeys |
+| **`pytest` Unit & Integration Suite** | **607 passed (0 failed)** | Smart refresh, backoff, scripted Claude, Codex and Grok CLIs, status line restore, removal of old sign-ins, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-monitor, AppBar, launcher, hotkeys |
 | **KO/EN i18n AST + Live UI Check** | **PASS (100% parity)** | Verifies every `tr()` literal exists in `i18n_catalog.py` and spawns an English process checking all live widgets for zero Korean leaks |
 | **Ruff Lint (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | Full `E4/E7/E9/F/I/UP/B` compliance |
-| **Version Sync Check** | **PASS (`0.2.0-beta.12`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
+| **Version Sync Check** | **PASS (`0.2.0-beta.13`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
 | **GUI & Portable EXE Smoke Checks** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` and `build.ps1` → `smoke_package.py` launch & clean exit |
 | **GitHub Actions Windows CI** | **Configured** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — runs automatically on push & PR |
 
@@ -600,9 +608,9 @@ When usage is unchanged, Smart Refresh automatically relaxes polling from `1m �
 </details>
 
 <details>
-<summary><strong>Can I switch between several Claude or Codex accounts?</strong></summary>
+<summary><strong>Can I switch between several accounts?</strong></summary>
 
-Not since beta.12. UsageDesk shows the account that is currently signed in to Claude Code and the Codex CLI. To change it, sign in again in that program.
+Not since beta.12. UsageDesk shows the account that is currently signed in to each official program. To change it, sign in again in that program.
 
 </details>
 
@@ -620,7 +628,7 @@ No — UsageDesk is an independent Python/Qt Windows app inspired by [Usage4Clau
 - **No Stored Sign-ins**: Passwords, tokens and cookies are never read or stored. `%LOCALAPPDATA%\UsageDesk\secrets\*.dpapi` holds only link status and CLI paths, encrypted for the current Windows user and restricted to that user and SYSTEM.
 - **Zero Telemetry**: Usage comes from official programs on your PC. Only the release update check and the opt-in Codex reset watch send requests, directly to their endpoints.
 - **Bounded Redacted Logs**: Disk logs are capped at `512 KB` (`current.log` + `previous.log`) with 14-day automatic pruning and entry-point secret redaction.
-- **Local Disconnect Scope**: Disconnecting removes the local link and restores the original Claude Code status line. Claude Code and the Codex and Antigravity CLIs stay signed in.
+- **Local Disconnect Scope**: Disconnecting removes only the local link. Claude Code and the Codex, Antigravity and Grok CLIs stay signed in.
 - **Reporting Safely**: Never attach tokens, callback URLs, `.dpapi` files, or screenshots showing personal paths. See [SECURITY.md](SECURITY.md) for reporting guidance.
 
 ---

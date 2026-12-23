@@ -14,19 +14,17 @@ import os
 import re
 import shutil
 import subprocess
-import threading
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 from .cli_link import CliSession
+from .cli_process import run_cli, validate
 from .domain import QuotaLimit
 from .i18n import tr
 from .ports import ProviderError
 from .rules.reading import Snapshot
 
 INSTALL_URL = 'https://antigravity.google/docs/getting-started'
-OUTPUT_LIMIT = 1024 * 1024
 
 
 def find_cli():
@@ -42,12 +40,7 @@ def find_cli():
 
 
 def validate_cli(value):
-    if not isinstance(value, (str, Path)) or not str(value):
-        raise ProviderError('AGY_NOT_FOUND')
-    path = Path(value)
-    if not path.is_absolute() or path.suffix.casefold() != '.exe' or not path.is_file():
-        raise ProviderError('AGY_NOT_FOUND')
-    return path
+    return validate(value, 'AGY_NOT_FOUND')
 
 
 def normalize_antigravity(body, now=None):
@@ -139,70 +132,19 @@ def normalize_antigravity(body, now=None):
 
 
 def read_usage(executable, cancel, workspace, *, timeout=30, popen=subprocess.Popen):
-    """A bounded, cancellable subprocess. Output is held in memory, never logged."""
-    executable = validate_cli(executable)
-    if cancel.is_set():
-        raise ProviderError('CANCELLED')
-    workspace.mkdir(parents=True, exist_ok=True)
-    env = os.environ.copy()
     # Undocumented CLI switch; only the literal 'true' disables its background updater.
-    env['AGY_CLI_DISABLE_AUTO_UPDATE'] = 'true'
+    env = {**os.environ, 'AGY_CLI_DISABLE_AUTO_UPDATE': 'true'}
+    code, output = run_cli([validate_cli(executable), '-p', '/usage', '--output-format', 'json',
+                            '--disable-slash-commands=false', '--print-timeout', '25s',
+                            '--log-file', os.devnull], cancel, workspace, 'AGY_COMMAND_FAILED',
+                           timeout=timeout, env=env, popen=popen)
     try:
-        process = popen([str(executable), '-p', '/usage', '--output-format', 'json',
-                         '--disable-slash-commands=false', '--print-timeout', '25s',
-                         '--log-file', os.devnull],
-                        cwd=str(workspace), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL, env=env,
-                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-    except OSError:
-        raise ProviderError('AGY_COMMAND_FAILED') from None
-    chunks, total = [], 0
-    overflow, done, read_failed = threading.Event(), threading.Event(), threading.Event()
-
-    def read():
-        nonlocal total
-        try:
-            while chunk := process.stdout.read(65536):
-                total += len(chunk)
-                if total > OUTPUT_LIMIT:
-                    overflow.set()
-                    break
-                chunks.append(chunk)
-        except OSError:
-            read_failed.set()
-        finally:
-            done.set()
-
-    reader = threading.Thread(target=read, daemon=True)
-    reader.start()
-    deadline = time.monotonic() + timeout
-    try:
-        while process.poll() is None:
-            if cancel.wait(.05):
-                raise ProviderError('CANCELLED')
-            if overflow.is_set():
-                raise ProviderError('PARSE_ERROR')
-            if time.monotonic() >= deadline:
-                raise ProviderError('TIMEOUT')
-        reader.join(1)
-        if cancel.is_set():
-            raise ProviderError('CANCELLED')
-        if overflow.is_set() or read_failed.is_set() or not done.is_set():
-            raise ProviderError('PARSE_ERROR')
-        try:
-            body = json.loads(b''.join(chunks))
-        except (ValueError, UnicodeError):
-            raise ProviderError('AGY_COMMAND_FAILED' if process.returncode else 'PARSE_ERROR') from None
-        if process.returncode and isinstance(body, dict) and body.get('status') == 'SUCCESS':
-            raise ProviderError('AGY_COMMAND_FAILED')
-        return body
-    finally:
-        if process.poll() is None:
-            process.kill()  # Only the quota subprocess created above.
-        process.wait(timeout=3)
-        reader.join(1)
-        if done.is_set():
-            process.stdout.close()
+        body = json.loads(output)
+    except (ValueError, UnicodeError):
+        raise ProviderError('AGY_COMMAND_FAILED' if code else 'PARSE_ERROR') from None
+    if code and isinstance(body, dict) and body.get('status') == 'SUCCESS':
+        raise ProviderError('AGY_COMMAND_FAILED')
+    return body
 
 
 class AntigravitySession(CliSession):

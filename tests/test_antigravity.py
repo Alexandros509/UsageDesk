@@ -16,7 +16,6 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
 from usagedesk.antigravity import (
-    OUTPUT_LIMIT,
     AntigravitySession,
     find_cli,
     normalize_antigravity,
@@ -30,6 +29,7 @@ from usagedesk.bar import (
     quota_caption,
     visible_limits,
 )
+from usagedesk.cli_process import OUTPUT_LIMIT
 from usagedesk.ports import ProviderError
 from usagedesk.usage_ui import CliLoginDialog
 

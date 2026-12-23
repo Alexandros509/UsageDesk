@@ -214,6 +214,7 @@ class LanguagePage(QWidget):
             ("codex_credits", "Codex Credits", 0, 5000, 2500),
             ("antigravity_5h", "Antigravity 5h", 0, 100, 25),
             ("antigravity_7d", "Antigravity 7d", 0, 100, 60),
+            ("grok_7d", "Grok 7d", 0, 100, 44),
         ]
         form = QFormLayout()
         for key, label_text, lo, hi, init in fields:
@@ -256,6 +257,7 @@ class LanguagePage(QWidget):
             codex_credits=float(self._debug_sliders["codex_credits"].value()),
             antigravity_5h=float(self._debug_sliders["antigravity_5h"].value()),
             antigravity_7d=float(self._debug_sliders["antigravity_7d"].value()),
+            grok_7d=float(self._debug_sliders["grok_7d"].value()),
             simulate_update=self.debug_update_check.isChecked(),
             simulate_codex_announcement=self.debug_ann_check.isChecked(),
         )

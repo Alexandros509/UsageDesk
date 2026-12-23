@@ -12,6 +12,15 @@ imply sponsorship or API compatibility guarantees.
 - Copyright (c) 2025-2026 f-is-h.
 - Original license: [Usage4Claude-MIT.txt](licenses/Usage4Claude-MIT.txt).
 
+## Grok Build — Apache-2.0
+
+- Repository: https://github.com/xai-org/grok-build
+- Reviewed commit: `2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8`
+- Reference: [billing.rs](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-shell/src/extensions/billing.rs) and the agent mode user guide.
+- Use: Python client for the CLI's agent mode and its billing response fields. No CLI executable or Rust source is included.
+- Copyright 2023-2026 SpaceXAI, as stated in the referenced license.
+- Original license: [Grok-Build-Apache-2.0.txt](licenses/Grok-Build-Apache-2.0.txt). No root NOTICE file was found at this commit.
+
 ## Antigravity usage protocol reference — MIT
 
 - Official command: https://antigravity.google/docs/cli/commands/usage/

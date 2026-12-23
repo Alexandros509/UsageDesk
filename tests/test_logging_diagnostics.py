@@ -97,7 +97,7 @@ def test_diagnostics_use_the_existing_connection_and_redact(tmp_path, monkeypatc
         assert called == [pane.sessions["claude"].epoch]
         assert report.overall_success
         md = report.to_markdown()
-        assert "status line (no sign-in)" in md
+        assert "Official Claude Code (/usage)" in md
         assert "PRIVACY NOTICE" in md
         assert "## Claude Diagnostic" in md
         assert "## Runtime" in md

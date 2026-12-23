@@ -103,6 +103,8 @@ def visible_limits(snapshot, provider, options, mode='classic'):
         if (
             quota.used_percent is not None
             or provider == "antigravity"
+            or provider == "grok"
+            and quota.reset_at_utc is not None
         )
         and selected(quota)
     ]

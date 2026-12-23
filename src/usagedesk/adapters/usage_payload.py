@@ -136,7 +136,7 @@ def normalize_usage(provider: str, body: dict, now: datetime | None = None) -> S
             model = scope.get("model") if isinstance(scope, dict) else None
             model = model if isinstance(model, dict) else {}
             kind = str(item.get("kind") or "unknown")
-            model_id = model.get("id")
+            model_id = model.get("id") or model.get("display_name")
             key = f"{kind}:{model_id}" if isinstance(model_id, str) and model_id else f"limit:{i}"
             canonical = {"session": "five_hour", "weekly_all": "seven_day"}.get(kind)
             # Only unscoped account-wide windows are aliases of the legacy fields.
@@ -144,9 +144,11 @@ def normalize_usage(provider: str, body: dict, now: datetime | None = None) -> S
             if canonical and isinstance(scope, dict) and not any(scope.values()):
                 snapshot.aliases[key] = canonical
                 key = canonical
-            elif isinstance(scope, dict) and scope.get("surface"):
-                key += f":surface:{scope['surface']}"
-            label = model.get("display_name") or {
+            surface = scope.get("surface") if isinstance(scope, dict) else None
+            surface = surface.get("display_name") if isinstance(surface, dict) else surface
+            if surface:
+                key += f":surface:{surface}"
+            label = model.get("display_name") or surface or {
                 "session": tr("세션 제한"),
                 "weekly_all": tr("전체 주간 제한"),
                 "weekly_scoped": tr("모델별 주간 제한"),

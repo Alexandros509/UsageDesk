@@ -31,9 +31,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import antigravity, codex_cli
+from . import antigravity, claude_cli, codex_cli, grok_cli
 from .applog import AppLog
-from .claude_statusline import GUIDE_URL
 from .formatting import PROVIDER_NAMES, format_clock_time
 from .i18n import tr
 from .ports import ProviderError
@@ -56,14 +55,22 @@ MESSAGES = {
     "CODEX_COMMAND_FAILED": tr(
         "Codex CLI 조회에 실패했습니다. CLI를 최신 버전으로 업데이트하고 ChatGPT 계정으로 로그인했는지 확인하세요."
     ),
-    "CLAUDE_LINK_REPLACED": tr(
-        "Claude Code의 상태 줄 설정이 바뀌어 사용률을 받지 못합니다. 다시 연결하세요."
+    "CLAUDE_NOT_FOUND": tr("Claude Code를 찾지 못했습니다. claude.exe 또는 claude.cmd 경로를 선택하세요."),
+    "CLAUDE_COMMAND_FAILED": tr(
+        "Claude Code 조회에 실패했습니다. Claude Code를 최신 버전으로 업데이트하고 다시 시도하세요."
+    ),
+    "CLAUDE_REPORT_MISSING": tr(
+        "Claude Code가 요금제 사용량을 주지 않아 조회를 멈췄습니다. 구독 계정으로 로그인했는지, 최신 버전인지 확인한 뒤 다시 연결하세요."
+    ),
+    "GROK_NOT_FOUND": tr("Grok CLI를 찾지 못했습니다. grok.exe 경로를 선택하세요."),
+    "GROK_COMMAND_FAILED": tr(
+        "Grok CLI 조회에 실패했습니다. CLI를 최신 버전으로 업데이트하고 다시 시도하세요."
     ),
     "CLAUDE_SETTINGS_INVALID": tr(
         "Claude Code 설정 파일을 읽을 수 없습니다. settings.json 형식을 확인하세요. 파일은 바꾸지 않았습니다."
     ),
     "CLAUDE_SETTINGS_WRITE": tr(
-        "Claude Code 설정이나 상태 줄 스크립트를 저장하지 못했습니다. 파일 권한을 확인하세요."
+        "이전 버전이 바꾼 Claude Code 상태 줄 설정을 되돌리지 못했습니다. 파일 권한을 확인하세요."
     ),
     "CLAUDE_BACKUP_INVALID": tr(
         "원래 상태 줄 기록(previous.json)을 읽을 수 없습니다. Claude Code settings.json의 statusLine 항목을 직접 고치거나 지운 뒤 다시 시도하세요."
@@ -85,18 +92,18 @@ AUTH_ACTION_ERRORS = frozenset({
     "AGY_NOT_FOUND",
     "CODEX_NOT_FOUND",
     "CODEX_COMMAND_FAILED",
-    "CLAUDE_LINK_REPLACED",
+    "CLAUDE_NOT_FOUND",
+    "CLAUDE_COMMAND_FAILED",
+    "CLAUDE_REPORT_MISSING",
+    "GROK_NOT_FOUND",
+    "GROK_COMMAND_FAILED",
     "CLAUDE_SETTINGS_INVALID",
     "CLAUDE_SETTINGS_WRITE",
     "CLAUDE_BACKUP_INVALID",
     "STORAGE_ERROR",
 })
 MIN_REFRESH_FEEDBACK_SECONDS = 0.8
-# Grok: docs.grok.com/grok/faq names Settings → Usage but gives no direct link.
-OFFICIAL_PAGES = (
-    (tr("Grok 열기"), "https://grok.com/"),
-    (tr("Cursor 사용량 열기"), "https://cursor.com/dashboard?tab=usage"),
-)
+CURSOR_USAGE_URL = "https://cursor.com/dashboard?tab=usage"
 
 
 class Signals(QObject):
@@ -154,6 +161,42 @@ CLI_LINKS = {
         choose=tr("Codex CLI 선택"),
         open_login=tr("Codex CLI 로그인 열기"),
         ready=tr("이미 Codex CLI에 로그인했다면 현재 CLI 계정을 연결하세요."),
+    ),
+    "claude": SimpleNamespace(
+        module=claude_cli,
+        login=("auth", "login"),
+        missing="CLAUDE_NOT_FOUND",
+        failed="CLAUDE_COMMAND_FAILED",
+        filter="Claude Code (*.exe *.cmd)",
+        title=tr("Claude 사용량 연결"),
+        intro=tr(
+            "공식 Claude Code의 /usage 결과로 5시간·7일 한도를 조회합니다. 터미널용과 데스크톱 앱에 포함된 Claude Code를 모두 쓸 수 있으며, 조회할 때 모델을 호출하지 않습니다."
+        ),
+        privacy=tr(
+            "로그인과 인증 갱신은 Claude Code가 담당합니다. UsageDesk는 Claude 비밀번호나 토큰을 읽거나 저장하지 않고 실행 파일 경로와 연결 여부만 암호화해 저장합니다."
+        ),
+        placeholder=tr("Claude Code 실행 파일 · claude.exe 또는 claude.cmd"),
+        choose=tr("Claude Code 선택"),
+        open_login=tr("Claude Code 로그인 열기"),
+        ready=tr("이미 Claude Code에 로그인했다면 현재 계정을 연결하세요."),
+    ),
+    "grok": SimpleNamespace(
+        module=grok_cli,
+        login=("login",),
+        missing="GROK_NOT_FOUND",
+        failed="GROK_COMMAND_FAILED",
+        filter="Grok CLI (*.exe)",
+        title=tr("Grok 계정 연결"),
+        intro=tr(
+            "공식 Grok CLI의 에이전트 모드로 계정 한도를 조회합니다. 이 조회 항목은 xAI 사용 안내서에 없어 CLI 업데이트로 바뀔 수 있습니다."
+        ),
+        privacy=tr(
+            "로그인과 인증 갱신은 공식 CLI가 담당합니다. UsageDesk는 Grok 비밀번호나 토큰을 읽거나 저장하지 않고 CLI 경로와 연결 여부만 암호화해 저장합니다."
+        ),
+        placeholder=tr("Grok CLI 실행 파일 · grok.exe"),
+        choose=tr("Grok CLI 선택"),
+        open_login=tr("Grok CLI 로그인 열기"),
+        ready=tr("이미 Grok CLI에 로그인했다면 현재 CLI 계정을 연결하세요."),
     ),
 }
 
@@ -227,48 +270,6 @@ class CliLoginDialog(QDialog):
         super().accept()
 
 
-class ClaudeLinkDialog(QDialog):
-    def __init__(self, session, parent=None):
-        super().__init__(parent)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowStaysOnTopHint)
-        self.setWindowTitle(tr("Claude 사용량 연결"))
-        self.resize(660, 330)
-        layout = QVBoxLayout(self)
-        layout.addWidget(
-            label(
-                tr(
-                    "Claude Code가 상태 줄에 넘겨주는 5시간·7일 사용률을 받습니다. Pro·Max·Ultra 요금제에서 Claude Code를 사용하는 동안에만 갱신됩니다."
-                )
-            )
-        )
-        layout.addWidget(
-            label(
-                tr(
-                    "Claude에 로그인하거나 인증 정보를 읽지 않습니다. 사용률과 초기화 시각만 저장합니다."
-                )
-            )
-        )
-        layout.addWidget(
-            label(tr("연결하면 이 파일의 statusLine 항목을 바꿉니다:\n{p0}", p0=session.settings))
-        )
-        layout.addWidget(
-            label(
-                tr(
-                    "지금 쓰는 상태 줄이 있으면 이어서 실행하고, 연결을 해제하면 원래 설정으로 되돌립니다. UsageDesk를 삭제하기 전에 연결을 해제하세요."
-                )
-            )
-        )
-        guide = QPushButton(tr("Claude Code 상태 줄 공식 문서 열기"))
-        guide.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(GUIDE_URL)))
-        layout.addWidget(guide)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText(tr("상태 줄 연결"))
-        buttons.button(QDialogButtonBox.Cancel).setText(tr("취소"))
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
-
-
 class UsagePane(QWidget):
     changed = Signal()
     toggle_quota_display_requested = Signal()
@@ -305,7 +306,7 @@ class UsagePane(QWidget):
         layout.setSpacing(12)
         intro = label(
             tr(
-                "Claude · Codex · Antigravity 사용량\n"
+                "Claude · Codex · Antigravity · Grok 사용량\n"
                 "각 서비스의 계정 한도를 별도로 표시합니다. Antigravity의 공유 모델 그룹은 한 번만 표시합니다."
             )
         )
@@ -353,9 +354,10 @@ class UsagePane(QWidget):
         self.details.addWidget(self.overview.graph, 4)
         cards_layout.addLayout(self.details)
         names = {
-            "claude": tr("Claude · Claude Code 상태 줄"),
+            "claude": tr("Claude · Claude Code 계정"),
             "codex": tr("Codex · CLI 계정"),
             "antigravity": tr("Antigravity · Google 계정"),
+            "grok": tr("Grok · CLI 계정"),
         }
         for key, name in names.items():
             card = QGroupBox(name)
@@ -410,22 +412,14 @@ class UsagePane(QWidget):
 
     def _official_pages(self):
         """Services without an official way to read usage only get a link."""
-        box = QGroupBox(tr("Grok · Cursor는 공식 페이지에서 확인"))
+        box = QGroupBox(tr("Cursor는 공식 페이지에서 확인"))
         layout = QVBoxLayout(box)
         layout.addWidget(
-            label(
-                tr(
-                    "외부 앱이 사용량을 읽는 공식 방법을 찾지 못해 자동으로 조회하지 않습니다. Grok은 열린 페이지의 Settings → Usage에서 확인하세요."
-                )
-            )
+            label(tr("외부 앱이 사용량을 읽는 공식 방법을 찾지 못해 자동으로 조회하지 않습니다."))
         )
-        row = QHBoxLayout()
-        for text, url in OFFICIAL_PAGES:
-            button = QPushButton(text)
-            button.clicked.connect(lambda checked=False, u=url: QDesktopServices.openUrl(QUrl(u)))
-            row.addWidget(button)
-        row.addStretch()
-        layout.addLayout(row)
+        button = QPushButton(tr("Cursor 사용량 열기"))
+        button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(CURSOR_USAGE_URL)))
+        layout.addWidget(button, 0, Qt.AlignLeft)
         return box
 
     def _removed_logins_notice(self):
@@ -439,7 +433,7 @@ class UsagePane(QWidget):
             label(
                 tr(
                     "이전 버전이 저장한 연결 정보({p0})를 이 PC에서 지웠습니다. 이제 공식 프로그램이 제공하는 값만 읽습니다.\n"
-                    "Claude와 Codex는 아래에서 다시 연결하세요. 서비스 쪽에 남은 로그인 세션은 각 계정 설정에서 확인하세요.",
+                    "필요한 서비스는 아래에서 다시 연결하세요. 서비스 쪽에 남은 로그인 세션은 각 계정 설정에서 확인하세요.",
                     p0=" · ".join(names[key] for key in removed if key in names),
                 )
             )
@@ -549,16 +543,12 @@ class UsagePane(QWidget):
         if key in self.tasks or self.usage.login_blocked(key, time.monotonic()):
             return
         session = self.sessions[key]
-        dialog = (
-            ClaudeLinkDialog(session, self)
-            if key == "claude"
-            else CliLoginDialog(key, self, session.cli_path)
-        )
+        dialog = CliLoginDialog(key, self, session.cli_path)
         accepted = dialog.exec() == QDialog.Accepted
-        args = () if key == "claude" else (dialog.cli_path,)
+        path = dialog.cli_path
         dialog.deleteLater()
         if accepted:
-            self.submit(key, "fetch", self.usage.connect(key, time.monotonic(), *args))
+            self.submit(key, "fetch", self.usage.connect(key, time.monotonic(), path))
 
     def disconnect(self, key):
         self.usage.disconnect(key)
@@ -639,7 +629,7 @@ class UsagePane(QWidget):
             return
         if now >= self._refresh_feedback_until:
             self._refresh_feedback_until = 0.0
-        for key, verify in self.usage.tick(self.tasks, now):
+        for key, verify in self.usage.tick(now):
             if verify:
                 self.refresh(key, manual=True, bypass_backoff=False)
             else:
@@ -691,24 +681,20 @@ class UsagePane(QWidget):
             text = MESSAGES.get(
                 error, tr("계정 미연결") if self.sessions[key].tokens is None else tr("연결됨")
             )
-            if key == "claude" and error == "USAGE_UNAVAILABLE":
-                text = tr("연결됨 · Claude Code에서 다음 응답을 받으면 사용률이 표시됩니다.")
-            elif error == "USAGE_UNAVAILABLE":
+            if error == "USAGE_UNAVAILABLE":
                 text = tr("인증 연결됨 · 서비스가 현재 사용률을 제공하지 않습니다.")
             if key in self.tasks:
                 text = tr("인증·사용량 확인 중…")
-            if policy.retry_at > now_mono:
+            if policy.retry_at > now_mono and not policy.halted:
                 text += tr(" · 재시도까지 {p0}초", p0=int(policy.retry_at - now_mono) + 1)
-            elif error == "USAGE_UNAVAILABLE" and key != "claude" and policy.next_auto > now_mono:
+            elif error == "USAGE_UNAVAILABLE" and policy.next_auto > now_mono:
                 minutes = max(1, int((policy.next_auto - now_mono + 59) // 60))
                 text += tr(" · 다음 자동 조회 약 {p0}분 후", p0=minutes)
             if snapshot:
                 age = (now - snapshot.fetched_at).total_seconds()
                 stale = bool(error) or age > max(360, self._effective_interval() * 2)
                 prefix = (
-                    tr("마지막 Claude Code 응답")
-                    if key == "claude" and not error
-                    else tr("마지막 인증·기간 조회")
+                    tr("마지막 인증·기간 조회")
                     if snapshot.limits and all(q.used_percent is None for q in snapshot.limits)
                     else tr("이전 데이터")
                     if stale

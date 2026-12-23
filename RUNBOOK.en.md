@@ -7,7 +7,7 @@ Run commands in PowerShell at the repository root. Adding or pushing this docume
 
 ## 1. Freeze the release source
 
-- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.12` for the app, pyproject and ZIP, `v0.2.0-beta.12` for the GitHub tag and Python-normalized `0.2.0b12` in uv.lock.
+- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.13` for the app, pyproject and ZIP, `v0.2.0-beta.13` for the GitHub tag and Python-normalized `0.2.0b13` in uv.lock.
 - Increment each prerelease counter through `alpha.N`, `beta.N` and `rc.N`. Drop the suffix for stable releases. During initial development, increment minor for new features and patch for compatible fixes. Document compatibility changes in CHANGELOG.md.
 - Prepare the development environment with `setup.ps1` on Windows 11 x64. Skip this if it is already installed.
 - For application changes, align the version in `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py` and both READMEs. Do not replace an already published version's ZIP with different contents.
@@ -59,7 +59,7 @@ Toggle service names off/on and verify width reduction/restoration. Icons, hover
 
 Antigravity reads groups/buckets from the official `agy -p /usage --output-format json` command. Verify Gemini/Argon/Neon/Claude-GPT groups, shared-bucket deduplication, missing values as `—`, same-group weekly exhaustion, separation from other services/pools, link restoration/disconnection, missing CLI, malformed/oversized output, timeout and cancellation. Leave interactive sign-in to the user; synthetic CLI tests do not establish live account success. Install the CLI separately. Do not distribute tokens or directly call Google's internal APIs.
 
-Test the Claude link with a temporary `--data-dir` and `CLAUDE_CONFIG_DIR`, never with the real `~/.claude/settings.json`. Verify that an existing status line keeps running, that disconnecting restores the original setting, and that a status line changed by another program is not overwritten. Test Codex with a scripted app-server for signed-out, error, exit and timeout cases, and report live account results separately.
+Test Claude, Codex and Grok with scripted CLIs for signed-out, error, exit and timeout cases, and report live account results separately. Test the restore of the Claude status line changed by beta.12 with a temporary `--data-dir` and a copy of the settings, never with the real `~/.claude/settings.json`. Verify that the original setting returns and that a status line changed by another program is not overwritten.
 
 Use a unique test directory that cannot change real user settings.
 
@@ -123,7 +123,7 @@ Omit both arguments to verify local files only. Use --makensis to specify a comp
 1. Exit through `⋯ → Exit`. Stop replacement if executable files are still locked.
 2. Back up the existing application folder under a dated/versioned name. Before moving or deleting files, verify resolved absolute paths remain inside the intended installation location.
 3. Install the **entire UsageDesk folder** from the new ZIP. Do not replace only the EXE or mix `_internal` files from different versions.
-4. Preserve `%LOCALAPPDATA%\UsageDesk`. Going back to beta.11 or earlier requires signing in to Claude and Codex again, so disconnect Claude first to restore the status line. Verify language, placement, hotkeys and connection state.
+4. Preserve `%LOCALAPPDATA%\UsageDesk`. Going back to beta.12 or earlier requires connecting Claude again, and beta.11 or earlier also requires connecting Codex and Grok again. Verify language, placement, hotkeys and connection state.
 5. If the update fails, exit the new app and restore the previous application folder. If the old version cannot read a newer settings format, keep private settings intact and investigate with an isolated `--data-dir`.
    Version 0.1.0a24 adds monitor preference fields to existing display settings. Older versions ignore them. If needed, select **Always use primary monitor** in the new version before rolling back. Authentication, program and hotkey storage formats are unchanged.
    Version 0.1.0a30 adds display mode, resume mode and focused-service settings. Recover by selecting **Classic full bar** or restoring the bar from the tray. Select the classic bar before rolling back to retain the original placement. No authentication migration or irreversible data changes are involved.

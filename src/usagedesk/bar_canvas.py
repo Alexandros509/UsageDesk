@@ -39,7 +39,7 @@ from .shapes import paint_quota_gauge
 def empty_provider_text(pane, provider):
     if provider in pane.tasks:
         return tr("조회 중…")
-    if pane.errors.get(provider) in ('AUTH_REQUIRED', 'CLAUDE_LINK_REPLACED'):
+    if pane.errors.get(provider) in ('AUTH_REQUIRED', 'CLAUDE_REPORT_MISSING'):
         return tr('재연결')
     snapshot = pane.snapshots.get(provider)
     if snapshot:
@@ -123,7 +123,7 @@ class BarCanvas(QWidget):
                                 if e.id in self.options.programs]
         providers = [(key, name) for key, name in PROVIDER_NAMES.items()
                      if key in self.pane.cards and
-                     (key != 'antigravity' or key in self.pane.snapshots
+                     (key not in {'antigravity', 'grok'} or key in self.pane.snapshots
                       or self.pane.sessions[key].tokens is not None)]
         providers = [(key, name) for key, name in providers
                      if self.options.mask('classic', key) != 0]
