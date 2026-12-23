@@ -1100,8 +1100,9 @@ def test_empty_selection_credits_not_substituted(window):
     assert widget.bar.compact.services['claude'].five.used_percent == 28
 
 
-def test_account_overview_preserves_every_detail(window):
+def test_account_overview_preserves_every_detail(window, monkeypatch):
     widget, app = window
+    monkeypatch.setattr(widget.usage, 'login', lambda key: None)
     widget.resize(1040, 840)
     widget.show()
     widget.navigate(0)
@@ -1142,3 +1143,22 @@ def test_overview_and_graph_layout(window):
     left, right, _ = widget.data_page.graph_sections
     assert left.isVisible() and right.isVisible()
     assert (left.y(), left.height()) == (right.y(), right.height())
+
+
+def test_unlinked_row_offers_direct_connection(window, monkeypatch):
+    widget, app = window
+    pane = widget.usage
+    pane.snapshots.clear()
+    pane.render()
+    widget.show()
+    widget.navigate(0)
+    app.processEvents()
+    selected = []
+    monkeypatch.setattr(pane, 'login', selected.append)
+    for key, button in pane.overview.connect_buttons.items():
+        assert button.isVisible() and button.isEnabled()
+        button.click()
+        assert selected[-1] == pane.overview.selected == key
+        pane.overview.buttons[key].click()
+        assert selected[-2:] == [key, key]
+        assert pane.overview.cards[key].isVisible()

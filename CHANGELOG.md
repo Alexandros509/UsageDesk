@@ -1,5 +1,15 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-beta.14
+
+[beta.13과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.13...v0.2.0-beta.14)
+
+### beta.14 첫 연결과 Codex 자동 탐지
+
+- **사용량·계정**에서 미연결 서비스 이름이나 **연결하기**를 누르면 바로 연결 창이 열립니다. 이미 연결했다면 서비스 이름을 눌러 상세 한도를 확인하세요.
+- Codex는 PATH와 일반 설치 위치 외에 Windows에 등록된 데스크톱 앱의 내장 CLI도 찾습니다. Store 업데이트로 저장한 내장 CLI 경로가 사라지면 다음 조회 때 다시 찾습니다.
+- 실행 파일을 찾지 못하면 설치 안내와 **다시 찾기**가 표시됩니다. 설치 후 창을 닫지 않고 다시 검색하세요. 파일을 찾은 뒤에는 **현재 CLI 계정 연결**을 누르세요. 필요한 경우 먼저 **Codex CLI 로그인 열기**에서 로그인하세요.
+
 ## 0.2.0-beta.13
 
 [beta.12와 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.12...v0.2.0-beta.13)

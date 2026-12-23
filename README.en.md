@@ -12,10 +12,10 @@
 *An independent Windows desktop utility that tracks quotas and reset timers for Claude, Codex, Antigravity, and Grok with shape-coded gauges and pace graphs — while launching your favorite apps, documents, and web links from the same bar.*
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.2.0--beta.13-0969da?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-0.2.0--beta.14-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20607%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20611%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -42,7 +42,7 @@
 
 <sub>Windows 11 x64 · Installer EXE · Portable ZIP · Python 3.13 + uv &nbsp;·&nbsp; <a href="#-privacy-local-storage--security-policy">No Stored Sign-ins · Zero Telemetry</a></sub>
 
-**[Download the beta.13 installer](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.13/UsageDesk-0.2.0-beta.13-Setup.exe)** · [Installer SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.13/UsageDesk-0.2.0-beta.13-Setup.exe.sha256) · [Portable ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.13/UsageDesk-0.2.0-beta.13-windows-x64.zip)
+**[Download the beta.14 installer](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.14/UsageDesk-0.2.0-beta.14-Setup.exe)** · [Installer SHA-256](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.14/UsageDesk-0.2.0-beta.14-Setup.exe.sha256) · [Portable ZIP](https://github.com/Alexandros509/UsageDesk/releases/download/v0.2.0-beta.14/UsageDesk-0.2.0-beta.14-windows-x64.zip)
 
 <p>
   <a href="#-background-comparison--fit-check">Background &amp; Fit</a> ·
@@ -76,7 +76,19 @@
 
 ---
 
-[Changelog](CHANGELOG.md) · [Latest public prerelease 0.2.0-beta.13](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.13) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
+[Changelog](CHANGELOG.md) · [Latest public prerelease 0.2.0-beta.14](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.2.0-beta.14) · [a34](https://github.com/Alexandros509/UsageDesk/releases/tag/v0.1.0a34)
+
+### First connection and Codex discovery in beta.14
+
+- In **Usage & accounts**, select an unlinked service name or **Connect** to open its connection dialog. Select a linked service to see detailed limits.
+- UsageDesk checks PATH, common install locations and the CLI bundled with the registered Windows Codex app. If a Store update moves the bundled CLI, UsageDesk looks for the new path on the next refresh.
+- If the executable is missing, open the installation guide and use **Search again** in the same window. Once found, choose **Connect current CLI account**. Use **Open Codex CLI sign-in** first if needed.
+
+![First connection](docs/images/connect-start-en.png)
+
+| CLI not found | CLI detected |
+|---|---|
+| ![Installation and retry](docs/images/codex-missing-en.png) | ![Connect current account](docs/images/codex-connect-en.png) |
 
 ### beta.13 Claude fix and Grok
 
@@ -151,7 +163,7 @@ Run Setup for a per-user installation without administrator privileges. Choose t
 
 When switching from portable, quit the existing app from the tray and install into a separate directory. Both builds use the same default settings. Replace any old taskbar pin with the new Start menu entry. Both builds support in-app updates without rerunning Setup.
 
-**From beta.5, beta.6, beta.7, beta.8, beta.9 or beta.10**, enable **Include prereleases** in General settings, then choose **Check for updates → Download and verify → Update and restart**. If automatic downloads are enabled, confirm the restart after verification.
+**From beta.5 through beta.13**, enable **Include prereleases** in General settings, then choose **Check for updates → Download and verify → Update and restart**. If automatic downloads are enabled, confirm the restart after verification.
 
 **Install this release manually once if you use beta.4 or earlier.** Exit from the tray, back up the installation folder, then extract the complete Windows x64 `UsageDesk` folder to the same path and run `UsageDesk.exe` to preserve your pin.
 
@@ -375,7 +387,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # DPAPI store for link settings & atomic config storage
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows desktop integration
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # 607 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
+├── tests/                   # 611 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, third-party license texts
 └── .github/workflows/       # Windows CI (version sync check · Ruff · pytest)
@@ -390,7 +402,7 @@ UsageDesk/
 | **`httpx`** | Update checks and the optional Codex reset watch |
 | **Windows DPAPI & Win32 (`pywin32`)** | Current-user encryption of link settings, AppBar docking, `WM_POWERBROADCAST` wake detection, global hotkeys, `HKCU\...\Run` autostart |
 | **PyInstaller** | Deterministic Windows x64 portable folder bundle isolated from external PATH DLLs |
-| **`pytest` + `Ruff` + GitHub Actions** | 607 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
+| **`pytest` + `Ruff` + GitHub Actions** | 611 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
 
 ---
 
@@ -426,8 +438,8 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 <details>
 <summary><strong>Codex</strong> — Official Codex CLI &amp; Credits</summary>
 
-1. Install the Codex CLI following the [official guide](https://learn.chatgpt.com/docs/codex/cli) and sign in with your ChatGPT account. **Open Codex CLI sign-in** in the connection dialog also works.
-2. In **Usage → Codex → Connect / reconnect**, check the detected `codex.exe` or `codex.cmd` and click **Connect current CLI account**.
+1. Under **Usage & Accounts**, select **Connect** on the Codex row or select the unlinked service name. UsageDesk checks common CLI locations and the CLI bundled with the registered Windows Codex app.
+2. Select **Connect current CLI account** when the executable is found. If prompted, use **Open Codex CLI sign-in** to sign in with ChatGPT first. If the CLI is missing, follow the [official installation guide](https://learn.chatgpt.com/docs/codex/cli) and select **Search again**. Use **View or change executable path** to select the CLI's `codex.exe` or `codex.cmd` manually.
 3. Each query briefly runs the [app-server](https://learn.chatgpt.com/docs/app-server) and reads `account/rateLimits/read`. The CLI's credential file is not read.
 4. These are *Codex usage limits associated with your ChatGPT account*, not general ChatGPT chat limits. Available credits appear as a hexagon badge.
 5. **Weekly exhaustion adjustment**: When an account's weekly limit reaches 100%, the 5-hour gauge adjusts to 0% usable remaining (`Weekly quota exhausted │ 5h`) while keeping original numbers in the tooltip.
@@ -465,7 +477,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 | Mode | Requirements | Command / Output | Notes |
 | --- | --- | --- | --- |
 | **Quick Start (Source)** | Windows 11 x64 + [uv](https://github.com/astral-sh/uv) | `.\setup.ps1` → `.\run.cmd` | Installs Python 3.13 and pinned dependencies from `uv.lock` into local `.venv`. |
-| **Portable Beta EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.2.0-beta.13\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
+| **Portable Beta EXE Build** | Local build / standalone run | `.\build.ps1` | Builds `dist\0.2.0-beta.14\UsageDesk\` and runs the packaged smoke test. **Move the entire folder, not just the EXE.** |
 | **Release Archive Packaging** | Verification & checksums | `python scripts/package_release.py` | Generates binary ZIP, corresponding source ZIP, and SHA-256 checksums. ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 | **Windows installer** | Windows x64 · NSIS 3.13 | `python scripts/build_installer.py` | Verifies the packaged ZIP and creates a per-user installer and its SHA-256 file. |
 | **Debug UI Simulator** | Preview UI/alerts without accounts | `.\.venv\Scripts\python.exe -m usagedesk.app --debug-ui --window` | Unlocks live sliders in General settings to test gauges, Pace Graph, and badges offline. |
@@ -554,14 +566,14 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 
 ## ✅ Verification & Key Engineering Decisions
 
-### Automated Verification Summary (`0.2.0-beta.13`)
+### Automated Verification Summary (`0.2.0-beta.14`)
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| **`pytest` Unit & Integration Suite** | **607 passed (0 failed)** | Smart refresh, backoff, scripted Claude, Codex and Grok CLIs, status line restore, removal of old sign-ins, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-monitor, AppBar, launcher, hotkeys |
+| **`pytest` Unit & Integration Suite** | **611 passed (0 failed)** | Smart refresh, backoff, scripted Claude, Codex and Grok CLIs, status line restore, removal of old sign-ins, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-monitor, AppBar, launcher, hotkeys |
 | **KO/EN i18n AST + Live UI Check** | **PASS (100% parity)** | Verifies every `tr()` literal exists in `i18n_catalog.py` and spawns an English process checking all live widgets for zero Korean leaks |
 | **Ruff Lint (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | Full `E4/E7/E9/F/I/UP/B` compliance |
-| **Version Sync Check** | **PASS (`0.2.0-beta.13`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
+| **Version Sync Check** | **PASS (`0.2.0-beta.14`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |
 | **GUI & Portable EXE Smoke Checks** | **PASS (exit 0)** | `--debug-ui --window --smoke-ms` and `build.ps1` → `smoke_package.py` launch & clean exit |
 | **GitHub Actions Windows CI** | **Configured** | [`.github/workflows/test.yml`](.github/workflows/test.yml) — runs automatically on push & PR |
 

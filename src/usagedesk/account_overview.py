@@ -58,6 +58,7 @@ class AccountOverview(QGroupBox):
         self.cards = {}
         self.cells = {}
         self.statuses = {}
+        self.connect_buttons = {}
         self.links = {}
         self.grid = QGridLayout(self)
         self.grid.setContentsMargins(12, 8, 12, 10)
@@ -81,7 +82,7 @@ class AccountOverview(QGroupBox):
             button.setCheckable(True)
             button.setProperty('scenario', True)
             button.setCursor(Qt.PointingHandCursor)
-            button.clicked.connect(lambda _, k=key: self.choose(k))
+            button.clicked.connect(lambda _, k=key: self.select_service(k))
             self.buttons[key] = button
             asset = {'codex': 'openai'}.get(key, key)
             button.setIcon(QIcon(str(Path(__file__).parent / 'assets' / (asset+'.svg'))))
@@ -94,6 +95,11 @@ class AccountOverview(QGroupBox):
                 cell.mousePressEvent = lambda event, k=key: self.choose(k)
             self.statuses[key] = QLabel()
             self.grid.addWidget(self.statuses[key], row, 3)
+            connect = QPushButton(tr('연결하기'))
+            connect.setCursor(Qt.PointingHandCursor)
+            connect.clicked.connect(lambda _, k=key: self.connect_service(k))
+            self.connect_buttons[key] = connect
+            self.grid.addWidget(connect, row, 3)
             link = QPushButton()
             link.clicked.connect(lambda: self.window().navigate(12))
             self.links[key] = link
@@ -115,6 +121,17 @@ class AccountOverview(QGroupBox):
             link.setText(str(sum(page != 12 for _, page in badges)) + ' / 5  ›')
             link.setToolTip(' · '.join(label for label, _ in badges))
 
+    def select_service(self, key):
+        if (not self.connect_buttons[key].isHidden() and self.connect_buttons[key].isEnabled()
+                and self.pane.sessions[key].tokens is None):
+            self.connect_service(key)
+        else:
+            self.choose(key)
+
+    def connect_service(self, key):
+        self.choose(key)
+        self.pane.login(key)
+
     def choose(self, key):
         self.selected = key
         self.detail.setChecked(True)
@@ -133,7 +150,17 @@ class AccountOverview(QGroupBox):
         for key, pair in service_pairs(pane.snapshots, pane.errors, {}).items():
             for cell, q in zip(self.cells[key], (pair.five, pair.week), strict=True):
                 cell.display(pair, q, options)
-            self.statuses[key].setText(connection_status(pane, key)[0])
+            status, tone = connection_status(pane, key)
+            self.statuses[key].setText(tr('확인 중…') if key in pane.tasks else status)
+            offer = tone != 'connected' and key not in pane.tasks
+            self.statuses[key].setVisible(not offer)
+            action = self.connect_buttons[key]
+            action.setVisible(offer)
+            text = tr('연결하기') if tone == 'inactive' else tr('다시 연결')
+            action.setText(text)
+            action.setAccessibleName(f'{SERVICES[key]} · {text}')
+            action.setEnabled(pane.cards[key][2][0].isEnabled())
+            action.setToolTip(pane.cards[key][0].text())
         for key, card in self.cards.items():
             active = self.selected == key
             self.buttons[key].setChecked(active)

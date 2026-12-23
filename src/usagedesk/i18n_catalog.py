@@ -900,3 +900,21 @@ EN.update({
     '인증은 연결되어 있지만 서비스가 사용률을 제공하지 않았습니다. 초기화 시각만 표시합니다.': 'Authentication is connected, but the service omitted usage. Only the reset time is available.',
     '초기화 시각 형식이 올바르지 않아 시각을 표시하지 않습니다.': 'Reset time is hidden because its format is invalid.',
 })
+
+EN.update({
+    "연결하기": "Connect",
+    "다시 연결": "Reconnect",
+    "확인 중…": "Checking…",
+    "다시 찾기": "Search again",
+    "실행 파일 위치 확인 및 변경": "View or change executable path",
+    "실행 파일을 찾았습니다 · {p0}": "Found · {p0}",
+    "연결할 실행 파일을 찾지 못했습니다": "Executable not found",
+    "Codex 앱이 설치돼 있다면 한 번 실행한 뒤 ‘다시 찾기’를 누르세요. 그래도 찾지 못하면 공식 CLI를 설치하거나 실행 파일을 직접 선택하세요.": "If you have the Codex app, open it once and select Search again. If the CLI is still missing, install the official CLI or choose the executable manually.",
+    "설치 후 ‘다시 찾기’를 누르거나 실행 파일을 직접 선택하세요.": "After installation, select Search again or choose the executable manually.",
+    "로그인을 마쳤다면 ‘현재 CLI 계정 연결’을 누르세요.": "After signing in, select Connect current CLI account.",
+    "로그인이 완료되지 않았습니다. 로그인 창을 다시 열어 주세요.": "Sign-in did not finish. Open the sign-in window again."
+})
+
+EN.update({
+    '처음 연결하려면 서비스 이름이나 ‘연결하기’를 누르세요. 연결한 서비스는 이름을 누르면 상세 한도가 열립니다.': 'Select a service name or Connect to get started. Once connected, select its name to view detailed limits.',
+})

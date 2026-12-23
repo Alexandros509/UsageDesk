@@ -207,32 +207,106 @@ class CliLoginDialog(QDialog):
         self.cli = CLI_LINKS[key]
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowStaysOnTopHint)
         self.setWindowTitle(self.cli.title)
-        self.resize(660, 350)
+        self.resize(580, 320)
         layout = QVBoxLayout(self)
-        layout.addWidget(label(self.cli.intro))
-        layout.addWidget(label(self.cli.privacy))
-        self.path = QLineEdit(str(path or self.cli.module.find_cli() or ""))
-        self.path.setPlaceholderText(self.cli.placeholder)
-        layout.addWidget(self.path)
-        choose = QPushButton(self.cli.choose)
-        choose.clicked.connect(self.choose_cli)
-        layout.addWidget(choose)
-        install = QPushButton(tr("공식 CLI 설치 안내 열기"))
-        install.clicked.connect(self.open_install)
-        layout.addWidget(install)
-        login = QPushButton(self.cli.open_login)
-        login.clicked.connect(self.start_login)
-        layout.addWidget(login)
-        self.status = label(self.cli.ready)
+        layout.setSpacing(12)
+        self.heading = label()
+        self.heading.setStyleSheet("font-size:16px;font-weight:600")
+        layout.addWidget(self.heading)
+        self.status = label()
         layout.addWidget(self.status)
+        self.path = QLineEdit()
+        self.path.setPlaceholderText(self.cli.placeholder)
+        self.choose = QPushButton(self.cli.choose)
+        self.choose.clicked.connect(self.choose_cli)
+        self.retry = QPushButton(tr("다시 찾기"))
+        self.retry.clicked.connect(self.detect)
+        self.install = QPushButton(tr("공식 CLI 설치 안내 열기"))
+        self.install.clicked.connect(self.open_install)
+        self.login_button = QPushButton(self.cli.open_login)
+        self.login_button.clicked.connect(self.start_login)
+        actions = QHBoxLayout()
+        for control in (self.login_button, self.install, self.retry):
+            actions.addWidget(control)
+        layout.addLayout(actions)
+        self.advanced = QPushButton(tr("실행 파일 위치 확인 및 변경"))
+        self.advanced.setCheckable(True)
+        self.advanced.toggled.connect(self.path.setVisible)
+        self.advanced.toggled.connect(self.choose.setVisible)
+        layout.addWidget(self.advanced)
+        layout.addWidget(self.path)
+        layout.addWidget(self.choose)
+        self.path.hide()
+        self.choose.hide()
+        layout.addWidget(label(self.cli.intro))
+        privacy = label(self.cli.privacy)
+        privacy.setProperty("muted", True)
+        layout.addWidget(privacy)
         self.cli_path = None
         self.process = None
+        self.wait_login = QTimer(self, interval=500)
+        self.wait_login.timeout.connect(self.login_progress)
+        self.awaiting_install = False
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText(tr("현재 CLI 계정 연결"))
+        self.connect_button = buttons.button(QDialogButtonBox.Ok)
+        self.connect_button.setText(tr("현재 CLI 계정 연결"))
+        self.connect_button.setProperty("variant", "primary")
         buttons.button(QDialogButtonBox.Cancel).setText(tr("취소"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        for control in (self.install, self.retry, self.login_button, self.advanced, self.choose):
+            control.setAutoDefault(False)
+        self.path.textChanged.connect(self.sync_path)
+        try:
+            saved = self.cli.module.validate_cli(path)
+        except ProviderError:
+            self.detect()
+        else:
+            self.path.setText(str(saved))
+
+    def detect(self):
+        detected = str(self.cli.module.find_cli() or "")
+        if detected == self.path.text():
+            self.sync_path()
+        else:
+            self.path.setText(detected)
+
+    def sync_path(self):
+        try:
+            target = self.cli.module.validate_cli(self.path.text())
+        except ProviderError:
+            target = None
+        ready = target is not None
+        self.install.setVisible(not ready)
+        self.login_button.setVisible(ready)
+        self.connect_button.setEnabled(ready and not self.wait_login.isActive())
+        self.connect_button.setDefault(ready)
+        self.retry.setDefault(not ready)
+        if ready and not self.advanced.isChecked():
+            self.connect_button.setFocus()
+        self.connect_button.setVisible(ready)
+        if ready:
+            self.heading.setText(tr("실행 파일을 찾았습니다 · {p0}", p0=target.name))
+            self.status.setText(self.cli.ready)
+        else:
+            self.heading.setText(tr("연결할 실행 파일을 찾지 못했습니다"))
+            self.status.setText(
+                tr("Codex 앱이 설치돼 있다면 한 번 실행한 뒤 ‘다시 찾기’를 누르세요. 그래도 찾지 못하면 공식 CLI를 설치하거나 실행 파일을 직접 선택하세요.")
+                if self.cli.module is codex_cli else
+                tr("설치 후 ‘다시 찾기’를 누르거나 실행 파일을 직접 선택하세요."))
+        self.path.setToolTip(str(target or ""))
+
+    def login_progress(self):
+        result = self.process.poll()
+        if result is None:
+            return
+        self.wait_login.stop()
+        self.sync_path()
+        if result == 0:
+            self.status.setText(tr("로그인을 마쳤다면 ‘현재 CLI 계정 연결’을 누르세요."))
+        else:
+            self.status.setText(tr("로그인이 완료되지 않았습니다. 로그인 창을 다시 열어 주세요."))
 
     def choose_cli(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -242,8 +316,17 @@ class CliLoginDialog(QDialog):
             self.path.setText(path)
 
     def open_install(self):
-        if not QDesktopServices.openUrl(QUrl(self.cli.module.INSTALL_URL)):
+        self.awaiting_install = QDesktopServices.openUrl(QUrl(self.cli.module.INSTALL_URL))
+        if not self.awaiting_install:
             self.status.setText(tr("브라우저를 열 수 없습니다. 기본 브라우저 설정을 확인하세요."))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if (event.type() == event.Type.ActivationChange and self.isActiveWindow()
+                and getattr(self, 'awaiting_install', False)):
+            self.awaiting_install = False
+            if not self.path.text():
+                self.detect()
 
     def start_login(self):
         if self.process is not None and self.process.poll() is None:
@@ -255,6 +338,9 @@ class CliLoginDialog(QDialog):
                 [str(path), *self.cli.login], cwd=str(path.parent),
                 creationflags=subprocess.CREATE_NEW_CONSOLE
             )
+            if self.cli.module is codex_cli:
+                self.connect_button.setEnabled(False)
+                self.wait_login.start()
             self.status.setText(tr("CLI 창에서 로그인 완료 후 ‘현재 CLI 계정 연결’을 누르세요."))
         except ProviderError as exc:
             self.status.setText(MESSAGES[exc.code])
@@ -262,6 +348,8 @@ class CliLoginDialog(QDialog):
             self.status.setText(MESSAGES[self.cli.failed])
 
     def accept(self):
+        if self.wait_login.isActive():
+            return
         try:
             self.cli_path = self.cli.module.validate_cli(self.path.text())
         except ProviderError as exc:
@@ -306,8 +394,7 @@ class UsagePane(QWidget):
         layout.setSpacing(12)
         intro = label(
             tr(
-                "Claude · Codex · Antigravity · Grok 사용량\n"
-                "각 서비스의 계정 한도를 별도로 표시합니다. Antigravity의 공유 모델 그룹은 한 번만 표시합니다."
+                "처음 연결하려면 서비스 이름이나 ‘연결하기’를 누르세요. 연결한 서비스는 이름을 누르면 상세 한도가 열립니다."
             )
         )
         intro.setProperty("muted", True)
@@ -544,6 +631,8 @@ class UsagePane(QWidget):
             return
         session = self.sessions[key]
         dialog = CliLoginDialog(key, self, session.cli_path)
+        if self.errors.get(key) == "AUTH_REQUIRED" and dialog.connect_button.isEnabled():
+            dialog.status.setText(MESSAGES["AUTH_REQUIRED"])
         accepted = dialog.exec() == QDialog.Accepted
         path = dialog.cli_path
         dialog.deleteLater()

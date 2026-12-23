@@ -109,3 +109,77 @@ def test_cli_must_be_an_existing_launcher(tmp_path):
     for value in ('', 'codex.cmd', other, tmp_path / 'codex.exe', None):
         with pytest.raises(ProviderError, match='CODEX_NOT_FOUND'):
             validate_cli(value)
+
+
+def test_codex_desktop_and_npm_without_path(tmp_path, monkeypatch):
+    from usagedesk import codex_cli
+
+    monkeypatch.delenv('CODEX_BIN', raising=False)
+    monkeypatch.setenv('APPDATA', str(tmp_path))
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
+    monkeypatch.setattr(codex_cli.Path, 'home', lambda: tmp_path)
+    monkeypatch.setattr(codex_cli.shutil, 'which', lambda name: None)
+    app = tmp_path / 'app'
+    monkeypatch.setattr(codex_cli, 'desktop_roots', lambda: [app])
+    resources = app / 'resources'
+    resources.mkdir(parents=True)
+    (resources / 'app.asar').touch()
+    gui = app / 'Codex.exe'
+    gui.touch()
+    assert codex_cli.find_cli() is None
+    with pytest.raises(ProviderError):
+        validate_cli(gui)
+    cli = resources / 'codex.exe'
+    cli.touch()
+    assert codex_cli.find_cli() == cli
+    assert validate_cli(f'"{gui}"') == cli
+    npm = tmp_path / 'npm' / 'codex.cmd'
+    npm.parent.mkdir()
+    npm.touch()
+    assert codex_cli.find_cli() == npm
+
+
+def test_store_update_recovers_saved_cli(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from usagedesk import codex_cli
+
+    old = tmp_path / 'OpenAI.Codex_1_x64__2p2nqsd0c76g0' / 'app' / 'resources' / 'codex.exe'
+    new = tmp_path / 'OpenAI.Codex_2_x64__2p2nqsd0c76g0' / 'app' / 'resources' / 'codex.exe'
+    new.parent.mkdir(parents=True)
+    new.touch()
+    saved = {'codex': {'cli_link': True, 'cli_path': str(old)}}
+    vault = SimpleNamespace(save=saved.__setitem__, load=saved.get)
+    monkeypatch.setattr(codex_cli, 'desktop_roots', lambda: [new.parent.parent])
+    session = CodexSession(vault, tmp_path, lambda *args: LIMITS)
+    assert session.restore(0)
+    session.fetch(0)
+    assert session.cli_path == new
+    assert saved['codex']['cli_path'] == str(new)
+
+
+def test_dialog_recovers_missing_path_without_reopening(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+
+    from usagedesk import codex_cli
+    from usagedesk.usage_ui import CliLoginDialog
+
+    app = QApplication.instance() or QApplication([])
+    cli = tmp_path / 'codex.exe'
+    monkeypatch.setattr(codex_cli, 'find_cli', lambda: cli if cli.exists() else None)
+    dialog = CliLoginDialog('codex', path=tmp_path / 'old' / 'codex.exe')
+    try:
+        dialog.show()
+        app.processEvents()
+        assert dialog.install.isVisible() and not dialog.login_button.isVisible()
+        assert not dialog.connect_button.isEnabled()
+        cli.touch()
+        dialog.retry.click()
+        assert not dialog.install.isVisible() and dialog.login_button.isVisible()
+        assert dialog.connect_button.isEnabled()
+        dialog.connect_button.click()
+        assert dialog.cli_path == cli
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+        app.processEvents()

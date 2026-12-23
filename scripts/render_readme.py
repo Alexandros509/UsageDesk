@@ -48,6 +48,14 @@ window.timer.stop()
 window.usage.timer.stop()
 window.usage.pool.waitForDone()
 app.processEvents()
+suffix = "-en" if args.language == "en" else ""
+window.resize(1040, 840)
+window.show()
+window.navigate(0)
+for _ in range(4):
+    app.processEvents()
+window.grab().save(str(output / f"connect-start{suffix}.png"))
+window.hide()
 window.entries = [
     LauncherEntry("Projects" if args.language == "en" else "프로젝트", r"C:\UsageDeskDemo\Projects",
                   r"C:\UsageDeskDemo\Projects", is_folder=True),
@@ -297,21 +305,21 @@ link_dialog.grab().save(str(output / ("web-link" + ("-en" if args.language == "e
 link_dialog.reject()
 from usagedesk.usage_ui import CliLoginDialog  # noqa: E402
 
-for name, dialog in (
-    ('claude', CliLoginDialog('claude', window, r'C:\UsageDeskDemo\claude.exe')),
-    ('grok', CliLoginDialog('grok', window, r'C:\UsageDeskDemo\grok.exe')),
-    ('codex', CliLoginDialog('codex', window, r'C:\UsageDeskDemo\codex.exe')),
-):
+with patch('usagedesk.codex_cli.find_cli', return_value=None):
+    missing = CliLoginDialog('codex', window)
+    missing.show()
+    app.processEvents()
+    missing.grab().save(str(output / f"codex-missing{suffix}.png"))
+    missing.reject()
+for name, exe in [('claude', 'claude.exe'), ('grok', 'grok.exe'),
+                  ('codex', 'codex.exe'), ('antigravity', 'agy.exe')]:
+    example = data / exe
+    example.touch()
+    dialog = CliLoginDialog(name, window, example)
     dialog.show()
     app.processEvents()
     dialog.grab().save(str(output / (name + '-connect' + ('-en' if args.language == 'en' else '') + '.png')))
     dialog.reject()
-antigravity_dialog = CliLoginDialog('antigravity', window)
-antigravity_dialog.path.setText(r'C:\UsageDeskDemo\agy.exe')
-antigravity_dialog.show()
-app.processEvents()
-antigravity_dialog.grab().save(str(output / ('antigravity-connect' + ('-en' if args.language == 'en' else '') + '.png')))
-antigravity_dialog.reject()
 window.entries += [LauncherEntry(f"Project Workspace {i}", rf"C:\UsageDeskDemo\{i}.html",
                                 r"C:\UsageDeskDemo") for i in range(8)]
 window.bar.options = replace(window.bar.options, programs=tuple(e.id for e in window.entries))
@@ -324,4 +332,4 @@ window.usage.shutdown()
 window.usage.pool.waitForDone()
 window.bar.hide()
 window.hide()
-print("Rendered 27 README screenshots with isolated synthetic data.")
+print("Rendered 29 README screenshots with isolated synthetic data.")
