@@ -63,3 +63,21 @@ def test_profile_dialog(tmp_path):
     pane.shutdown()
     pane.deleteLater()
     app.processEvents()
+
+def test_primary_modes(tmp_path):
+    from usagedesk.domain import QuotaLimit
+    b = make_book(tmp_path)
+    a = b.new('codex','Work',COLORS[1])
+    b.save([*b.rows,a],{'policy_codex':'most','gap':5,'cooldown':2})
+    def snap(v):
+        return Snapshot(datetime.now(UTC),[QuotaLimit('week','7d',v,None,604800)])
+    b.pane.snapshots['codex'] = snap(50)
+    b.values[a.uid] = snap(55)
+    assert b.choose('codex','orbit',10).original
+    b.values[a.uid] = snap(25)
+    assert b.choose('codex','orbit',50).original
+    assert b.choose('codex','orbit',150)==a
+    b.errors[a.uid]='LOGIN'
+    assert b.choose('codex','orbit',160).original
+    b.update(a,modes=('tray',))
+    assert len(b.active('codex','orbit'))==1 and len(b.active('codex','tray'))==2

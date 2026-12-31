@@ -328,6 +328,11 @@ class DisplayPreview(QWidget):
         services = service_pairs(pane.snapshots, pane.errors, {})
         self.controller.services = filtered_services(services, o, 'orbit')
         self.task_services = filtered_services(services, o, 'taskbar')
+        book = getattr(self.live, 'profiles', None)
+        if book:
+            pane.profiles = book
+            self.controller.services = book.slots('orbit', o, self.controller.services)
+            self.task_services = book.slots('taskbar', o, self.task_services)
         view = getattr(editor, 'view', '')
         mode = {1: 'orbit', 2: 'classic', 3: 'taskbar'}.get(editor.tabs.currentIndex(), view or o.surface_mode)
         multi = view in ('services', 'colors')
@@ -375,6 +380,9 @@ class DisplayPreview(QWidget):
         connected = tuple(k for k, session in pane.sessions.items() if session.tokens is not None)
         pairs = display_pairs(pane.snapshots, o, self.select, {}, connected)
         tray_pairs = display_pairs(pane.snapshots, o, self.select, {}, connected, 'tray')
+        if book:
+            pairs = book.ribbons('capsule',o,self.select,pairs)
+            tray_pairs = book.ribbons('tray',o,self.select,tray_pairs)
         if 'auto' in o.taskbar_services:
             live = set(self.live.snapshots) | set(connected)
             for k, box in editor.task_checks.items():
@@ -438,7 +446,7 @@ class DisplayPreview(QWidget):
             if 'orbit' in visible:
                 self.draw_orbit(p, width)
                 if mode == 'orbit' and variant in (1, 2):
-                    rows = [self.controller.services[k] for k in o.orbit_order if k in o.orbit_services]
+                    rows = [self.controller.services[k] for k in o.orbit_order if k in o.orbit_services and k in self.controller.services]
                     p.save()
                     if width >= 440:
                         p.translate(0 if self.dial_rect.center().x() > width//2 else width-330, 0)
@@ -559,7 +567,7 @@ class DisplayPreview(QWidget):
 
     def draw_orbit(self, p, width):
         o = self.bar.options
-        keys = [k for k in o.orbit_order if k in o.orbit_services]
+        keys = [k for k in o.orbit_order if k in o.orbit_services and k in self.controller.services]
         area = QRect(0, 0, 940, 600)
         i = self.position.currentIndex()
         anchor = QRect((4, 440, 876)[i%3], (4, 270, 536)[i//3], 60, 60)
@@ -595,6 +603,7 @@ class DisplayPreview(QWidget):
         keys = [key for key, box in self.editor.task_checks.items() if box.isChecked()]
         if self.editor.task_auto.isChecked() and not keys:
             keys = list(SERVICES)
+        keys = [k for k,pair in self.task_services.items() if pair.provider in keys]
         scene = 0 if self.mode == 'all' else self.scene.currentIndex()
         strip = QRect(0, height-42, width, 42)
         tray = width-98

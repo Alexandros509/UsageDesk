@@ -456,7 +456,7 @@ class ServiceWindow(QWidget):
         super().__init__(None, Qt.Window)
         self.controller, self.provider = controller, provider
         self.setAttribute(Qt.WA_QuitOnClose, False)
-        self.setWindowTitle('UsageDesk · ' + PROVIDER_NAMES[provider])
+        self.setWindowTitle('UsageDesk · ' + PROVIDER_NAMES[provider.split('.')[0]])
         self.resize(330, 230)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -584,6 +584,12 @@ class CompactSurfaces(QObject):
         services = service_pairs(pane.snapshots, pane.errors, statuses)
         self.services = filtered_services(services, self.bar.options, 'orbit')
         self.task_services = filtered_services(services, self.bar.options, 'taskbar')
+        book = getattr(pane, 'profiles', None)
+        if book:
+            self.pairs = book.ribbons('capsule', self.bar.options, self.select_limits, self.pairs)
+            self.tray_pairs = book.ribbons('tray', self.bar.options, self.select_limits, self.tray_pairs)
+            self.services = book.slots('orbit', self.bar.options, self.services)
+            self.task_services = book.slots('taskbar', self.bar.options, self.task_services)
         self.last_signature = signature
         mode = self.bar.options.active_modes
         if mode != self.mode:
@@ -603,7 +609,7 @@ class CompactSurfaces(QObject):
         if tray:
             if 'tray' in mode and self.tray_pairs:
                 # A single service supplies the icon; independent pools are never averaged.
-                pair = min(self.tray_pairs, key=lambda p: min(
+                pair = min(book.tray_choice(self.tray_pairs) if book else self.tray_pairs, key=lambda p: min(
                     (q.remaining_percent for q in (p.five, p.week) if q and q.remaining_percent is not None), default=101))
                 tray.setIcon(self.tray_icon(pair))
                 tray.setToolTip('UsageDesk\n' + pair_tooltip(pair, self.bar.options))
@@ -714,8 +720,8 @@ class CompactSurfaces(QObject):
         by_provider = {}
         selected = self.bar.options.taskbar_services
         for provider, pair in self.task_services.items():
-            connected = provider in self.bar.pane.snapshots or provider in authenticated
-            if provider in selected or ('auto' in selected and connected):
+            connected = pair.snapshot is not None or provider in authenticated
+            if pair.provider in selected or ('auto' in selected and connected):
                 by_provider[provider] = [pair]
         if self.bar.options.taskbar_style == 'dock':
             from .taskstrip import TaskStrip

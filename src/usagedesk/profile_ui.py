@@ -48,6 +48,9 @@ class AccountDialog(QDialog):
         layout.addWidget(self.note)
         self.tools = QHBoxLayout()
         layout.addLayout(self.tools)
+        placement = QPushButton(L('계정별 배치 · 대표 계정', 'Placement · primary accounts'))
+        placement.clicked.connect(self.matrix)
+        self.tools.addWidget(placement)
         self.tree = Rows()
         self.tree.setColumnCount(6)
         self.tree.setHeaderLabels([L('서비스 · 계정', 'Service · account'), L('5h 잔량', '5h left'), L('7d 잔량', '7d left'),
@@ -106,9 +109,69 @@ class AccountDialog(QDialog):
             item.setToolTip(3, self.pane.messages.get(err, status))
             color = QColor('#e59352' if err else '#29aa92' if a.enabled else '#8290a2')
             item.setForeground(3, color.darker(150) if self.palette().base().color().lightness() > 128 else color)
-            item.setText(4, '★' if self.book.settings.get(a.provider, a.provider) == uid else '')
+            item.setText(4, '★' if self.book.choose(a.provider,None) == a else '')
         if self.book.broken:
             self.note.setText(self.pane.messages['STORAGE_ERROR'])
+
+    def matrix(self):
+        from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox
+        dialog = QDialog(self)
+        dialog.setWindowTitle(L('계정별 배치 · 대표 계정','Placement · primary accounts'))
+        layout = QVBoxLayout(dialog)
+        tree = QTreeWidget()
+        tree.setRootIsDecorated(False)
+        tree.setHeaderLabels([L('계정','Account'),L('전체 바','Bar'),L('캡슐','Capsule'),L('트레이','Tray'),
+                              L('플로팅','Floating'),L('작업 표시줄','Taskbar')])
+        tree.setColumnWidth(0,230)
+        keys = ('classic','capsule','tray','orbit','taskbar')
+        items = []
+        for a in self.book.rows:
+            item = QTreeWidgetItem(tree,[SERVICES[a.provider]+' · '+a.name])
+            for j,k in enumerate(keys,1):
+                item.setCheckState(j,Qt.Checked if k in a.modes else Qt.Unchecked)
+            item.setDisabled(not a.enabled)
+            items.append(item)
+        layout.addWidget(tree)
+        form = QFormLayout()
+        layout.addLayout(form)
+        settings = dict(self.book.settings)
+        boxes = {}
+        for k,name in SERVICES.items():
+            box = QComboBox()
+            for label,val in [(L('직접 지정 · 계정 메뉴','Manual · account menu'),'manual'),
+                              (L('잔량 최대 · 5h/7d 중 작은 값','Most left · lower of 5h/7d'),'most'),
+                              (L('주간 잔량 최대','Most weekly left'),'weekly'),
+                              (L('최근 사용량 증가','Latest increase'),'recent')]:
+                box.addItem(label,val)
+            box.setCurrentIndex(box.findData(settings.get('policy_'+k,'manual')))
+            boxes['policy_'+k] = box
+            form.addRow(name,box)
+        tray = boxes['tray'] = QComboBox()
+        tray.addItem(L('자동','Auto'),'')
+        for k,name in SERVICES.items():
+            tray.addItem(name,k)
+        tray.setCurrentIndex(tray.findData(settings.get('tray','')))
+        form.addRow(L('트레이','Tray'),tray)
+        split = QCheckBox(L('작업 표시줄 계정별 분리','Separate taskbar buttons'))
+        split.setChecked(settings.get('split',False))
+        form.addRow(split)
+        spins = {}
+        for k,title,limit in [('gap',L('최소 격차(%p)','Gap (pp)'),100),('cooldown',L('전환 간격(분)','Cooldown (min)'),1440)]:
+            spin = spins[k] = QSpinBox()
+            spin.setRange(0,limit)
+            spin.setValue(settings.get(k,5))
+            form.addRow(title,spin)
+        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.resize(790,610)
+        if dialog.exec():
+            settings.update({k:b.currentData() for k,b in boxes.items()})
+            settings.update({k:b.value() for k,b in spins.items()})
+            settings['split'] = split.isChecked()
+            self.commit([replace(a,modes=tuple(k for j,k in enumerate(keys,1) if i.checkState(j)==Qt.Checked))
+                         for a,i in zip(self.book.rows,items,strict=True)],settings)
 
     def commit(self, rows, settings=None):
         try:
@@ -133,7 +196,7 @@ class AccountDialog(QDialog):
         index = self.book.rows_for(a.provider).index(a)
         menu.addAction(L('이름 · 색상', 'Name · color'), lambda: self.edit(a.provider, a))
         menu.addAction(L('대표 지정', 'Set primary'), lambda: self.commit(
-            self.book.rows, {**self.book.settings, a.provider: a.uid})).setEnabled(a.enabled)
+            self.book.rows, {**self.book.settings, a.provider: a.uid, 'policy_'+a.provider:'manual'})).setEnabled(a.enabled)
         menu.addAction(L('위로', 'Move up'), lambda: self.move_row(a, index - 1))
         menu.addAction(L('아래로', 'Move down'), lambda: self.move_row(a, index + 1))
         menu.addAction(L('일시 정지', 'Pause') if a.enabled else L('재개', 'Resume'),

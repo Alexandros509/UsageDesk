@@ -121,18 +121,28 @@ class BarCanvas(QWidget):
         maximum = max(200, available.width() - (0 if self.options.placement in ("top", "bottom") else 24))
         self.program_entries = [e for e in getattr(self.owner, "entries", ())
                                 if e.id in self.options.programs]
+        book = getattr(self.pane, 'profiles', None)
         providers = [(key, name) for key, name in PROVIDER_NAMES.items()
                      if key in self.pane.cards and
                      (key not in {'antigravity', 'grok'} or key in self.pane.snapshots
-                      or self.pane.sessions[key].tokens is not None)]
+                      or self.pane.sessions[key].tokens is not None
+                      or book and any(not a.original for a in book.active(key,'classic')))]
         providers = [(key, name) for key, name in providers
                      if self.options.mask('classic', key) != 0]
         if self.options.hide_unselected and self.options.mode == "custom":
             providers = [(key, name) for key, name in providers
                          if self.options.mask('classic', key) or any(s.startswith(key + "/") for s in self.options.selected)]
+        if book:
+            providers = [(a.uid,k,book.title(a,name),self.pane.snapshots.get(k) if a.original else book.snapshot(a))
+                         for k,name in providers for a in book.active(k,'classic')
+                         if not a.original or k not in {'grok','antigravity'} or k in self.pane.snapshots
+                         or self.pane.sessions[k].tokens is not None]
+        else:
+            providers = [(k,k,name,self.pane.snapshots.get(k)) for k,name in providers]
+        self.by_quota = {id(q):snap for _,_,_,snap in providers if snap for q in snap.limits}
+        self.extra_rects = []
         budgets, demands, title_widths = {}, {}, {}
-        for provider, name in providers:
-            snapshot = self.pane.snapshots.get(provider)
+        for uid, provider, name, snapshot in providers:
             if self.options.provider_names:
                 title_width = max(metrics.horizontalAdvance(name),
                                   caption_metrics.horizontalAdvance("CPU 100.0%") if self.options.cpu_ai else 0) + 42
@@ -140,7 +150,7 @@ class BarCanvas(QWidget):
                 title_width = max(35, QFontMetrics(caption_font).horizontalAdvance('CPU 100.0%') + 12)
             else:
                 title_width = 35
-            title_widths[provider] = title_width
+            title_widths[uid] = title_width
             quotas = visible_limits(snapshot, provider, self.options)
             if quotas:
                 content = sum(max(metrics.horizontalAdvance(
@@ -148,10 +158,10 @@ class BarCanvas(QWidget):
                     caption_metrics.horizontalAdvance(quota_caption(q, self.options, provider=provider, snapshot=snapshot)))
                     + (25 if self.options.icons else 0) + 16 for q in quotas)
             else:
-                text = empty_provider_text(self.pane, provider)
+                text = empty_provider_text(self.pane, provider) if uid == provider else book.errors.get(uid, '—')
                 content = metrics.horizontalAdvance(text) + 18
-            demands[provider] = title_width + max(44, content)
-            budgets[provider] = title_width + 44
+            demands[uid] = title_width + max(44, content)
+            budgets[uid] = title_width + 44
         # Two-line full names, then tighter spacing, one font step, and spare bar space.
         normal_budget = min(360, maximum // 3)
         self.cpu_program_width = caption_metrics.horizontalAdvance("CPU 100.0%") + 12 if self.options.cpu_programs else 0
@@ -214,12 +224,12 @@ class BarCanvas(QWidget):
                     remaining_budget -= added
         items = []
         x = 28
-        for provider, name in providers:
-            budget = budgets[provider]
-            snapshot = self.pane.snapshots.get(provider)
+        for uid, provider, name, snapshot in providers:
+            budget = budgets[uid]
+            start_x = x
             title = name if self.options.provider_names else ''
-            width = min(title_widths[provider], max(35, budget - 44))
-            status = name + '\n' + self.pane.cards[provider][0].text()
+            width = min(title_widths[uid], max(35, budget - 44))
+            status = name + '\n' + (self.pane.cards[provider][0].text() if uid == provider else book.errors.get(uid, ''))
             if self.options.cpu_ai:
                 status += cpu_tooltip(self.owner, provider)
             items.append((QRect(x, 0, width, height), "provider", title, None, provider, status))
@@ -227,7 +237,7 @@ class BarCanvas(QWidget):
             remaining = budget - width
             quotas = visible_limits(snapshot, provider, self.options)
             if not quotas:
-                text = empty_provider_text(self.pane, provider)
+                text = empty_provider_text(self.pane, provider) if uid == provider else book.errors.get(uid, '—')
                 width = min(max(40, remaining), metrics.horizontalAdvance(text) + 18)
                 items.append((QRect(x, 0, width, height), "detail", text, None, provider, status))
                 x += width
@@ -253,6 +263,8 @@ class BarCanvas(QWidget):
                 items.append((QRect(x, 0, width, height), "detail", text, quota, provider, tooltip))
                 x += width
                 remaining -= width
+            if uid != provider:
+                self.extra_rects.append(QRect(start_x,0,x-start_x,height))
             x += 8
         content_width = x + program_width + 96
         target_width = content_width
@@ -372,7 +384,7 @@ class BarCanvas(QWidget):
             if quota is None:
                 painter.drawText(rect, Qt.AlignCenter, text)
                 continue
-            snapshot = self.pane.snapshots.get(provider)
+            snapshot = self.by_quota.get(id(quota))
             model_index = sum(
                 1
                 for prev in (snapshot.limits if snapshot else ())

@@ -160,7 +160,7 @@ class Item(QAbstractButton):
                 p.drawText(47, 35, '  '.join(brief(pair, q, bar.options) for q in (pair.five, pair.week)))
             if self.underMouse() or self.hasFocus():
                 p.setRenderHint(QPainter.Antialiasing)
-                p.setPen(QPen(QColor(SERVICE_COLORS[self.key]), 2))
+                p.setPen(QPen(QColor(SERVICE_COLORS[pair.provider]), 2))
                 r = 22 if self.width() == 46 else 13
                 p.drawRoundedRect(self.rect().adjusted(1,1,-1,-1), r, r)
 
@@ -224,7 +224,7 @@ class Dial(QWidget):
             step = 360 // len(bar.options.orbit_order)
             span = step - 10
             for i, key in enumerate(bar.options.orbit_order):
-                if key not in bar.options.orbit_services:
+                if key not in bar.options.orbit_services or key not in self.controller.services:
                     continue
                 pair = self.controller.services[key]
                 for radius, quota in ((43, pair.week), (34.6, pair.five)):
@@ -247,6 +247,15 @@ class Dial(QWidget):
                     p.setPen(QPen(brush, 7, Qt.SolidLine, Qt.FlatCap))
                     p.drawArc(rect, round(start * 16), -span*16)
 
+            extra = sum('.' in k and k.split('.')[0] in bar.options.orbit_services for k in self.controller.services)
+            if extra:
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor('#202936'))
+                p.drawRoundedRect(47,47,31,20,8,8)
+                p.setPen(QColor('white'))
+                p.drawText(QRect(47,47,31,20),Qt.AlignCenter,'+'+str(extra))
+
+
 class Orbit(Dial):
     def __init__(self, controller):
         # Windows can hide an owned tool while Qt still reports it visible.
@@ -268,7 +277,8 @@ class Orbit(Dial):
 
     def keys(self):
         opts = self.controller.bar.options
-        return [k for k in opts.orbit_order if k in opts.orbit_services]
+        return [k for base in opts.orbit_order if base in opts.orbit_services
+                for k in self.controller.services if k.split('.')[0] == base]
 
     def restore(self):
         self.collapse()
@@ -285,6 +295,9 @@ class Orbit(Dial):
     def refresh(self):
         self.update()
         if self.expansion:
+            if any(i.key not in self.keys() for i in self.expansion.findChildren(Item)):
+                self.collapse()
+                return
             self.expansion.update()
             for item in self.expansion.findChildren(Item):
                 item.refresh()
@@ -295,7 +308,7 @@ class Orbit(Dial):
         if self.zone is None or self.expansion or self.press is not None or not self.controller.bar.options.orbit_hover:
             self.preview.hide()
             return
-        rows = [self.controller.services[k] for k in self.keys() if self.zone in ('all', k)]
+        rows = [self.controller.services[k] for k in self.keys() if '.' not in k and self.zone in ('all', k)]
         if rows:
             self.preview.display(rows, self.geometry())
 

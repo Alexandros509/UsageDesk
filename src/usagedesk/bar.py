@@ -233,7 +233,7 @@ class UsageBar(BarCanvas):
 
     def refresh(self, *_, refresh_compact=True):
         # Snapshot lists can change in place. Compare their contents once per tick.
-        snapshot_state = snapshot_key(self.pane.snapshots)
+        snapshot_state = snapshot_key(self.pane.snapshots), getattr(getattr(self.pane,"profiles",None),"revision",0)
         if refresh_compact:
             self.compact.refresh(snapshot_state)
         if 'classic' not in self.options.active_modes:
@@ -644,6 +644,9 @@ class UsageBar(BarCanvas):
             return
         for rect, action, _text, _quota, provider, _tooltip in self.items:
             if rect.contains(pressed) and rect.contains(event.position().toPoint()):
+                if rect in getattr(self, 'extra_rects', ()) or any(r.contains(pressed) for r in getattr(self,'extra_rects',())):
+                    self.pane.manage_accounts()
+                    return
                 if action == "detail" and _text == tr('기본 한도 표시') and provider:
                     prefix = f'classic/{provider}/'
                     periods = tuple(x for x in self.options.periods if not x.startswith(prefix))

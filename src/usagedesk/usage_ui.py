@@ -780,6 +780,8 @@ class UsagePane(QWidget):
         ) and key == "codex":
             self._maybe_fetch_codex_announcement()
         self.profiles.deduplicate(key)
+        if not error and self.snapshots.get(key) is value and value is not None:
+            self.profiles.observe(next(a for a in self.profiles.rows if a.uid == key), value)
         self._sync_quick_controls()
         self.render()
 

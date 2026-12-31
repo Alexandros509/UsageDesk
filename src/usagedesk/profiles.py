@@ -75,6 +75,7 @@ class Profiles:
         self.policies, self.cancel, self.values, self.errors = {}, {}, {}, {}
         self.broken = False
         self.revision = 0
+        self.previous, self.recent, self.selection = {}, {}, {}
         try:
             saved = self.vault.load('profiles')
             if saved:
@@ -220,5 +221,88 @@ class Profiles:
         else:
             self.values[uid] = value
             self.errors.pop(uid, None)
-            self.deduplicate(next(a.provider for a in self.rows if a.uid == uid))
+            a = next(x for x in self.rows if x.uid == uid)
+            self.deduplicate(a.provider)
+            if not self.error(a):
+                self.observe(a, value)
         self.changed()
+
+    def observe(self, a, snapshot):
+        for q in snapshot.limits:
+            if q.used_percent is None:
+                continue
+            key = a.uid, q.key
+            old = self.previous.get(key)
+            if old and old.reset_at_utc == q.reset_at_utc and q.used_percent > old.used_percent:
+                self.recent[a.uid] = time.monotonic()
+            self.previous[key] = q
+
+    def active(self, key, mode):
+        return [a for a in self.rows_for(key) if a.enabled and (not mode or mode in a.modes)]
+
+    def choose(self, key, mode, now=None):
+        rows = self.active(key, mode)
+        method = self.settings.get('policy_'+key, 'manual')
+        if method == 'manual':
+            return next((a for a in rows if a.uid == self.settings.get(key, key)), next(iter(rows), None))
+        scores = {}
+        for a in rows:
+            if self.error(a):
+                continue
+            pair = self.pair(a)
+            limits = [pair.week] if method == 'weekly' else [pair.five, pair.week]
+            values = [q.remaining_percent for q in limits if q and q.remaining_percent is not None]
+            if values:
+                scores[a.uid] = self.recent.get(a.uid, 0) if method == 'recent' else min(values)
+        if not scores:
+            return None
+        now = time.monotonic() if now is None else now
+        index = key, mode, method
+        old, last = self.selection.get(index, (None, 0))
+        best = max(scores, key=scores.get)
+        if old in scores and (now-last < self.settings.get('cooldown',5)*60 or
+                method != 'recent' and scores[best]-scores[old] < self.settings.get('gap',5)):
+            best = old
+        if old != best:
+            self.selection[index] = best, now
+        return next(a for a in rows if a.uid == best)
+
+    def title(self, a, label):
+        return label + (' · '+a.name if len(self.active(a.provider,None)) > 1 else '')
+
+    def ribbons(self, mode, options, select, initial):
+        from .quota_view import display_pairs
+        result = []
+        for key in SERVICES:
+            for a in self.active(key,mode):
+                pairs = ([p for p in initial if p.provider == key] if a.original else
+                         display_pairs({key:self.snapshot(a)},options,select,{key:self.error(a) or ''},(key,),mode))
+                for p in pairs:
+                    result.append(replace(p,label=self.title(a,p.label),key=p.key if a.original else a.uid+':'+p.key))
+        return result
+
+    def slots(self, mode, options, initial):
+        from .quota_view import filtered_services
+        result = {}
+        for key in SERVICES:
+            primary = self.choose(key,mode)
+            split = mode == 'taskbar' and self.settings.get('split')
+            for a in self.active(key,mode):
+                if mode == 'taskbar' and not split and a != primary:
+                    continue
+                p = initial[key] if a.original else filtered_services({key:self.pair(a)},options,mode)[key]
+                slot = key if (a.original if split else a == primary) else key+'.'+a.uid
+                result[slot] = replace(p,key='service:'+slot,label=self.title(a,p.label))
+        return result
+
+    def tray_choice(self, pairs):
+        candidates = []
+        for k in SERVICES:
+            a = self.choose(k,'tray')
+            if a:
+                for p in pairs:
+                    if p.key.startswith(a.uid+':'):
+                        if self.settings.get('tray') == k:
+                            return [p]
+                        candidates.append(p)
+        return candidates or pairs
