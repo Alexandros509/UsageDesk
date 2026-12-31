@@ -90,7 +90,6 @@ class AccountDialog(QDialog):
         self.refresh()
 
     def refresh(self):
-        from .usage_ui import MESSAGES
         for uid, item in self.items.items():
             a = item.row
             pair = self.book.pair(a)
@@ -104,12 +103,12 @@ class AccountDialog(QDialog):
             if err == 'DUPLICATE_ACCOUNT':
                 status = L('중복 계정', 'Duplicate account')
             item.setText(3, status)
-            item.setToolTip(3, MESSAGES.get(err, status))
+            item.setToolTip(3, self.pane.messages.get(err, status))
             color = QColor('#e59352' if err else '#29aa92' if a.enabled else '#8290a2')
             item.setForeground(3, color.darker(150) if self.palette().base().color().lightness() > 128 else color)
             item.setText(4, '★' if self.book.settings.get(a.provider, a.provider) == uid else '')
         if self.book.broken:
-            self.note.setText(MESSAGES['STORAGE_ERROR'])
+            self.note.setText(self.pane.messages['STORAGE_ERROR'])
 
     def commit(self, rows, settings=None):
         try:
@@ -194,13 +193,12 @@ class AccountDialog(QDialog):
                 QMessageBox.warning(self, 'UsageDesk', L('중복되지 않는 별칭을 입력하세요.', 'Enter a unique alias.'))
 
     def link(self, row):
-        from .usage_ui import CliLoginDialog
         try:
             folder = self.book.home(row)
         except (ProviderError, OSError):
             QMessageBox.warning(self, 'UsageDesk', L('독립 폴더 생성 실패', 'Cannot create a private folder'))
             return
-        dialog = CliLoginDialog(row.provider, self, row.path)
+        dialog = self.pane.profile_dialog(row.provider, self, row.path)
         dialog.profile_env = environment(row.provider, folder)
         dialog.profile_dir = str(folder)
         dialog.setWindowTitle(SERVICES[row.provider] + ' · ' + row.name)

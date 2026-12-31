@@ -191,7 +191,6 @@ class Profiles:
                               popen=partial(isolated_process, a.provider, folder)))
 
     def poll(self, manual=False, only=None):
-        from .usage_ui import Task
         if self.pane.closed or self.pane.debug_config.enabled:
             return
         for a in self.rows:
@@ -202,7 +201,7 @@ class Profiles:
             policy = self.policies[key]
             if policy.begin(time.monotonic(), manual) is None:
                 continue
-            task = Task(key, self.cancel[key], 'profile', partial(self.read, a, self.cancel[key]))
+            task = self.pane.profile_task(key, self.cancel[key], 'profile', partial(self.read, a, self.cancel[key]))
             task.signals.done.connect(self.pane.completed)
             self.pane.tasks[key] = task
             self.pane.pool.start(task)

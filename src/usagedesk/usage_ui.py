@@ -364,6 +364,10 @@ class CliLoginDialog(QDialog):
 
 
 class UsagePane(QWidget):
+    profile_task = Task
+    profile_dialog = CliLoginDialog
+    messages = MESSAGES
+
     changed = Signal()
     toggle_quota_display_requested = Signal()
     open_diagnostics_requested = Signal()
