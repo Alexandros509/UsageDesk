@@ -235,6 +235,21 @@ window.resize(1340, 1060)
 window.navigate(0)
 app.processEvents()
 window.grab().save(str(output / f"accounts{suffix}.png"))
+from usagedesk.profile_ui import AccountDialog  # noqa: E402
+
+book = window.usage.profiles
+sample = book.new('codex', 'Work' if args.language == 'en' else '업무', '#ba85fa')
+book.rows.append(sample)
+book.values[sample.uid] = Snapshot(now, [QuotaLimit('five_hour', '5h', 12, now + timedelta(hours=4), 18000),
+                                         QuotaLimit('seven_day', '7d', 33, now + timedelta(days=5), 604800)])
+profiles = AccountDialog(window.usage)
+profiles.show()
+app.processEvents()
+profiles.grab().save(str(output / f"profiles{suffix}.png"))
+profiles.close()
+profiles.deleteLater()
+book.rows.remove(sample)
+book.values.pop(sample.uid)
 window.navigate(14)
 app.processEvents()
 window.grab().save(str(output / f"graph-settings{suffix}.png"))

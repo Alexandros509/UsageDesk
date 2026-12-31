@@ -8,6 +8,7 @@ import ctypes
 import os
 import shutil
 import subprocess
+from hashlib import sha256
 from pathlib import Path
 
 from . import __version__
@@ -77,9 +78,14 @@ def read_limits(executable, cancel, workspace, *, timeout=30, popen=subprocess.P
         server.ask(0, 'initialize', {'clientInfo': {
             'name': 'usagedesk', 'title': 'UsageDesk', 'version': __version__}})
         server.send({'method': 'initialized'})
-        if server.ask(1, 'account/read', {'refreshToken': False}).get('account') is None:
+        account = server.ask(1, 'account/read', {'refreshToken': False}).get('account')
+        if account is None:
             raise ProviderError('AUTH_REQUIRED')
-        return server.ask(2, 'account/rateLimits/read')
+        result = server.ask(2, 'account/rateLimits/read')
+        identifier = account.get('accountId') or account.get('email')
+        if isinstance(identifier, str) and identifier.strip():
+            result['_identity'] = sha256(identifier.strip().casefold().encode()).hexdigest()
+        return result
 
 
 def normalize_codex(result, now=None):
@@ -96,12 +102,14 @@ def normalize_codex(result, now=None):
                 'limit_window_seconds': minutes * 60 if type(minutes) is int else None}
 
     credits = limits.get('credits')
-    return normalize_usage('codex', {
+    snapshot = normalize_usage('codex', {
         'rate_limit': {'primary_window': window('primary'), 'secondary_window': window('secondary')},
         'credits': {'has_credits': credits.get('hasCredits'), 'unlimited': credits.get('unlimited'),
                     'balance': credits.get('balance')} if isinstance(credits, dict) else None,
         'spend_control': {'reached': limits.get('spendControlReached')},
     }, now)
+    snapshot.identity = result.get('_identity')
+    return snapshot
 
 
 class CodexSession(CliSession):

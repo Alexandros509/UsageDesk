@@ -15,7 +15,7 @@ class CredentialVault:
         self.directory = directory / "secrets"
 
     def _path(self, provider: str) -> Path:
-        if provider not in {"claude", "codex", "antigravity", "grok", "grokbot"}:
+        if provider not in {"claude", "codex", "antigravity", "grok", "grokbot", "profiles"}:
             raise ProviderError("STORAGE_ERROR")
         return self.directory / f"{provider}.dpapi"
 

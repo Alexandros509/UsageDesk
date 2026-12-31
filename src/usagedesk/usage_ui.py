@@ -43,6 +43,7 @@ from .preferences import (
     DebugSimulationConfig,
     build_debug_snapshots,
 )
+from .profiles import Profiles, local
 from .usage_adapters import create_usage_service, dismiss_notice
 from .usage_rows import UsageRows, label
 
@@ -338,7 +339,8 @@ class CliLoginDialog(QDialog):
         try:
             path = self.cli.module.validate_cli(self.path.text())
             self.process = subprocess.Popen(
-                [str(path), *self.cli.login], cwd=str(path.parent),
+                [str(path), *self.cli.login], cwd=getattr(self, 'profile_dir', str(path.parent)),
+                **({'env': self.profile_env} if hasattr(self, 'profile_env') else {}),
                 creationflags=subprocess.CREATE_NEW_CONSOLE
             )
             if self.cli.module is codex_cli:
@@ -391,6 +393,7 @@ class UsagePane(QWidget):
         self.cards = {}
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(3)
+        self.profiles = Profiles(self)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 16, 24, 20)
@@ -401,7 +404,12 @@ class UsagePane(QWidget):
             )
         )
         intro.setProperty("muted", True)
-        layout.addWidget(intro)
+        header = QHBoxLayout()
+        header.addWidget(intro, 1)
+        self.manage = QPushButton(local('계정 관리 · 추가', 'Manage accounts'))
+        self.manage.clicked.connect(self.manage_accounts)
+        header.addWidget(self.manage)
+        layout.addLayout(header)
 
         # Quick view toolbar card (1-click used/remaining toggle + ring/pace toggle + weekdays-only)
         from PySide6.QtWidgets import QFrame
@@ -502,6 +510,12 @@ class UsagePane(QWidget):
                 self.restore(key)
         self._sync_quick_controls()
         self.render()
+
+    def manage_accounts(self):
+        from .profile_ui import AccountDialog
+        dialog = AccountDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def _official_pages(self):
         """Services without an official way to read usage only get a link."""
@@ -650,6 +664,8 @@ class UsagePane(QWidget):
         self.render()
 
     def refresh(self, key, manual=False, *, bypass_backoff: bool | None = None):
+        if any(a.original and a.uid == key and not a.enabled for a in self.profiles.rows):
+            return
         if key == "antigravity" and self.wake_timer.isActive() and (not manual or bypass_backoff is False):
             return
         if self.debug_config.enabled:
@@ -667,6 +683,7 @@ class UsagePane(QWidget):
         self.submit(key, "fetch", operation)
 
     def refresh_all(self, manual: bool = True):
+        self.profiles.poll(manual)
         for key in self.sessions:
             self.refresh(key, manual)
 
@@ -724,6 +741,7 @@ class UsagePane(QWidget):
     def tick(self):
         if self.closed or self.debug_config.enabled:
             return
+        self.profiles.poll()
         now = time.monotonic()
         if (not self.tasks and not self.snapshots and not self.errors
                 and not any(s.tokens is not None for s in self.sessions.values())
@@ -743,6 +761,10 @@ class UsagePane(QWidget):
         task, value, error = result
         if self.tasks.get(task.key) is task:
             self.tasks.pop(task.key)
+        if task.kind == 'profile':
+            if not self.closed:
+                self.profiles.complete(task, value, error)
+            return
         if self.closed or task.epoch != self.sessions[task.key].epoch:
             return
         key = task.key
@@ -753,6 +775,7 @@ class UsagePane(QWidget):
             key, task.epoch, value, error, self.prefs, time.monotonic(), datetime.now(UTC)
         ) and key == "codex":
             self._maybe_fetch_codex_announcement()
+        self.profiles.deduplicate(key)
         self._sync_quick_controls()
         self.render()
 
@@ -840,6 +863,8 @@ class UsagePane(QWidget):
     def shutdown(self):
         self.closed = True
         self.wake_timer.stop()
+        for cancel in self.profiles.cancel.values():
+            cancel.set()
         self.timer.stop()
         for session in self.sessions.values():
             session.reset()

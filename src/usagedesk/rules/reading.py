@@ -124,3 +124,4 @@ class Snapshot:
     quota_groups: dict[str, str] = field(default_factory=dict)
     extra_usage: ExtraUsageInfo | None = None
     codex_credits: CodexCreditsInfo | None = None
+    identity: str | None = field(default=None, repr=False)
