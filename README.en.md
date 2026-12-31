@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Version-0.2.0--beta.22-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20639%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20640%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -82,7 +82,7 @@
 
 - In **Manage accounts → Placement · primary accounts**, select accounts for the bar, capsule, tray, floating button and taskbar. Service filters still apply. Select a primary manually or by highest balance, highest weekly balance or latest observed increase. Adjust cooldown and minimum gap.
 - **Analytics** compares the current cycle, 7 days and 30 days. The solid line tracks remaining quota. The dashed forecast applies the selected rate and 0.5–2× multiplier. Interval rows show unscaled estimates. The overview and optional depletion alerts use the past hour.
-- Personal estimates require three historical samples for the same local hour. Walk-forward mean absolute error compares predictions with subsequent observations. Missing data leaves gaps.
+- The dashboard shows peak weekdays and hours and suggests a healthier account from recent readings of the same service. Personal estimates require three historical samples for the same local hour. Walk-forward mean absolute error compares predictions with subsequent observations. Missing data leaves gaps.
 - Unencrypted local **usage-history.sqlite3** stores time, limits, percentages and a hashed identity when available. Active history is pruned to 35 days on collection. Disconnect to delete or archive. Archives remain until manually deleted in Analytics. Use separate profiles where the CLI cannot identify account changes.
 
 ![UsageDesk Analytics](docs/images/analytics-en.png)
@@ -415,7 +415,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # DPAPI store for link settings & atomic config storage
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows desktop integration
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # 639 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
+├── tests/                   # 640 automated pytest tests (resilience, alerts, diagnostics, pace, UI, monitors, i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, third-party license texts
 └── .github/workflows/       # Windows CI (version sync check · Ruff · pytest)
@@ -430,7 +430,7 @@ UsageDesk/
 | **`httpx`** | Update checks and the optional Codex reset watch |
 | **Windows DPAPI & Win32 (`pywin32`)** | Current-user encryption of link settings, AppBar docking, `WM_POWERBROADCAST` wake detection, global hotkeys, `HKCU\...\Run` autostart |
 | **PyInstaller** | Deterministic Windows x64 portable folder bundle isolated from external PATH DLLs |
-| **`pytest` + `Ruff` + GitHub Actions** | 639 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
+| **`pytest` + `Ruff` + GitHub Actions** | 640 automated tests, KO/EN AST + live widget i18n checks, version verification, and linting |
 
 ---
 
@@ -598,7 +598,7 @@ Usage change / Window open / Manual refresh → SmartRefreshPolicy Active (1 min
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| **`pytest` Unit & Integration Suite** | **639 passed (0 failed)** | Smart refresh, backoff, scripted Claude, Codex and Grok CLIs, status line restore, removal of old sign-ins, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-monitor, AppBar, launcher, hotkeys |
+| **`pytest` Unit & Integration Suite** | **640 passed (0 failed)** | Smart refresh, backoff, scripted Claude, Codex and Grok CLIs, status line restore, removal of old sign-ins, notifications, redactor & rotating logs, diagnostics, Pace Graph (weekdays/DST), ring split/color modes, multi-monitor, AppBar, launcher, hotkeys |
 | **KO/EN i18n AST + Live UI Check** | **PASS (100% parity)** | Verifies every `tr()` literal exists in `i18n_catalog.py` and spawns an English process checking all live widgets for zero Korean leaks |
 | **Ruff Lint (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | Full `E4/E7/E9/F/I/UP/B` compliance |
 | **Version Sync Check** | **PASS (`0.2.0-beta.22`)** | Ensures `pyproject.toml` matches `usagedesk.__version__` (enforced in CI) |

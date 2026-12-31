@@ -83,6 +83,12 @@ class Analysis(QDialog):
         self.layout_box = layout = QVBoxLayout(self)
         row = QHBoxLayout()
         layout.addLayout(row)
+        self.service = QComboBox()
+        self.service.addItem(L("전체 서비스", "All services"), "")
+        for provider, title in SERVICES.items():
+            self.service.addItem(title, provider)
+        row.addWidget(self.service)
+        self.service.currentIndexChanged.connect(self.reload)
         self.select = QComboBox()
         row.addWidget(self.select, 1)
         self.archive = QCheckBox(L("보존 기록 포함", "Include archives"))
@@ -161,6 +167,10 @@ class Analysis(QDialog):
         self.table.itemClicked.connect(
             lambda item, _: self.select.setCurrentIndex(self.table.indexOfTopLevelItem(item))
         )
+        self.advice = QLabel()
+        self.advice.setTextFormat(Qt.PlainText)
+        self.advice.setWordWrap(True)
+        layout.addWidget(self.advice)
         self.learned = QLabel()
         self.learned.setWordWrap(True)
         layout.addWidget(self.learned)
@@ -193,6 +203,8 @@ class Analysis(QDialog):
         try:
             for key in self.h.keys(self.archive.isChecked()):
                 uid, service, pool, quota, window, archive = key
+                if self.service.currentData() and service != self.service.currentData():
+                    continue
                 account = next((a for a in self.book.rows if a.uid == uid), None)
                 name = account.name if account else L("보존 ", "Archive ") + uid[:6]
                 period = {18000: "5h", 604800: "7d"}.get(window, "")
@@ -206,6 +218,19 @@ class Analysis(QDialog):
                     + ("" if pool == "account" else pool + " / ")
                     + limit
                 )
+                if service == "antigravity":
+                    snapshot = self.book.snapshot(account) if account else None
+                    friendly = (
+                        next((q.label for q in snapshot.limits if q.key == quota), None)
+                        if snapshot
+                        else None
+                    )
+                    label = (
+                        "Gemini · "
+                        + name
+                        + " · "
+                        + (friendly or L("그룹 ", "Group ") + pool[:4] + " · " + period)
+                    )
                 rows = self.h.read(key)
                 if not rows:
                     continue
@@ -250,6 +275,9 @@ class Analysis(QDialog):
         self.plot.update()
         self.summary.clear()
         self.learned.clear()
+        self.advice.clear()
+        if self.select.currentIndex() >= 0:
+            self.table.setCurrentItem(self.table.topLevelItem(self.select.currentIndex()))
         self.compare.clear()
         factor = self.slider.value() / 10
         self.factor.setText(L("소비 강도", "Pace") + f"  {factor:.1f}×")
@@ -272,6 +300,21 @@ class Analysis(QDialog):
         if not rows:
             self.stats.setText(L("기간 내 기록 없음", "No readings in range"))
             return
+        balances = self.book.balances(key[1])
+        if key[0] in balances:
+            msg = L(
+                "현재 실효 잔량 · 제공된 5h/7d 중 최소 ", "Current balance · lower available 5h/7d "
+            ) + fmt(balances[key[0]])
+            suggestion = self.book.suggested(key[0], key[1])
+            if suggestion:
+                name, value = suggestion
+                msg += (
+                    L("     여유 계정 추천   ", "     More available   ")
+                    + name
+                    + " · "
+                    + fmt(value)
+                )
+            self.advice.setText(msg)
         pred, error, n = personal(rows)
         err = f"{error:.2f} %p" if error is not None else "—"
         self.learned.setText(
@@ -301,14 +344,27 @@ class Analysis(QDialog):
             )
             item.setSelected(j == self.interval.currentIndex())
         deltas = [
-            (datetime.fromtimestamp(b[0]).hour, b[1] - a[1])
+            (datetime.fromtimestamp(b[0]), b[1] - a[1])
             for a, b in zip(rows, rows[1:], strict=False)
             if a[2] == b[2] and b[1] > a[1]
         ]
         totals = {}
-        for hour, delta in deltas:
+        weekdays = {}
+        for stamp, delta in deltas:
+            hour = stamp.hour
+            weekdays[stamp.weekday()] = weekdays.get(stamp.weekday(), 0) + delta
             totals[hour] = totals.get(hour, 0) + delta
         peak = str(max(totals, key=totals.get)) + ":00" if totals else "—"
+        if weekdays:
+            day = max(weekdays, key=weekdays.get)
+            peak = (
+                L(
+                    "월화수목금토일"[day] + "요일",
+                    ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[day],
+                )
+                + " / "
+                + peak
+            )
         days = (t - rows[0][0]) / 86400
         daily = fmt(sum(totals.values()) / days if days >= 1 else None)
         count = sum(

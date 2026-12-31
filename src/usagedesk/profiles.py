@@ -430,3 +430,33 @@ class Profiles:
                     + time.strftime("%m/%d %H:%M", time.localtime(eta)),
                 )
                 self.warned[key] = r
+
+    def balances(self, provider):
+        result = {}
+        for a in self.active(provider, None):
+            snapshot = self.snapshot(a)
+            if (
+                self.error(a)
+                or not snapshot
+                or abs(time.time() - snapshot.fetched_at.timestamp()) > 1800
+            ):
+                continue
+            pair = self.pair(a)
+            limits = [q for q in (pair.five, pair.week) if q]
+            if not limits or any(
+                q.remaining_percent is None
+                or (q.reset_at_utc and q.reset_at_utc.timestamp() <= time.time())
+                for q in limits
+            ):
+                continue
+            result[a.uid] = min(q.remaining_percent for q in limits)
+        return result
+
+    def suggested(self, uid, provider):
+        balances = self.balances(provider)
+        if uid not in balances:
+            return None
+        best = max(balances, key=balances.get)
+        if balances[best] <= balances[uid]:
+            return None
+        return next(a.name for a in self.rows if a.uid == best), balances[best]

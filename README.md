@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Version-0.2.0--beta.22-0969da?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Platform-Windows%2011%20x64-0078d4?style=flat-square" alt="Windows 11 x64" />
-  <img src="https://img.shields.io/badge/Tests-pytest%20639%20passed-16a34a?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-pytest%20640%20passed-16a34a?style=flat-square" alt="Tests" />
   <img src="https://img.shields.io/badge/Lint-Ruff%200%20errors-059669?style=flat-square" alt="Lint" />
   <img src="https://img.shields.io/badge/UI-Korean%20%2F%20English-6366f1?style=flat-square" alt="i18n" />
 </p>
@@ -82,7 +82,7 @@
 
 - **사용량·계정 → 계정 관리 · 추가 → 계정별 배치 · 대표 계정**에서 전체 바, 집중 캡슐, 트레이, 플로팅, 작업 표시줄에 표시할 계정을 고릅니다. 기존 서비스 필터도 적용됩니다. 대표 계정은 직접 지정하거나 잔량 최대, 주간 잔량 최대, 최근 사용량 증가로 선택하세요. 전환 간격과 최소 격차로 잦은 전환을 줄일 수 있습니다.
 - **사용량 분석**에서 현재 주기·7일·30일을 비교하세요. 실선은 관측 잔량, 점선은 선택한 속도와 소비 강도(0.5~2배)를 적용한 추정치입니다. 10분~3시간 비교표와 전체 계정 표는 각각 원래 관측 속도와 최근 1시간 기준입니다. 초기화 전 소진 알림은 선택 사항입니다.
-- 같은 시간대의 과거 표본 3개부터 개인별 시간당 예측을 표시합니다. 과거 시점까지의 자료로 다음 구간을 예측한 평균 절대 오차를 함께 표시합니다. 자료가 부족하거나 초기화 시각을 모르면 일부 값은 비워 둡니다.
+- 요일·시간대별 증가 피크를 표시합니다. 같은 서비스에서 최근 30분 안에 조회한 정상 계정 중 실효 잔량이 더 많은 계정을 추천합니다. 같은 시간대의 과거 표본 3개부터 개인별 시간당 예측을 표시합니다. 과거 시점까지의 자료로 다음 구간을 예측한 평균 절대 오차를 함께 표시합니다. 자료가 부족하거나 초기화 시각을 모르면 일부 값은 비워 둡니다.
 - 앱 데이터 폴더의 **usage-history.sqlite3**에 계정별 한도·시간·비율과 가능한 경우 계정 식별값의 해시를 로컬 저장합니다. 이 파일은 암호화되지 않습니다. 활성 기록은 조회 시 최근 35일로 정리합니다. 연결 해제 시 삭제하거나 보존할 수 있습니다. 보존 기록은 분석창에서 직접 삭제할 때까지 남습니다. CLI 계정 전환을 구별할 수 없는 서비스는 계정마다 별도 프로필을 사용하세요.
 
 ![UsageDesk Analytics](docs/images/analytics.png)
@@ -414,7 +414,7 @@ UsageDesk/
 │   ├── credentials.py / storage.py            # DPAPI 연결 설정 저장소 & 원자적 설정 저장
 │   ├── appbar.py / monitors.py / hotkeys.py / launcher.py / cpu.py  # Windows 데스크톱 통합
 │   └── bar.py / ui.py / usage_ui.py / data_settings_ui.py / language_ui.py / welcome_ui.py / appearance.py / shapes.py
-├── tests/                   # pytest 자동 테스트 639개 (도메인·탄력성·알림·진단·페이스·UI·다중 모니터·i18n)
+├── tests/                   # pytest 자동 테스트 640개 (도메인·탄력성·알림·진단·페이스·UI·다중 모니터·i18n)
 ├── scripts/                 # test.ps1, build.py, smoke_package.py, package_release.py, render_readme.py
 ├── licenses/                # Usage4Claude MIT, PySide6 LGPL, 제3자 라이선스 원문
 └── .github/workflows/       # Windows CI (버전 일치 검증 · Ruff · pytest)
@@ -429,7 +429,7 @@ UsageDesk/
 | **`httpx`** | 업데이트 확인과 선택 기능인 Codex 리셋 예고 조회 |
 | **Windows DPAPI & Win32 API (`pywin32`)** | 현재 사용자 범위 연결 설정 암호화, 독립 상·하단 AppBar 도킹, `WM_POWERBROADCAST` 절전 복귀 감지, 전역 단축키, `HKCU\...\Run` 자동 시작 |
 | **PyInstaller** | 외부 PATH DLL 오염을 차단한 결정론적 Windows x64 포터블 폴더 번들 생성 |
-| **`pytest` + `Ruff` + GitHub Actions** | 639개 자동 테스트, 한/영 UI AST·실행 검사, 버전 일치 검증, 린트 자동화 |
+| **`pytest` + `Ruff` + GitHub Actions** | 640개 자동 테스트, 한/영 UI AST·실행 검사, 버전 일치 검증, 린트 자동화 |
 
 ---
 
@@ -597,7 +597,7 @@ UsageDesk/
 
 | 검증 항목 | 결과 | 검증 범위 |
 | --- | --- | --- |
-| **`pytest` 단위 · 통합 테스트** | **639 passed (0 failed)** | 스마트 갱신, 백오프, 가짜 Claude·Codex·Grok CLI, 상태 줄 복원, 옛 로그인 삭제, 알림 엔진, 마스킹·로그 순환, 진단 리포트, 페이스 그래프(평일/DST), 링 분할·색상 모드, 다중 모니터, AppBar, 런처, 단축키 |
+| **`pytest` 단위 · 통합 테스트** | **640 passed (0 failed)** | 스마트 갱신, 백오프, 가짜 Claude·Codex·Grok CLI, 상태 줄 복원, 옛 로그인 삭제, 알림 엔진, 마스킹·로그 순환, 진단 리포트, 페이스 그래프(평일/DST), 링 분할·색상 모드, 다중 모니터, AppBar, 런처, 단축키 |
 | **한/영 국제화 AST + 실행 검사** | **PASS (한/영 100% 일치)** | 모든 `tr()` 문자열 리터럴 등록 검증 및 영어 프로세스 실위젯 전수 한글 누수 검사 |
 | **Ruff 린트 (`src`, `tests`, `scripts`, `packaging`)** | **0 errors · 0 warnings** | `E4/E7/E9/F/I/UP/B` 규칙 전체 통과 |
 | **버전 일치 검사** | **PASS (`0.2.0-beta.22`)** | `pyproject.toml` ↔ `usagedesk.__version__` 일치 자동 검증 (CI 포함) |

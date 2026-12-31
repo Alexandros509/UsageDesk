@@ -254,7 +254,12 @@ for i in range(97):
     stamp = now - timedelta(minutes=(96-i)*15)
     book.history.record(sample, Snapshot(stamp, [
         QuotaLimit('seven_day', '7d', 15+i*.18+max(0,i-92)*.9, now+timedelta(days=3), 604800)]))
+book.values[sample.uid].limits[-1] = QuotaLimit('seven_day','7d',35.88,now+timedelta(days=3),604800)
+for a in book.rows:
+    if a.original and a.provider in window.usage.snapshots:
+        book.history.record(a,window.usage.snapshots[a.provider])
 analysis = Analysis(window.usage)
+analysis.select.setCurrentIndex(next(i for i in range(analysis.select.count()) if analysis.select.itemData(i)[0]==sample.uid))
 analysis.resize(910,720)
 analysis.show()
 app.processEvents()

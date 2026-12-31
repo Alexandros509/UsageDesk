@@ -200,3 +200,19 @@ def test_split_and_extra_only_modes(tmp_path):
     book.update(next(a for a in book.rows if a.uid == "codex"), enabled=False)
     assert book.slots("orbit", options, initial)["codex"].label == "Codex"
     assert len(book.ribbons("tray", options, lambda *_: [], [])) == 1
+
+
+def test_account_advice_uses_lower_limit(tmp_path):
+    from usagedesk.domain import QuotaLimit
+
+    b = make_book(tmp_path)
+    a = b.new("codex", "Work", COLORS[0])
+    b.save([*b.rows, a])
+    b.pane.snapshots["codex"] = Snapshot(
+        datetime.now(UTC),
+        [QuotaLimit("a", "5h", 5, None, 18000), QuotaLimit("b", "7d", 85, None, 604800)],
+    )
+    b.values[a.uid] = Snapshot(datetime.now(UTC), [QuotaLimit("b", "7d", 40, None, 604800)])
+    assert b.suggested("codex", "codex") == ("Work", 60)
+    b.errors[a.uid] = "LOGIN"
+    assert b.suggested("codex", "codex") is None
