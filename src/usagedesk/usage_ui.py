@@ -413,6 +413,9 @@ class UsagePane(QWidget):
         self.manage = QPushButton(local('계정 관리 · 추가', 'Manage accounts'))
         self.manage.clicked.connect(self.manage_accounts)
         header.addWidget(self.manage)
+        analytics = QPushButton(local('사용량 분석','Analytics'))
+        analytics.clicked.connect(self.analytics)
+        header.addWidget(analytics)
         layout.addLayout(header)
 
         # Quick view toolbar card (1-click used/remaining toggle + ring/pace toggle + weekdays-only)
@@ -514,6 +517,12 @@ class UsagePane(QWidget):
                 self.restore(key)
         self._sync_quick_controls()
         self.render()
+
+    def analytics(self):
+        from .analytics import Analysis
+        dialog = Analysis(self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def manage_accounts(self):
         from .profile_ui import AccountDialog

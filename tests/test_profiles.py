@@ -98,3 +98,28 @@ def test_history_separation_archive(tmp_path):
     assert not h.keys() and len(h.read(archived,7))==3
     h.detach(archived[0],True)
     assert not h.keys(True)
+
+
+def test_forecast_with_partial_history():
+    from usagedesk.analytics import pace, projection
+    rows=[(0,20,14400),(3600,50,14400)]
+    assert pace(rows,60)==30 and pace(rows,10) is None
+    assert projection(rows,30)==(50/3,0,9600)
+    assert projection(rows,None)==(50/3,None,None)
+    assert projection([(1,10,None)],2)==(None,None,None)
+
+
+def test_dashboard(tmp_path):
+    from PySide6.QtWidgets import QWidget
+    from usagedesk.analytics import Analysis
+    from usagedesk.domain import QuotaLimit
+    app = QApplication.instance() or QApplication([])
+    pane = QWidget()
+    b = pane.profiles = make_book(tmp_path)
+    b.observe(b.rows[0],Snapshot(datetime.now(UTC),[QuotaLimit('w','7d',10,None,604800)]))
+    d = Analysis(pane)
+    d.show()
+    app.processEvents()
+    assert d.table.topLevelItemCount()==1 and '90.00%' in d.stats.text()
+    assert not d.grab().isNull()
+    d.close()
