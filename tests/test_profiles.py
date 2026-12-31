@@ -81,3 +81,20 @@ def test_primary_modes(tmp_path):
     assert b.choose('codex','orbit',160).original
     b.update(a,modes=('tray',))
     assert len(b.active('codex','orbit'))==1 and len(b.active('codex','tray'))==2
+
+
+def test_history_separation_archive(tmp_path):
+    from usagedesk.domain import QuotaLimit
+    b = make_book(tmp_path)
+    a = b.rows[0]
+    for i,v in enumerate([10,30,None,1]):
+        now = datetime.fromtimestamp(100+i,UTC)
+        b.observe(a,Snapshot(now,[QuotaLimit('w','7d',v,None,604800)]))
+    h=b.history
+    key,=h.keys()
+    assert h.read(key)==[(103,1,None)]
+    h.detach(a.uid)
+    archived,=h.keys(True)
+    assert not h.keys() and len(h.read(archived,7))==3
+    h.detach(archived[0],True)
+    assert not h.keys(True)

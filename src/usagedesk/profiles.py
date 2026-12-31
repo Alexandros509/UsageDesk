@@ -67,6 +67,9 @@ def isolated_process(provider, home, command, **kwargs):
 
 class Profiles:
     def __init__(self, pane, vault=None):
+        from .history import History
+        self.history = History(pane.directory)
+        self.history_error = False
         self.pane = pane
         self.root = pane.directory / 'profiles'
         self.vault = vault or CredentialVault(self.root)
@@ -228,6 +231,14 @@ class Profiles:
         self.changed()
 
     def observe(self, a, snapshot):
+        import sqlite3
+        if getattr(getattr(self.pane,'debug_config',None),'enabled',False):
+            return
+        try:
+            self.history.record(a,snapshot)
+            self.history_error = False
+        except (sqlite3.Error,OSError):
+            self.history_error = True
         for q in snapshot.limits:
             if q.used_percent is None:
                 continue

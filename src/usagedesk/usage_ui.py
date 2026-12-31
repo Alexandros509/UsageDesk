@@ -477,7 +477,7 @@ class UsagePane(QWidget):
             for text, callback in (
                 (tr("연결 / 다시 연결"), lambda checked=False, k=key: self.login(k)),
                 (tr("새로고침"), lambda checked=False, k=key: self.refresh(k, True)),
-                (tr("연결 해제"), lambda checked=False, k=key: self.disconnect(k)),
+                (tr("연결 해제"), lambda checked=False, k=key: self.request_disconnect(k)),
             ):
                 button = QPushButton(text)
                 button.clicked.connect(callback)
@@ -662,6 +662,11 @@ class UsagePane(QWidget):
         dialog.deleteLater()
         if accepted:
             self.submit(key, "fetch", self.usage.connect(key, time.monotonic(), path))
+
+    def request_disconnect(self,key):
+        from .profile_ui import detach_history
+        if detach_history(self,key):
+            self.disconnect(key)
 
     def disconnect(self, key):
         self.usage.disconnect(key)

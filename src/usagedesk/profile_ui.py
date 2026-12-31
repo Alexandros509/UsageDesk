@@ -214,6 +214,8 @@ class AccountDialog(QDialog):
         if QMessageBox.question(self, 'UsageDesk', L('연결을 해제할까요? CLI 로그인 폴더는 유지됩니다.',
                                                     'Disconnect? The CLI sign-in folder will remain.')) != QMessageBox.Yes:
             return
+        if not detach_history(self.pane,a.uid):
+            return
         if a.original:
             self.pane.disconnect(a.provider)
         else:
@@ -277,3 +279,21 @@ class AccountDialog(QDialog):
                 self.book.restart(row.uid)
                 self.book.poll(True, row.uid)
         dialog.deleteLater()
+
+
+def detach_history(pane, uid):
+    import sqlite3
+    book = pane.profiles
+    try:
+        if any(k[0]==uid for k in book.history.keys()):
+            answer = QMessageBox.question(pane,'UsageDesk',L('사용량 기록을 보존할까요? 아니요를 누르면 영구 삭제됩니다.',
+                'Keep history? No permanently deletes it.'),QMessageBox.Yes|QMessageBox.No|QMessageBox.Cancel,QMessageBox.Yes)
+            if answer == QMessageBox.Cancel:
+                return False
+            book.history.detach(uid,answer == QMessageBox.No)
+        book.previous = {k:v for k,v in book.previous.items() if k[0]!=uid}
+        book.recent.pop(uid,None)
+        return True
+    except sqlite3.Error:
+        QMessageBox.warning(pane,'UsageDesk',L('기록 변경 실패','History unavailable'))
+        return False
