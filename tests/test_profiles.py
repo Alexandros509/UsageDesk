@@ -111,6 +111,7 @@ def test_forecast_with_partial_history():
 
 def test_dashboard(tmp_path):
     from PySide6.QtWidgets import QWidget
+
     from usagedesk.analytics import Analysis
     from usagedesk.domain import QuotaLimit
     app = QApplication.instance() or QApplication([])
@@ -121,5 +122,8 @@ def test_dashboard(tmp_path):
     d.show()
     app.processEvents()
     assert d.table.topLevelItemCount()==1 and '90.00%' in d.stats.text()
+    d.period.setCurrentIndex(1)
+    d.slider.setValue(15)
+    assert d.compare.topLevelItemCount()==5 and '1.5' in d.factor.text()
     assert not d.grab().isNull()
     d.close()
