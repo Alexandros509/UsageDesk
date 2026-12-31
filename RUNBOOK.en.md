@@ -7,7 +7,7 @@ Run commands in PowerShell at the repository root. Adding or pushing this docume
 
 ## 1. Freeze the release source
 
-- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.15` for the app, pyproject and ZIP, `v0.2.0-beta.15` for the GitHub tag and Python-normalized `0.2.0b15` in uv.lock.
+- After a34, follow [SemVer 2.0](https://semver.org/). Use `0.2.0-beta.16` for the app, pyproject and ZIP, `v0.2.0-beta.16` for the GitHub tag and Python-normalized `0.2.0b16` in uv.lock.
 - Increment each prerelease counter through `alpha.N`, `beta.N` and `rc.N`. Drop the suffix for stable releases. During initial development, increment minor for new features and patch for compatible fixes. Document compatibility changes in CHANGELOG.md.
 - Prepare the development environment with `setup.ps1` on Windows 11 x64. Skip this if it is already installed.
 - For application changes, align the version in `pyproject.toml`, `uv.lock`, `src/usagedesk/__init__.py` and both READMEs. Do not replace an already published version's ZIP with different contents.
@@ -57,7 +57,7 @@ In beta.3, enable the full bar, focus capsule, single tray icon, floating button
 
 Toggle service names off/on and verify width reduction/restoration. Icons, hover details, accessible names and gauges must remain available. Enabled CPU readings must fit below each icon without overlap. Check Compact/Standard/Prominent sizes, restart, tray restoration and unchanged program names. In Custom mode, uncheck all Codex quotas and enable entire-service hiding: only Codex's name, icon and CPU area must disappear. Antigravity captions must show only periods such as 5h/7d regardless of the name setting. Verify that hover details and Usage details still identify each model group.
 
-Antigravity reads groups/buckets from the official `agy -p /usage --output-format json` command. Verify Gemini/Argon/Neon/Claude-GPT groups, shared-bucket deduplication, missing values as `—`, same-group weekly exhaustion, separation from other services/pools, link restoration/disconnection, missing CLI, malformed/oversized output, timeout and cancellation. Leave interactive sign-in to the user; synthetic CLI tests do not establish live account success. Install the CLI separately. Do not distribute tokens or directly call Google's internal APIs.
+Antigravity reads groups/buckets from the official `agy usage --json` command. Verify Gemini/Argon/Neon/Claude-GPT groups, shared-bucket deduplication, missing values as `—`, same-group weekly exhaustion, separation from other services/pools, link restoration/disconnection, missing CLI, malformed/oversized output, timeout and cancellation. Leave interactive sign-in to the user; synthetic CLI tests do not establish live account success. Install the CLI separately. Do not distribute tokens or directly call Google's internal APIs.
 
 Test Claude, Codex and Grok with scripted CLIs for signed-out, error, exit and timeout cases, and report live account results separately. Test the restore of the Claude status line changed by beta.12 with a temporary `--data-dir` and a copy of the settings, never with the real `~/.claude/settings.json`. Verify that the original setting returns and that a status line changed by another program is not overwritten.
 

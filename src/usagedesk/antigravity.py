@@ -1,4 +1,4 @@
-"""Antigravity quotas through the official CLI's /usage JSON command.
+"""Antigravity quotas through the official CLI's non-interactive usage subcommand.
 
 Protocol reference: antigravity.google/docs/cli/commands/usage/ and
 lobner/gemini-usage (command.data.groups). No OAuth client impersonation,
@@ -13,9 +13,12 @@ import math
 import os
 import re
 import shutil
+import socket
 import subprocess
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .cli_link import CliSession
 from .cli_process import run_cli, validate
@@ -29,7 +32,7 @@ INSTALL_URL = 'https://antigravity.google/docs/getting-started'
 
 def find_cli():
     """Use the official Windows install location and absolute PATH entries."""
-    candidates = [os.environ.get('AGY_BIN', '')]
+    candidates = [os.environ.get('AGY_BIN', ''), str(Path.home() / '.gemini' / 'bin' / 'agy.exe')]
     local = os.environ.get('LOCALAPPDATA')
     if local:
         candidates.append(str(Path(local) / 'agy' / 'bin' / 'agy.exe'))
@@ -131,13 +134,56 @@ def normalize_antigravity(body, now=None):
     return snapshot
 
 
-def read_usage(executable, cancel, workspace, *, timeout=30, popen=subprocess.Popen):
+def check_network():
+    """Probe only the TCP route, never send credentials or an OAuth request."""
+    host, port = 'oauth2.googleapis.com', 443
+    proxy = os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy')
+    try:
+        if proxy:
+            target = urlsplit(proxy if '://' in proxy else 'http://' + proxy)
+            if target.hostname:
+                host, port = target.hostname, target.port or (443 if target.scheme == 'https' else 80)
+        with socket.create_connection((host, port), timeout=2):
+            pass
+    except (OSError, ValueError):
+        raise ProviderError('OFFLINE') from None
+
+
+def _environment():
     # Undocumented CLI switch; only the literal 'true' disables its background updater.
-    env = {**os.environ, 'AGY_CLI_DISABLE_AUTO_UPDATE': 'true'}
-    code, output = run_cli([validate_cli(executable), '-p', '/usage', '--output-format', 'json',
-                            '--disable-slash-commands=false', '--print-timeout', '25s',
-                            '--log-file', os.devnull], cancel, workspace, 'AGY_COMMAND_FAILED',
-                           timeout=timeout, env=env, popen=popen)
+    return {**os.environ, 'AGY_CLI_DISABLE_AUTO_UPDATE': 'true'}
+
+
+@lru_cache(maxsize=4)
+def _require_usage(path, modified_ns, cancel, workspace, timeout, popen):
+    """Only cache successful probes. An older CLI must never treat 'usage' as a prompt."""
+    code, help_text = run_cli([path, '--help'], cancel, workspace, 'AGY_COMMAND_FAILED',
+                              timeout=min(timeout, 5), env=_environment(), popen=popen, capture_error=True)
+    if code or not re.search(rb'(?m)^\s*usage[ \t]+', help_text):
+        raise ProviderError('AGY_UPDATE_REQUIRED')
+
+
+def read_usage(executable, cancel, workspace, *, timeout=30, popen=subprocess.Popen):
+    path = validate_cli(executable)
+    if cancel.is_set():
+        raise ProviderError('CANCELLED')
+    check_network()
+    try:
+        modified_ns = path.stat().st_mtime_ns
+    except OSError:
+        raise ProviderError('AGY_NOT_FOUND') from None
+    _require_usage(path, modified_ns, cancel, workspace, timeout, popen)
+    # Never fall back to print mode: a failed silent refresh can start browser OAuth.
+    code, output = run_cli([path, 'usage', '--json'], cancel, workspace, 'AGY_COMMAND_FAILED',
+                           timeout=timeout, env=_environment(), popen=popen, capture_error=True)
+    if code:
+        message = output.lower()
+        if b'please sign in to view account usage' in message:
+            raise ProviderError('AUTH_REQUIRED')
+        if b'unknown subcommand: usage' in message:
+            raise ProviderError('AGY_UPDATE_REQUIRED')
+        if any(e in message for e in (b'no such host', b'network is unreachable', b'connection refused')):
+            raise ProviderError('OFFLINE')
     try:
         body = json.loads(output)
     except (ValueError, UnicodeError):

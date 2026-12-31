@@ -102,6 +102,33 @@ def test_a_missing_claude_report_stops_polling_until_reconnect():
     assert not s.policies["claude"].halted
 
 
+@pytest.mark.parametrize("error", ["AUTH_REQUIRED", "AGY_UPDATE_REQUIRED"])
+def test_antigravity_halts_without_forgetting_link_or_last_reading(error):
+    s, source = create("antigravity")
+    previous = reading(40)
+    s.snapshots["antigravity"] = previous
+    assert s.begin("antigravity", PREFS, 0)
+    s.finish("antigravity", 7, None, ProviderError(error), PREFS, 10, NOW)
+    assert not list(s.wake_targets()) and not s.begin("antigravity", PREFS, 100000)
+    assert s.snapshots["antigravity"] is previous
+    source.reset.assert_not_called()
+
+
+@pytest.mark.parametrize("key,cap", [("antigravity", 900), ("codex", 300)])
+def test_repeated_timeout_backoff_and_recovery(key, cap):
+    s, _ = create(key)
+    now = 0
+    for _ in range(6):
+        assert s.begin(key, PREFS, now)
+        s.finish(key, 7, None, ProviderError("TIMEOUT"), PREFS, now, NOW)
+        delay = s.policies[key].retry_at - now
+        now += delay
+    assert delay == cap
+    assert s.begin(key, PREFS, now)
+    assert s.finish(key, 7, reading(40), None, PREFS, now, NOW)
+    assert s.policies[key].failures == 0
+
+
 @pytest.mark.parametrize("key", ["antigravity", "grok"])
 def test_partial_snapshot_never_carries_across_a_reset(key):
     s, _ = create(key)

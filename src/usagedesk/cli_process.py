@@ -39,8 +39,9 @@ def start(command, cancel, workspace, failed, popen, **options):
         raise ProviderError('CANCELLED')
     workspace.mkdir(parents=True, exist_ok=True)
     try:
+        options.setdefault('stderr', subprocess.DEVNULL)
         return popen([str(part) for part in command], cwd=str(workspace), stdout=subprocess.PIPE,
-                     stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, **options)
+                     creationflags=NO_WINDOW, **options)
     except OSError:
         raise ProviderError(failed) from None
 
@@ -53,28 +54,34 @@ def kill(process):
     process.wait(timeout=3)
 
 
-def run_cli(command, cancel, workspace, failed, *, timeout=30, env=None, popen=subprocess.Popen):
-    """Return the exit code and the output of a command that ends by itself."""
-    process = start(command, cancel, workspace, failed, popen, stdin=subprocess.DEVNULL, env=env)
-    chunks, total = [], 0
-    overflow, done, read_failed = threading.Event(), threading.Event(), threading.Event()
+def run_cli(command, cancel, workspace, failed, *, timeout=30, env=None, popen=subprocess.Popen,
+            capture_error=False):
+    """Keep warnings out of successful JSON. Use stderr only when stdout is empty."""
+    process = start(command, cancel, workspace, failed, popen, stdin=subprocess.DEVNULL, env=env,
+                    stderr=subprocess.PIPE if capture_error else subprocess.DEVNULL)
+    chunks, errors = [], []
+    overflow, read_failed = threading.Event(), threading.Event()
 
-    def read():
-        nonlocal total
+    def read(stream, output):
+        total = 0
         try:
-            while chunk := process.stdout.read(65536):
+            while chunk := stream.read(65536):
                 total += len(chunk)
                 if total > OUTPUT_LIMIT:
                     overflow.set()
                     break
-                chunks.append(chunk)
+                output.append(chunk)
         except OSError:
             read_failed.set()
         finally:
-            done.set()
+            stream.close()
 
-    reader = threading.Thread(target=read, daemon=True)
-    reader.start()
+    streams = [(process.stdout, chunks)]
+    if capture_error:
+        streams.append((process.stderr, errors))
+    readers = [threading.Thread(target=read, args=pair, daemon=True) for pair in streams]
+    for reader in readers:
+        reader.start()
     deadline = time.monotonic() + timeout
     try:
         while process.poll() is None:
@@ -84,18 +91,21 @@ def run_cli(command, cancel, workspace, failed, *, timeout=30, env=None, popen=s
                 raise ProviderError('PARSE_ERROR')
             if time.monotonic() >= deadline:
                 raise ProviderError('TIMEOUT')
-        reader.join(1)
+        for reader in readers:
+            reader.join(1)
         if cancel.is_set():
             raise ProviderError('CANCELLED')
-        if overflow.is_set() or read_failed.is_set() or not done.is_set():
+        if overflow.is_set() or read_failed.is_set() or any(r.is_alive() for r in readers):
             raise ProviderError('PARSE_ERROR')
-        return process.returncode, b''.join(chunks)
+        output = b''.join(chunks)
+        if capture_error and not output.strip():
+            output = b''.join(errors)
+        return process.returncode, output
     finally:
         if process.poll() is None:
             kill(process)
-        reader.join(1)
-        if done.is_set():
-            process.stdout.close()
+        for reader in readers:
+            reader.join(1)
 
 
 class CliServer:

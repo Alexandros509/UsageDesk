@@ -31,7 +31,7 @@ from usagedesk.bar import (
 )
 from usagedesk.cli_process import OUTPUT_LIMIT
 from usagedesk.ports import ProviderError
-from usagedesk.usage_ui import CliLoginDialog
+from usagedesk.usage_ui import CliLoginDialog, UsagePane
 
 NOW = datetime(2026, 11, 25, 0, 0, tzinfo=UTC)
 
@@ -220,6 +220,7 @@ def test_failed_preference_write_does_not_create_a_connected_session(tmp_path, c
 
 
 def test_discovery_uses_official_windows_location_without_executing_it(cli, monkeypatch):
+    monkeypatch.setattr('pathlib.Path.home', lambda: cli.parent)
     monkeypatch.setenv('AGY_BIN', str(cli))
     assert find_cli() == cli
     monkeypatch.delenv('AGY_BIN')
@@ -228,26 +229,37 @@ def test_discovery_uses_official_windows_location_without_executing_it(cli, monk
     path.parent.mkdir(parents=True)
     path.write_bytes(b'fake')
     assert find_cli() == path
+    modern = cli.parent / '.gemini' / 'bin' / 'agy.exe'
+    modern.parent.mkdir(parents=True)
+    modern.touch()
+    assert find_cli() == modern
+    monkeypatch.setenv('AGY_BIN', str(cli))
+    assert find_cli() == cli
 
 
-def spawn_code(code, seen=None):
+def spawn_code(code, seen=None, help_text='  usage    Show account quota usage'):
     def spawn(arguments, **kwargs):
         if seen is not None:
             seen.append((arguments, kwargs))
-        return subprocess.Popen([sys.executable, '-c', code], **kwargs)
+        script = f'import sys; print({help_text!r}, file=sys.stderr)' if arguments[1:] == ['--help'] else code
+        return subprocess.Popen([sys.executable, '-c', script], **kwargs)
     return spawn
 
 
-def test_actual_subprocess_command_is_only_usage_and_does_not_write_logs(tmp_path, cli):
+@pytest.fixture
+def online(monkeypatch):
+    monkeypatch.setattr('usagedesk.antigravity.check_network', lambda: None)
+
+
+def test_actual_subprocess_command_is_only_usage_and_does_not_write_logs(tmp_path, cli, online):
     seen = []
     original = os.environ.get("AGY_CLI_DISABLE_AUTO_UPDATE")
     body = read_usage(cli, threading.Event(), tmp_path / 'empty-workspace',
-                      popen=spawn_code(f'print({json.dumps(report())!r})', seen))
+                      popen=spawn_code(f'import sys; print(123, file=sys.stderr); print({json.dumps(report())!r})', seen))
     assert normalize_antigravity(body).limits
-    arguments, options = seen[0]
-    assert arguments[1:5] == ['-p', '/usage', '--output-format', 'json']
-    assert '--disable-slash-commands=false' in arguments and arguments[-1] == os.devnull
-    assert options['stdin'] == subprocess.DEVNULL and options['stderr'] == subprocess.DEVNULL
+    assert [args[1:] for args, _ in seen] == [['--help'], ['usage', '--json']]
+    _, options = seen[-1]
+    assert options['stdin'] == subprocess.DEVNULL and options['stderr'] == subprocess.PIPE
     assert options['cwd'] == str(tmp_path / 'empty-workspace')
     assert options['env']['AGY_CLI_DISABLE_AUTO_UPDATE'] == 'true'
     assert os.environ.get('AGY_CLI_DISABLE_AUTO_UPDATE') == original
@@ -255,7 +267,7 @@ def test_actual_subprocess_command_is_only_usage_and_does_not_write_logs(tmp_pat
 
 @pytest.mark.parametrize('kind,expected', [('timeout', 'TIMEOUT'), ('cancel', 'CANCELLED'),
     ('oversize', 'PARSE_ERROR'), ('invalid', 'PARSE_ERROR'), ('failed', 'AGY_COMMAND_FAILED')])
-def test_subprocess_failure_and_cancellation_are_bounded(tmp_path, cli, kind, expected):
+def test_subprocess_failure_and_cancellation_are_bounded(tmp_path, cli, kind, expected, online):
     cancel = threading.Event()
     codes = {'timeout': 'import time; time.sleep(10)', 'cancel': 'import time; time.sleep(10)',
              'oversize': f'import sys; sys.stdout.buffer.write(b"x" * {OUTPUT_LIMIT + 1})',
@@ -272,6 +284,34 @@ def test_subprocess_failure_and_cancellation_are_bounded(tmp_path, cli, kind, ex
     finally:
         if timer:
             timer.cancel()
+
+
+def test_offline_never_starts_cli(cli, tmp_path, monkeypatch):
+    def offline(*args, **kwargs):
+        raise OSError('offline')
+    monkeypatch.setattr('socket.create_connection', offline)
+    with pytest.raises(ProviderError, match='OFFLINE'):
+        read_usage(cli, threading.Event(), tmp_path, popen=lambda *a, **kw: pytest.fail('launched'))
+
+
+def test_old_cli_never_receives_prompt(cli, tmp_path, online):
+    seen = []
+    with pytest.raises(ProviderError, match='AGY_UPDATE_REQUIRED'):
+        read_usage(cli, threading.Event(), tmp_path, popen=spawn_code('', seen, 'Usage of agy.exe:'))
+    assert [args[1:] for args, _ in seen] == [['--help']]
+
+
+@pytest.mark.parametrize('msg,expected', [
+    ('Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.',
+     'AUTH_REQUIRED'),
+    ('lookup oauth2.googleapis.com: no such host', 'OFFLINE'),
+])
+def test_no_interactive_fallback_on_stderr(cli, tmp_path, online, msg, expected):
+    seen = []
+    spawn = spawn_code(f'import sys; print({msg!r}, file=sys.stderr); sys.exit(1)', seen)
+    with pytest.raises(ProviderError, match=expected):
+        read_usage(cli, threading.Event(), tmp_path, popen=spawn)
+    assert [args[1:] for args, _ in seen] == [['--help'], ['usage', '--json']]
 
 
 def test_ui_connection_restore_visibility_and_selection(tmp_path, cli, monkeypatch):
@@ -330,4 +370,27 @@ def test_connection_dialog_requires_real_executable_path(tmp_path):
         assert '찾지 못했습니다' in dialog.status.text()
     finally:
         dialog.deleteLater()
+        app.processEvents()
+
+
+def test_resume_coalesces_events_and_blocks_early_automatic_checks(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    pane = UsagePane(tmp_path, autoload=False)
+    pane.timer.stop()
+    calls = []
+    monkeypatch.setattr(pane.usage, 'wake_targets', lambda: ['antigravity'])
+    monkeypatch.setattr(pane.usage, 'begin', lambda *a, **kw: calls.append((a[0], kw['bypass_backoff'])))
+    try:
+        pane.schedule_wake_refresh()
+        pane.schedule_wake_refresh()
+        assert pane.wake_timer.interval() == 10000 and pane.wake_timer.isSingleShot()
+        pane.refresh('antigravity')
+        pane.refresh('antigravity', manual=True, bypass_backoff=False)
+        assert not calls
+        pane.wake_timer.start(1)
+        QTest.qWait(60)
+        assert calls == [('antigravity', False)]
+    finally:
+        pane.shutdown()
+        pane.deleteLater()
         app.processEvents()

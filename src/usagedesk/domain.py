@@ -213,15 +213,14 @@ def compute_backoff_delay(
     error: str,
     retry_after: float | None = None,
     jitter_fraction: float = 0.0,
+    *, timeout_cap: float = MAX_NETWORK_BACKOFF_DELAY,
 ) -> float:
     """Compute exponential backoff delay with per-error-type cap and proportional jitter."""
     if consecutive_failures <= 0:
         return 0.0
-    cap = (
-        MAX_NETWORK_BACKOFF_DELAY
-        if error in {"OFFLINE", "TIMEOUT"}
-        else MAX_BACKOFF_DELAY
-    )
+    cap = MAX_NETWORK_BACKOFF_DELAY if error == "OFFLINE" else MAX_BACKOFF_DELAY
+    if error == "TIMEOUT":
+        cap = timeout_cap
     exponent = min(consecutive_failures - 1, 16)
     delay = min(BASE_BACKOFF_DELAY * (2 ** exponent), cap)
     if error == "RATE_LIMITED" and retry_after is not None and retry_after > 0:
@@ -237,7 +236,8 @@ class RefreshPolicy:
     backoff while still enforcing the 10-second manual cooldown and auth halt.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, timeout_cap: float = MAX_NETWORK_BACKOFF_DELAY) -> None:
+        self.timeout_cap = timeout_cap
         self.generation = 0
         self.inflight = False
         self.failures = 0
@@ -314,7 +314,8 @@ class RefreshPolicy:
             self.failures += 1
             effective_retry = retry_after if retry_after and retry_after > 0 else None
             delay = compute_backoff_delay(
-                self.failures, error, effective_retry, jitter_fraction=jitter_fraction
+                self.failures, error, effective_retry, jitter_fraction=jitter_fraction,
+                timeout_cap=self.timeout_cap,
             )
             self.retry_at = self.next_auto = now + delay + jitter
         return True

@@ -1,5 +1,15 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-beta.16
+
+[beta.15와 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.15...v0.2.0-beta.16)
+
+### beta.16 Gemini 자동 조회 시 Google 로그인 팝업 수정
+
+- Gemini 잔량은 Antigravity CLI의 `agy usage --json`으로 조회합니다. 로그인이 필요하면 자동 조회를 멈춥니다. **사용량·계정**에서 Antigravity 연결 창을 열고 로그인한 뒤 다시 연결하세요.
+- 절전 복귀 알림을 한 번으로 묶고 10초 뒤에 조회합니다. 네트워크에 연결되지 않으면 CLI를 실행하지 않고 마지막 성공 수치를 이전 데이터로 표시합니다.
+- `agy usage`를 지원하지 않는 구버전은 CLI 업데이트를 안내합니다. 이미 연결한 계정과 실행 경로는 그대로 유지합니다.
+
 ## 0.2.0-beta.15
 
 [beta.14와 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.14...v0.2.0-beta.15)

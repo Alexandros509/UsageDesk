@@ -489,19 +489,19 @@ EN.update({
  '한도': 'Quota',
  'Antigravity CLI를 찾지 못했습니다. agy.exe 설치 경로를 선택하세요.':
      'Antigravity CLI was not found. Choose the installed agy.exe.',
- 'Antigravity CLI 조회에 실패했습니다. CLI에서 로그인과 /usage 동작을 확인하세요.':
-     'Antigravity CLI query failed. Check sign-in and /usage in the CLI.',
+ 'Antigravity CLI 조회에 실패했습니다. CLI에서 로그인과 agy usage 동작을 확인하세요.':
+     'Antigravity CLI query failed. Check sign-in and agy usage in the CLI.',
  'Antigravity 계정 연결': 'Connect Antigravity account',
- '공식 Antigravity CLI의 /usage 결과로 Gemini·Argon·Neon·Claude/GPT 한도를 조회합니다. 공유 한도는 중복 표시하지 않습니다.':
-     'Read Gemini, Argon, Neon and Claude/GPT quotas from the official Antigravity CLI /usage command. Shared quotas appear only once.',
+ '공식 Antigravity CLI의 agy usage 결과로 Gemini·Argon·Neon·Claude/GPT 한도를 조회합니다. 공유 한도는 중복 표시하지 않습니다.':
+     'Read Gemini, Argon, Neon and Claude/GPT quotas from the official Antigravity CLI agy usage command. Shared quotas appear only once.',
  '로그인과 인증 갱신은 공식 CLI가 담당합니다. UsageDesk는 Google 비밀번호·쿠키·OAuth 토큰을 읽거나 저장하지 않고 CLI 경로와 연결 여부만 암호화해 저장합니다.':
      'The official CLI handles sign-in and renewal. UsageDesk does not read or store Google passwords, cookies or OAuth tokens. Only the CLI path and link preference are saved with encryption.',
  'Antigravity CLI 실행 파일 · agy.exe': 'Antigravity CLI executable · agy.exe',
  'agy.exe 선택': 'Choose agy.exe',
  '공식 CLI 설치 안내 열기': 'Open official CLI installation guide',
  'Antigravity CLI 로그인 열기': 'Open Antigravity CLI sign-in',
- '이미 Antigravity에 로그인했다면 현재 CLI 계정을 연결하세요. /usage 조회 결과만 읽습니다.':
-     'Already signed in to Antigravity? Connect the current CLI account. Only /usage results are read.',
+ '이미 Antigravity에 로그인했다면 현재 CLI 계정을 연결하세요. agy usage 조회 결과만 읽습니다.':
+     'Already signed in to Antigravity? Connect the current CLI account. Only agy usage results are read.',
  'Antigravity · Google 계정': 'Antigravity · Google account',
  'Antigravity 계정 한도입니다. Gemini 웹·앱, 개인 Claude·Codex 한도와 합산하지 않습니다.':
      'Antigravity account quota. Separate from Gemini Apps and personal Claude/Codex quotas.',
@@ -581,6 +581,10 @@ EN.update({
  '\n주간 초기화 예정 {p0}': '\nWeekly reset expected {p0}',
  '언어 및 설정 창 테마': 'Language and settings theme',
  '시작 옵션': 'Startup options',
+ '자동 조회에 agy usage가 필요합니다. Antigravity CLI를 업데이트한 뒤 다시 연결하세요.':
+     'Background checks require agy usage. Update the Antigravity CLI and reconnect.',
+ '네트워크에 연결할 수 없습니다. 잠시 후 자동으로 다시 시도합니다.':
+     'Network unavailable. UsageDesk will retry automatically.',
  'Windows 로그인 시 UsageDesk 자동 실행': 'Launch UsageDesk at Windows sign-in',
  '버전 및 업데이트': 'Version and updates',
  'GitHub Releases에서 최신 버전을 확인할 수 있습니다.': 'Check GitHub Releases for newer versions.',

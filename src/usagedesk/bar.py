@@ -707,7 +707,7 @@ class UsageBar(BarCanvas):
                     PBT_APMRESUMEAUTOMATIC,
                     PBT_APMRESUMESUSPEND,
                 ):
-                    QTimer.singleShot(3000, self.pane.refresh_on_wake)
+                    self.pane.schedule_wake_refresh()
         except Exception:
             pass
         return super().nativeEvent(event_type, message)

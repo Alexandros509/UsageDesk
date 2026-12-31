@@ -48,8 +48,10 @@ from .usage_rows import UsageRows, label
 
 MESSAGES = {
     "AGY_NOT_FOUND": tr("Antigravity CLI를 찾지 못했습니다. agy.exe 설치 경로를 선택하세요."),
+    "AGY_UPDATE_REQUIRED": tr("자동 조회에 agy usage가 필요합니다. Antigravity CLI를 업데이트한 뒤 다시 연결하세요."),
+    "OFFLINE": tr("네트워크에 연결할 수 없습니다. 잠시 후 자동으로 다시 시도합니다."),
     "AGY_COMMAND_FAILED": tr(
-        "Antigravity CLI 조회에 실패했습니다. CLI에서 로그인과 /usage 동작을 확인하세요."
+        "Antigravity CLI 조회에 실패했습니다. CLI에서 로그인과 agy usage 동작을 확인하세요."
     ),
     "CODEX_NOT_FOUND": tr("Codex CLI를 찾지 못했습니다. codex.exe 또는 codex.cmd 경로를 선택하세요."),
     "CODEX_COMMAND_FAILED": tr(
@@ -90,6 +92,7 @@ MESSAGES = {
 AUTH_ACTION_ERRORS = frozenset({
     "AUTH_REQUIRED",
     "AGY_NOT_FOUND",
+    "AGY_UPDATE_REQUIRED",
     "CODEX_NOT_FOUND",
     "CODEX_COMMAND_FAILED",
     "CLAUDE_NOT_FOUND",
@@ -136,7 +139,7 @@ CLI_LINKS = {
         filter="Antigravity CLI (*.exe)",
         title=tr("Antigravity 계정 연결"),
         intro=tr(
-            "공식 Antigravity CLI의 /usage 결과로 Gemini·Argon·Neon·Claude/GPT 한도를 조회합니다. 공유 한도는 중복 표시하지 않습니다."
+            "공식 Antigravity CLI의 agy usage 결과로 Gemini·Argon·Neon·Claude/GPT 한도를 조회합니다. 공유 한도는 중복 표시하지 않습니다."
         ),
         privacy=tr(
             "로그인과 인증 갱신은 공식 CLI가 담당합니다. UsageDesk는 Google 비밀번호·쿠키·OAuth 토큰을 읽거나 저장하지 않고 CLI 경로와 연결 여부만 암호화해 저장합니다."
@@ -144,7 +147,7 @@ CLI_LINKS = {
         placeholder=tr("Antigravity CLI 실행 파일 · agy.exe"),
         choose=tr("agy.exe 선택"),
         open_login=tr("Antigravity CLI 로그인 열기"),
-        ready=tr("이미 Antigravity에 로그인했다면 현재 CLI 계정을 연결하세요. /usage 조회 결과만 읽습니다."),
+        ready=tr("이미 Antigravity에 로그인했다면 현재 CLI 계정을 연결하세요. agy usage 조회 결과만 읽습니다."),
     ),
     "codex": SimpleNamespace(
         module=codex_cli,
@@ -488,6 +491,9 @@ class UsagePane(QWidget):
                 )
             )
         )
+        self.wake_timer = QTimer(self)
+        self.wake_timer.setSingleShot(True)
+        self.wake_timer.timeout.connect(self.refresh_on_wake)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.timer.start(1000)
@@ -644,6 +650,8 @@ class UsagePane(QWidget):
         self.render()
 
     def refresh(self, key, manual=False, *, bypass_backoff: bool | None = None):
+        if key == "antigravity" and self.wake_timer.isActive() and (not manual or bypass_backoff is False):
+            return
         if self.debug_config.enabled:
             return
         if self.closed or key in self.tasks:
@@ -672,10 +680,15 @@ class UsagePane(QWidget):
         if not refresh:
             return
         for key in self.sessions:
-            self.refresh(key, manual=True, bypass_backoff=True)
+            self.refresh(key, manual=True, bypass_backoff=key != "antigravity")
+
+    def schedule_wake_refresh(self):
+        """Coalesce both Windows resume messages while the network reconnects."""
+        if not self.closed and not self.debug_config.enabled:
+            self.wake_timer.start(10_000)
 
     def refresh_on_wake(self) -> None:
-        """Triggered 3s after Windows resume from sleep; respects failure backoff."""
+        """Refresh once after resume, respecting per-service failure backoff."""
         if self.closed or self.debug_config.enabled:
             return
         AppLog.event("Refresh", "System resumed from sleep; triggering usage refresh")
@@ -826,6 +839,7 @@ class UsagePane(QWidget):
 
     def shutdown(self):
         self.closed = True
+        self.wake_timer.stop()
         self.timer.stop()
         for session in self.sessions.values():
             session.reset()

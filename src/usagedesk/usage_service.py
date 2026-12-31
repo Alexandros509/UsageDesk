@@ -40,7 +40,8 @@ class UsageService:
         self.snapshots: dict[str, Reading] = {}
         self.errors: dict[str, str] = {}
         self.last_fetch = float("-inf")
-        self.policies = {key: RefreshPolicy() for key in self.sessions}
+        self.policies = {key: RefreshPolicy(timeout_cap=15 * 60) if key == "antigravity"
+                         else RefreshPolicy() for key in self.sessions}
         self.smart_policy = SmartRefreshPolicy()
         self.reset_schedules = {key: ResetVerificationSchedule() for key in self.sessions}
 
@@ -193,6 +194,7 @@ class UsageService:
             if error.code in {
                 "STORAGE_ERROR",
                 "AGY_NOT_FOUND",
+                "AGY_UPDATE_REQUIRED",
                 "CODEX_NOT_FOUND",
                 "GROK_NOT_FOUND",
                 "CLAUDE_REPORT_MISSING",

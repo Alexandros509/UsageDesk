@@ -230,12 +230,12 @@ def _diagnosis_for_error(provider: str, code: str | None) -> tuple[str, list[str
             ["Check that settings.json is valid JSON and writable, then connect again."],
             "High",
         )
-    if code in {"AGY_NOT_FOUND", "AGY_COMMAND_FAILED"}:
+    if code in {"AGY_NOT_FOUND", "AGY_COMMAND_FAILED", "AGY_UPDATE_REQUIRED"}:
         return (
             "Antigravity CLI executable was not found or returned an error.",
             [
                 "Verify agy.exe installation path in Usage -> Antigravity.",
-                "Run 'agy -p /usage --output-format json' in a terminal to confirm CLI login.",
+                "Update the CLI if needed and run 'agy usage --json' to confirm quota access.",
             ],
             "High",
         )
