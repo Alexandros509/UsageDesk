@@ -248,6 +248,19 @@ app.processEvents()
 profiles.grab().save(str(output / f"profiles{suffix}.png"))
 profiles.close()
 profiles.deleteLater()
+from usagedesk.analytics import Analysis  # noqa: E402
+
+for i in range(97):
+    stamp = now - timedelta(minutes=(96-i)*15)
+    book.history.record(sample, Snapshot(stamp, [
+        QuotaLimit('seven_day', '7d', 15+i*.18+max(0,i-92)*.9, now+timedelta(days=3), 604800)]))
+analysis = Analysis(window.usage)
+analysis.resize(910,720)
+analysis.show()
+app.processEvents()
+analysis.grab().save(str(output / f"analytics{suffix}.png"))
+analysis.close()
+analysis.deleteLater()
 book.rows.remove(sample)
 book.values.pop(sample.uid)
 window.navigate(14)

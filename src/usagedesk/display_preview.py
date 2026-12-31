@@ -567,7 +567,8 @@ class DisplayPreview(QWidget):
 
     def draw_orbit(self, p, width):
         o = self.bar.options
-        keys = [k for k in o.orbit_order if k in o.orbit_services and k in self.controller.services]
+        keys = [k for base in o.orbit_order if base in o.orbit_services
+                for k in self.controller.services if k.split('.')[0]==base]
         area = QRect(0, 0, 940, 600)
         i = self.position.currentIndex()
         anchor = QRect((4, 440, 876)[i%3], (4, 270, 536)[i//3], 60, 60)
