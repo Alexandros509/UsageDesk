@@ -84,7 +84,7 @@ class LanguagePage(QWidget):
         form.addRow(action_row)
         layout.addWidget(lang_group)
 
-        # 2. Windows Launch at Login
+        # Keep this immediate toggle above the language/theme Apply section.
         startup_group = QGroupBox(tr("시작 옵션"))
         startup_layout = QVBoxLayout(startup_group)
         startup_layout.setSpacing(6)
@@ -98,7 +98,7 @@ class LanguagePage(QWidget):
         self.autostart_status.setWordWrap(True)
         startup_layout.addWidget(self.autostart)
         startup_layout.addWidget(self.autostart_status)
-        layout.addWidget(startup_group)
+        layout.insertWidget(0, startup_group)
 
         # 3. Version, Updates & Onboarding
         info_group = QGroupBox(tr("버전 및 업데이트"))

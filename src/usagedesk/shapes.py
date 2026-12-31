@@ -53,8 +53,23 @@ def _ring_layer(pixels, bold, track, rings):
     return layer.scaled(pixels, pixels, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
 
 
+@lru_cache(maxsize=128)
+def _icon_layer(image, pixels, ratio):
+    """Downsample the artwork on a transparent square with the same center as the rings."""
+    size = pixels * 4
+    layer = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
+    layer.fill(Qt.transparent)
+    side = 2 * round(size * ratio / 2)
+    offset = (size - side) // 2
+    with QPainter(layer) as painter:
+        painter.drawPixmap(offset, offset, image.scaled(side, side, Qt.IgnoreAspectRatio,
+                                                       Qt.SmoothTransformation))
+    return layer.scaled(pixels, pixels, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+
+
 def paint_double_gauge(painter, rect, five, week, *, five_present=True, week_present=True,
-                       five_color=None, week_color=None, track_color=None, image=None, bold=False):
+                       five_color=None, week_color=None, track_color=None, image=None, bold=False,
+                       icon_ratio=None):
     """Inner solid 5h and outer segmented weekly arcs; missing periods stay absent."""
     painter.save()
     five_color = five_color or QColor('#63d9bc')
@@ -74,8 +89,8 @@ def paint_double_gauge(painter, rect, five, week, *, five_present=True, week_pre
     painter.setRenderHint(QPainter.SmoothPixmapTransform)
     painter.drawImage(rect, _ring_layer(pixels, bold, track_color.rgba(), rings))
     if image is not None:
-        inset = size * (.36 if five_present else .29)
-        painter.drawPixmap(rect.adjusted(inset, inset, -inset, -inset).toRect(), image)
+        ratio = icon_ratio if icon_ratio is not None else (.28 if five_present else .42)
+        painter.drawImage(rect, _icon_layer(image, pixels, ratio))
     painter.restore()
 
 

@@ -300,9 +300,9 @@ class BarCanvas(QWidget):
                 pixmap = self.service_images[provider]
                 if not self.options.provider_names:
                     size = min(23, rect.height() - 16) if self.options.cpu_ai else 23
-                    top = 2 if self.options.cpu_ai else (rect.height() - size) // 2
-                    painter.drawPixmap(QRect(rect.left() + (rect.width() - size) // 2,
-                                             top, size, size), pixmap)
+                    top = 2 if self.options.cpu_ai else (rect.height() - size) / 2
+                    target = QRectF(rect.left() + (rect.width() - size) / 2, top, size, size)
+                    painter.drawPixmap(target, pixmap, QRectF(pixmap.rect()))
                     if self.options.cpu_ai:
                         painter.save()
                         font = QFont(self.font())
@@ -312,7 +312,8 @@ class BarCanvas(QWidget):
                                          Qt.AlignHCenter | Qt.AlignBottom, cpu_text(self.owner, provider))
                         painter.restore()
                     continue
-                painter.drawPixmap(QRect(rect.left() + 5, (rect.height() - 23) // 2, 23, 23), pixmap)
+                target = QRectF(rect.left() + 5, (rect.height() - 23) / 2, 23, 23)
+                painter.drawPixmap(target, pixmap, QRectF(pixmap.rect()))
                 caption = painter.fontMetrics().elidedText(text, Qt.ElideRight, rect.width() - 28)
                 painter.setPen(label_color(provider, self.options, light=background.lightness() >= 128))
                 painter.drawText(rect.adjusted(28, 0, 0, -12 if self.options.cpu_ai else 0), Qt.AlignCenter, caption)

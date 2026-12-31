@@ -120,14 +120,16 @@ def test_mainwindow_ux_toggle_pace_reset_defaults_onboarding_and_debug(tmp_path)
     app = QApplication.instance() or QApplication([])
 
     class FakeRunBackend:
-        def get(self):
-            return None
+        command = None
 
-        def set(self, _):
-            pass
+        def get(self):
+            return self.command
+
+        def set(self, command):
+            self.command = command
 
         def delete(self):
-            pass
+            self.command = None
 
     window = MainWindow(
         ConfigStore(tmp_path),
@@ -136,6 +138,14 @@ def test_mainwindow_ux_toggle_pace_reset_defaults_onboarding_and_debug(tmp_path)
         autostart=LaunchAtLoginManager(FakeRunBackend()),
     )
     try:
+        page = window.language_page
+        assert page.language_scroll.widget().layout().itemAt(0).widget() is page.autostart.parentWidget()
+        assert not page.autostart.isChecked()
+        page.autostart.click()
+        assert window.autostart.is_enabled()
+        page.autostart.click()
+        assert not window.autostart.is_enabled()
+
         # 1. One-click quota display toggle flips bar & triggers spring transition.
         assert window.bar.options.quota_display == "used"
         assert window.bar.toggle_quota_display()

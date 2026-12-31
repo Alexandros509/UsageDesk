@@ -292,7 +292,7 @@ wheels = [
 
 [[package]]
 name = "usagedesk"
-version = "0.2.0b14"
+version = "0.2.0b15"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },

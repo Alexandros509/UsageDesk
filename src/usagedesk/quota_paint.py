@@ -56,6 +56,14 @@ def service_image(bar, pair):
     return bar.service_images[pair.provider]
 
 
+def gauge_icon_ratio(provider, five_present):
+    # Optical sizes on a 36 px gauge. Gemini's open star fits closer to the inner
+    # ring than the rounded square tiles, whose corners need extra clearance.
+    if five_present:
+        return (14 if provider == 'antigravity' else 10) / 36
+    return (14 if provider == 'codex' else 15) / 36
+
+
 def paint_pair(painter, rect, pair, bar, *, raised=False):
     foreground, background, border = bar.colors()
     if raised and background.lightness() >= 128:
@@ -78,5 +86,6 @@ def paint_pair(painter, rect, pair, bar, *, raised=False):
         five_present=pair.five is not None, week_present=pair.week is not None,
         five_color=color(pair.five, '#63d9bc'), week_color=color(pair.week, '#a3b8f5'),
         track_color=border, image=service_image(bar, pair), bold=raised,
+        icon_ratio=gauge_icon_ratio(pair.provider, pair.five is not None),
     )
     painter.setPen(foreground)

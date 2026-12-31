@@ -1,5 +1,14 @@
 # UsageDesk 변경 기록
 
+## 0.2.0-beta.15
+
+[beta.14와 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.14...v0.2.0-beta.15)
+
+### beta.15 아이콘 정렬과 Windows 자동 실행
+
+- 작업 표시줄, 트레이, 집중 캡슐, 플로팅 버튼을 펼쳤을 때 로고와 이중 링이 같은 중심을 사용합니다. Gemini 별을 키우고 Codex 로고 크기를 조정했습니다. 전체 바의 로고 위치도 보정했습니다.
+- **환경 설정 → 일반·업데이트 → 시작 옵션**을 맨 위로 옮겼습니다. **Windows 로그인 시 UsageDesk 자동 실행**을 켜거나 끄면 바로 적용됩니다. 기존 선택은 유지됩니다.
+
 ## 0.2.0-beta.14
 
 [beta.13과 비교](https://github.com/Alexandros509/UsageDesk/compare/v0.2.0-beta.13...v0.2.0-beta.14)
